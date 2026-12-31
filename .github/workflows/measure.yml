@@ -36,8 +36,8 @@ jobs:
         with: { name: ui, path: frontend/dist }
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
+          pip install uv==0.14.0
+          uv pip install --system -r requirements.txt -r requirements-dev.txt
       - name: One recorded run of the whole backend
         run: python tools/make_test_map.py -n "$(nproc)" --keep "$RUNNER_TEMP/map"      # a red test does not stop it: it is in the log
       - uses: actions/upload-artifact@v6

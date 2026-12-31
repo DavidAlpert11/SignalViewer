@@ -23,7 +23,7 @@ from typing import Dict, Optional
 # the install kinds (app/updates.py InstallKind) -> the release file each one updates from (build.yml's names)
 PACKAGES = {
     "windows-x64-installer": "SignalViewer-Setup-{v}.exe",
-    "windows-x64-portable": "SignalViewer-{v}-Windows-x64-portable.zip",
+    "windows-x64-portable": "SignalViewer-{v}-Windows-x64-portable.7z",
     "linux-x64-portable": "SignalViewer-{v}-Linux-x64-portable.7z",
     "macos-arm64-portable": "SignalViewer-{v}-macOS-arm64-portable.7z",
 }

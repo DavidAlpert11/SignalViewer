@@ -29,7 +29,7 @@ description: "ניהול הגרסאות והעדכונים של Signal Viewer ב
 |---|---|---|---|
 | Windows, מותקן למשתמש אחד (הרגיל) | `SignalViewer-Setup-X.Y.Z.exe` | `%LOCALAPPDATA%\Programs\Signal Viewer` – בלי הרשאות מנהל | `%USERPROFILE%\.signalviewer` |
 | Windows, מותקן לכל המשתמשים | אותו `SignalViewer-Setup-X.Y.Z.exe`, עם הבחירה *Install for all users* (צריך מנהל מערכת) | `C:\Program Files\Signal Viewer` | ה־`%USERPROFILE%\.signalviewer` של כל משתמש |
-| Windows, נייד (בלי התקנה) | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` | כל תיקייה **מקומית** שיש למשתמש הרשאת כתיבה אליה, למשל `C:\Tools\SignalViewer`; מפעילים עם *Signal Viewer.bat* | `%USERPROFILE%\.signalviewer` |
+| Windows, נייד (בלי התקנה) | `SignalViewer-X.Y.Z-Windows-x64-portable.7z` | כל תיקייה **מקומית** שיש למשתמש הרשאת כתיבה אליה, למשל `C:\Tools\SignalViewer`; מפעילים עם *Signal Viewer.bat* | `%USERPROFILE%\.signalviewer` |
 | Linux | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` | כל תיקייה מקומית שיש למשתמש הרשאת כתיבה אליה; מפעילים עם `SignalViewer/SignalViewer` | `~/.signalviewer` |
 | macOS ‏(Apple silicon, ‏M1 ומעלה) | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` | כל תיקייה מקומית שיש למשתמש הרשאת כתיבה אליה | `~/.signalviewer` |
 | Windows, קובץ אחד (`build.bat onefile`, שבניתם בעצמכם) | מתעדכן ידנית: האפליקציה מעתיקה את ה־Setup החדש ואומרת איפה הוא | איפה ששמתם את ה־`.exe` | `%USERPROFILE%\.signalviewer` |
@@ -104,7 +104,8 @@ description: "ניהול הגרסאות והעדכונים של Signal Viewer ב
    קבצים כשחרור. אם בדיקה נכשלה, זו נשארת תצוגה מוקדמת, והתיקון מקבל מספר חדש.
 2. **מעתיקים את הקבצים החדשים לתיקיית העדכונים**, בדיוק כמו שהם בדף השחרור:
     - `SignalViewer-Setup-X.Y.Z.exe` למחשבי Windows מותקנים;
-    - `SignalViewer-X.Y.Z-Windows-x64-portable.zip` למחשבי Windows ניידים;
+    - `SignalViewer-X.Y.Z-Windows-x64-portable.7z` למחשבי Windows ניידים (בשחרור אין יותר `.zip`; העותקים הניידים
+      שכבר אצלכם לוקחים את ה־`.7z` לבד, גם בלי 7-Zip);
     - `SignalViewer-X.Y.Z-Linux-x64-portable.7z` / `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` ל־Linux / macOS.
 3. **מעתיקים גם את `latest.json` ואת `latest.json.sig`** מדף השחרור לתיקייה (במקום הקודמים). המחשבים בודקים כל קובץ
    מול `latest.json`; עותק שנושא את מפתח השחרור לא מתקין שום דבר מהתיקייה בלי `latest.json.sig` תקין (ראו
@@ -240,7 +241,7 @@ description: "ניהול הגרסאות והעדכונים של Signal Viewer ב
 
 | מה רואים | הסיבה הסבירה | מה עושים |
 |---|---|---|
-| שום דבר לא מוצע | הבחירה היא *לא לבדוק*, או ש־`SV_NO_UPDATES` מוגדר; אין תיקייה; הקובץ מתאים לסוג מחשב אחר (למשל רק ה־`.zip` הנייד למחשבים מותקנים); הגרסה לא חדשה יותר; המשתמש דילג עליה; הבדיקה כבר רצה היום | מתקנים את הבחירה / התיקייה; מעתיקים את הקובץ הנכון; לוחצים *לבדוק עכשיו* (הוא מראה גם גרסה שדילגו עליה) |
+| שום דבר לא מוצע | הבחירה היא *לא לבדוק*, או ש־`SV_NO_UPDATES` מוגדר; אין תיקייה; הקובץ מתאים לסוג מחשב אחר (למשל רק ה־`.7z` הנייד למחשבים מותקנים); הגרסה לא חדשה יותר; המשתמש דילג עליה; הבדיקה כבר רצה היום | מתקנים את הבחירה / התיקייה; מעתיקים את הקובץ הנכון; לוחצים *לבדוק עכשיו* (הוא מראה גם גרסה שדילגו עליה) |
 | *לא ניתן היה להגיע לתיקייה* | השיתוף לא זמין, ה־VPN כבוי, או שלמשתמש אין הרשאת קריאה | פותחים את התיקייה בסייר הקבצים בתור המשתמש הזה; מתקנים את ההרשאה; *לבדוק עכשיו* |
 | *אין חבילת Signal Viewer בתיקייה הזו* | שם של קובץ שונה, או שיש שם רק קובץ של סוג אחר | מעתיקים את הקובץ בדיוק כמו שהוא בדף השחרור |
 | *הקובץ החדש בתיקייה הזו אינו הגרסה שפורסמה* | הקובץ לא תואם ל־`latest.json` שלידו: עותק פגום, קובץ שהוחלף, או `latest.json` של שחרור אחר | מעתיקים שוב את הקובץ ואת `latest.json` מאותו דף שחרור |

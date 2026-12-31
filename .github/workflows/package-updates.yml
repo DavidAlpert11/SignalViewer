@@ -1,0 +1,119 @@
+# UP5 / UP6: the built app updates itself, called by build.yml for each system. A = the package pack.yml made, as it was uploaded; B = the same app
+# with its version raised by one (package-next.yml), in a local folder, named as a release names it. Apart from the packing: the preview does not
+# wait for it, the release does. Nothing is built here: the tests need Python alone (their tools read only its standard library).
+name: package-updates
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      name: { type: string, required: true }
+      version: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  updates:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      MSYS_NO_PATHCONV: "1"          # Windows switches and paths reach the programs as written: pack.yml says why
+      MSYS2_ARG_CONV_EXCL: "*"
+      VER: ${{ inputs.version }}
+      PKG: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-portable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/seven-zip
+      - uses: actions/download-artifact@v7      # A, the files of the release (Windows: the portable package and the installer)
+        with:
+          pattern: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v7      # B
+        with:
+          name: update-test-${{ inputs.name }}
+          path: ${{ runner.temp }}/upd
+      - name: What is under test
+        run: |
+          echo "UPD=$RUNNER_TEMP/upd" >> "$GITHUB_ENV"
+          tee -a "$GITHUB_ENV" < "$RUNNER_TEMP/upd/versions.env"
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            mkdir -p build/upd-dist
+            zstd -dc "$RUNNER_TEMP/upd/tree.tar.zst" | tar -xpf - -C build/upd-dist
+          fi
+          ls -la dist "$RUNNER_TEMP/upd/portable" "$RUNNER_TEMP/upd/installer" 2>/dev/null || true
+
+      - name: "The installed app of the update test: version A, for this user"
+        if: runner.os == 'Windows'
+        run: |
+          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART "/DIR=$RUNNER_TEMP\\svinst"
+          test -f "$RUNNER_TEMP/svinst/SignalViewer.exe"
+
+      - name: "Update test: the portable package updates itself from a local folder (UP5)"
+        run: |
+          rm -rf "$UPD/a" && mkdir -p "$UPD/a"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
+            KEYS="$UPD/a/SignalViewer/app/backend/svcore/update_keys.json"
+            set -- --start "$UPD/a/SignalViewer/runtime/python.exe" --start "$UPD/a/SignalViewer/app/run.py" --kind windows-x64-portable
+          else
+            Z=$(command -v 7zz || command -v 7z)
+            "$Z" x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
+            KIND=linux-x64-portable
+            [ "$RUNNER_OS" = "macOS" ] && KIND=macos-arm64-portable
+            KEYS="$UPD/a/SignalViewer/_internal/svcore/update_keys.json"
+            # UPl: the swapped folder is B exactly as built - every file, executable bit and symlink (the .7z keeps
+            # them, the app's own extraction too); on macOS no quarantine attribute anywhere (Gatekeeper would stop it)
+            set -- --start "$UPD/a/SignalViewer/SignalViewer" --kind "$KIND" \
+              --app-dir "$UPD/a/SignalViewer" --expect-tree build/upd-dist/SignalViewer
+            [ "$RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine
+          fi
+          # SEC2: this copy of A carries the throw-away public key - it must install B only through the signed latest.json
+          test -f "$KEYS" || { echo "the package has no $KEYS"; exit 1; }
+          cp "$UPD/test_update_keys.json" "$KEYS"
+          python tools/update_smoke.py "$@" --folder "$UPD/portable" --from "$VER_A" --to "$VER_B" --port 8897 \
+            --expect-log "extracted by the app" --expect-signed
+          ls "$UPD/a"
+
+      - name: "Update test: the installer upgrades over the installed app (UP6)"
+        if: runner.os == 'Windows'
+        run: |
+          # version A was installed from dist/ (above): its record names that folder
+          cat "$RUNNER_TEMP/svinst/install.ini"
+          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
+          # UPl: the folder is copied to svinst.old before Setup runs (put back if Setup fails) and removed once the new
+          # version started well; this user's install runs Setup with /CURRENTUSER (plain: no path rewriting, see env)
+          # SEC2: the installed copy of A (a test install) gets the throw-away public key: the signed path
+          test -f "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
+          cp "$UPD/test_update_keys.json" "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
+          python tools/update_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --kind windows-x64-installer \
+            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8896 --expect-signed \
+            --expect-log "copying" --expect-log "/CURRENTUSER" --expect-gone "$RUNNER_TEMP/svinst.old"
+          # the update ran a local copy (~/.signalviewer/updates): the record still names the folder of the first install
+          cat "$RUNNER_TEMP/svinst/install.ini"
+          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
+
+      - name: "Update test: an install for all users upgrades itself, elevated (UPl)"
+        if: runner.os == 'Windows'
+        timeout-minutes: 20        # an approval prompt nobody answers must not hold the job for hours
+        run: |
+          # version A for all users in Program Files (the runner's user is an administrator: no prompt), then the
+          # update through Windows' approval (SV_UPDATES_NEEDS_ADMIN=1: Start-Process -Verb RunAs, which a hosted
+          # runner grants silently - on a user's computer this is the UAC prompt) with /ALLUSERS from the HKLM key
+          AU="C:\\Program Files\\Signal Viewer AU"
+          # $VER: the Setup's name (job plan); VER_A is version.py's - the same unless typed otherwise
+          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /NORESTART "/DIR=$AU"
+          ls "/c/Program Files/Signal Viewer AU/unins000.exe"
+          cp "$UPD/test_update_keys.json" "/c/Program Files/Signal Viewer AU/_internal/svcore/update_keys.json"
+          python tools/update_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --kind windows-x64-installer \
+            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8895 --env SV_UPDATES_NEEDS_ADMIN=1 --expect-signed \
+            --expect-log "administrator's approval" --expect-log "/ALLUSERS" --expect-log "all users" \
+            --expect-gone "C:/Program Files/Signal Viewer AU.old"
+          # EX (1.58.1): the owner's case - a version installed over the one before, in Program Files - opens every example
+          python tools/package_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --port 8891

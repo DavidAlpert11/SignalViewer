@@ -8,15 +8,17 @@
 #                  Artifacts (the version in their names: the one typed there, else the one in build.bat). With *preview* ticked they also go
 #                  on a pre-release of their own (tag preview-<version>-<commit>), which never becomes the release.
 #
-#   plan ─┬─ ui ──┬─ core (Linux) ───────────┐
-#         │       ├─ build (3 systems) ──────┼─ preview ─┐
-#         ├─ tex ─┘   └─ updates (3 systems) ┼───────────┼─ release ─ pypi-publish
-#         ├─ checks ─────────────────────────┤           │
-#         └────────── all (3 systems x 4) ───┴───────────┘
+#   plan ─┬─ ui ──┬─ core (Linux) ─────────────────────────────┐
+#         │       ├─ pack (4 packages, 4 jobs) ────────────────┼─ preview ─┐
+#         ├─ tex ─┤    └─ updates (each system by itself) ─────┼───────────┤
+#         │       └─ next (version B, for updates only) ─┘     │           ├─ release ─ pypi-publish
+#         ├─ checks ───────────────────────────────────────────┘           │
+#         └─ ui ─── all (3 systems, in parts) ─────────────────────────────┘
+#   The parts: pack.yml, package-next.yml, package-updates.yml, tests.yml, checks.yml, ui.yml
 #
 #   Windows: the INSTALLER (SignalViewer-Setup-X.Y.Z.exe: PyInstaller folder + Inno Setup - what
 #            most users want, T53), and the portable package (official embeddable Python + the
-#            libraries + the app, tools/make_windows_portable.py) as .zip (opens anywhere) and .7z
+#            libraries + the app, tools/make_windows_portable.py) as .7z (no .zip any more: owner, 2026-12-31)
 #   Linux / macOS: a PyInstaller folder (SignalViewer.spec) - nothing to install, no Python needed
 #   Smoke (EX, 1.58.1): every package, the installed Setup (fresh, and over the version before for all users) and the
 #           wheel are started and open every example of the welcome screen and Help, the Sweeps cases and the other
@@ -98,8 +100,21 @@ jobs:
       parts: '["1/1"]'
 
   all:
+    # the parts of each system by how fast its machines are, and by what GitHub runs beside each other: 20 jobs, 5 of them macOS. Two of
+    # those pack: a fourth macOS part here would hold one of them back for ten minutes. The 20 are full while the packing starts
+    name: tests (${{ matrix.system }})
     needs: ui
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows-latest, parts: '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]' }
+          - { system: ubuntu-22.04,   parts: '["1/4", "2/4", "3/4", "4/4"]' }
+          - { system: macos-latest,   parts: '["1/3", "2/3", "3/3"]' }
     uses: ./.github/workflows/tests.yml
+    with:
+      systems: '["${{ matrix.system }}"]'
+      parts: ${{ matrix.parts }}
 
   tex-bundle:
     # RE4: the small LaTeX bundle every package carries (tools/make_tex_bundle.py) - the TeX Live 2023 files the
@@ -118,7 +133,9 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends texlive-xetex texlive-latex-recommended texlive-latex-extra \
             texlive-science texlive-pictures texlive-lang-arabic texlive-lang-other fonts-lmodern fonts-freefont-otf
       - name: Python dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install uv==0.14.0
+          uv pip install --system -r requirements.txt
       - name: The bundle, checked with Tectonic offline (English and Hebrew)
         run: |
           python tools/get_tectonic.py
@@ -129,267 +146,78 @@ jobs:
           path: backend/app/tex/texbundle.zip
           if-no-files-found: error
 
-  build:
+  # ---- the packages, each system by itself: a matrix would make every update test wait for the slowest system.
+  # a failed LaTeX bundle (its job says why) leaves the packages of a run by hand without the built-in LaTeX; a preview or a release needs it
+  pack-windows-installer:
     needs: [plan, ui, tex-bundle]
-    # a failed LaTeX bundle (its job says why) leaves the packages of a run by hand without the built-in LaTeX; a preview or a release needs it
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, name: Windows-x64 }
-          - { os: ubuntu-22.04,   name: Linux-x64 }      # 22.04: runs on older Linux too (glibc 2.35)
-          - { os: macos-latest,   name: macOS-arm64 }    # Apple silicon (M1 and later)
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      # Windows (Git Bash): no argument is rewritten for native programs. Its rewriting is not predictable - "/X"
-      # becomes C:/Program Files/Git/X, "//X" becomes "/X" unless X holds another "/" (then it is left as "//X": taken
-      # for a //server/share path - ISCC refused "//OD:/a/_temp/upd/installer"). So: Windows switches are written
-      # plain (/VERYSILENT, /Q, /F) and paths given to Windows programs are Windows paths (C:/..., $RUNNER_TEMP).
-      # MSYS_NO_PATHCONV: Git for Windows' switch; MSYS2_ARG_CONV_EXCL: MSYS2's. Nothing on Linux / macOS.
-      MSYS_NO_PATHCONV: "1"
-      MSYS2_ARG_CONV_EXCL: "*"
-      VER: ${{ needs.plan.outputs.version }}
-      PKG: SignalViewer-${{ needs.plan.outputs.version }}-${{ matrix.name }}-portable
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/package-tools
+    uses: ./.github/workflows/pack.yml
+    with: { os: windows-latest, name: Windows-x64, version: "${{ needs.plan.outputs.version }}", what: installer }
 
-      # ---------------------------------------------------------------- Windows
-      - name: Windows portable (embeddable Python)
-        if: runner.os == 'Windows'
-        run: |
-          python tools/make_windows_portable.py --out dist --keep-folder
-          mv dist/SignalViewer-Windows-portable.7z "dist/$PKG.7z"
-          python tools/check_7z.py "dist/$PKG.7z"        # BF: py7zr reads it (no BCJ2 / ARM64 filter)
-          echo "APP_CMD=build/winportable/SignalViewer/runtime/python.exe build/winportable/SignalViewer/app/run.py" >> "$GITHUB_ENV"
+  pack-windows-portable:
+    needs: [plan, ui, tex-bundle]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    uses: ./.github/workflows/pack.yml
+    with: { os: windows-latest, name: Windows-x64, version: "${{ needs.plan.outputs.version }}" }
 
-      - name: Windows portable as .zip (Windows 10 opens .7z only with 7-Zip)
-        if: runner.os == 'Windows'
-        run: (cd build/winportable && 7z a -tzip -mx=7 -bso0 -bsp0 "../../dist/$PKG.zip" SignalViewer)
+  pack-linux:
+    # 22.04: runs on older Linux too (glibc 2.35)
+    # after `checks`, whatever they say (a preview asks for them itself): only so that Linux, which has minutes to spare, waits for a free machine and not macOS
+    needs: [plan, ui, tex-bundle, checks]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    uses: ./.github/workflows/pack.yml
+    with: { os: ubuntu-22.04, name: Linux-x64, version: "${{ needs.plan.outputs.version }}" }
 
-      - name: Windows installer (PyInstaller folder + Inno Setup)
-        if: runner.os == 'Windows'
-        run: |
-          pyinstaller SignalViewer.spec --noconfirm
-          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          "$ISCC" /Q "/DAppVersion=$VER" installer/SignalViewer.iss
-          ls -la "dist/SignalViewer-Setup-$VER.exe"
+  pack-macos:
+    # Apple silicon (M1 and later)
+    needs: [plan, ui, tex-bundle]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    uses: ./.github/workflows/pack.yml
+    with: { os: macos-latest, name: macOS-arm64, version: "${{ needs.plan.outputs.version }}" }
 
-      - name: Installer smoke test (silent install for this user, starts, answers, stops)
-        if: runner.os == 'Windows'
-        run: |
-          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART "/DIR=$RUNNER_TEMP\\svinst"
-          "$RUNNER_TEMP/svinst/SignalViewer.exe" --port 8898 --no-open &
-          ok=0
-          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8898/api/runs >/dev/null && { ok=1; break; }; sleep 1; done
-          taskkill /F /IM SignalViewer.exe >/dev/null 2>&1 || true
-          [ $ok = 1 ] || { echo "The installed app did not start"; exit 1; }
-          echo "The installed app started and answered."
+  # ---- version B of the update tests, made beside A (never published: package-next.yml)
+  next-windows:
+    needs: [plan, ui, tex-bundle]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    uses: ./.github/workflows/package-next.yml
+    with: { os: windows-latest, name: Windows-x64 }
 
-      # EX (1.58.1): 1.58.0's installed app started and answered - and opened no recording (two svcore tables were not
-      # in the bundle). The installed app opens every example of the welcome screen and Help, as a user would, from
-      # its own home and another working folder (tools/package_smoke.py)
-      - name: "Installer smoke test: the installed app opens every example and the files it carries"
-        if: runner.os == 'Windows'
-        run: python tools/package_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --port 8892
+  next-macos:
+    needs: [plan, ui, tex-bundle]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    uses: ./.github/workflows/package-next.yml
+    with: { os: macos-latest, name: macOS-arm64 }
 
-      # ---------------------------------------------------------- Linux / macOS
-      - name: Linux / macOS build (PyInstaller folder)
-        if: runner.os != 'Windows'
-        run: |
-          pyinstaller SignalViewer.spec --noconfirm
-          echo "APP_CMD=dist/SignalViewer/SignalViewer" >> "$GITHUB_ENV"
+  next-linux:
+    # after A and not beside it: Linux has minutes to spare, and the machines are taken (`all`)
+    needs: pack-linux
+    if: ${{ !cancelled() && needs.pack-linux.result == 'success' }}
+    uses: ./.github/workflows/package-next.yml
+    with: { os: ubuntu-22.04, name: Linux-x64 }
 
-      - name: Smoke test (starts without network, answers, stops)
-        run: |
-          $APP_CMD --port 8899 --no-open &
-          PID=$!
-          ok=0
-          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8899/api/runs >/dev/null && { ok=1; break; }; sleep 1; done
-          kill $PID 2>/dev/null || true
-          [ $ok = 1 ] || { echo "The app did not start"; exit 1; }
-          echo "The app started and answered."
+  # ---- every package updates itself; each system starts when its own packages are there
+  updates-windows:
+    needs: [plan, pack-windows-installer, pack-windows-portable, next-windows]
+    if: ${{ !cancelled() && needs.pack-windows-installer.result == 'success' && needs.pack-windows-portable.result == 'success' && needs.next-windows.result == 'success' }}
+    uses: ./.github/workflows/package-updates.yml
+    with: { os: windows-latest, name: Windows-x64, version: "${{ needs.plan.outputs.version }}" }
 
-      - name: "Package smoke test: the package opens every example and the files it carries (EX)"
-        run: |
-          # the portable package (Windows: its Python and run.py) or the PyInstaller folder; --cli: its command line too
-          set --
-          for w in $APP_CMD; do set -- "$@" --start "$w"; done
-          python tools/package_smoke.py "$@" --port 8893 --cli
+  updates-linux:
+    needs: [plan, pack-linux, next-linux]
+    if: ${{ !cancelled() && needs.pack-linux.result == 'success' && needs.next-linux.result == 'success' }}
+    uses: ./.github/workflows/package-updates.yml
+    with: { os: ubuntu-22.04, name: Linux-x64, version: "${{ needs.plan.outputs.version }}" }
 
-      - name: Linux / macOS archive (.7z)
-        if: runner.os != 'Windows'
-        run: |
-          Z=$(command -v 7zz || command -v 7z)
-          # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept.
-          # -mf=off (BF): no filter for executables - 7-Zip's default is BCJ2 (x86, at -mx=9) or ARM64, which py7zr (the
-          # app's own reader, its updates) cannot unpack: 1.57's packages listed fine and failed only at the update
-          (cd dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$PKG.7z" SignalViewer)
-          python tools/check_7z.py "dist/$PKG.7z"        # every file unpacks with py7zr: else it is not released
-
-      - name: Size
-        run: ls -la dist/$PKG.* dist/SignalViewer-Setup-*.exe 2>/dev/null || ls -la "dist/$PKG.7z"
-
-      - uses: actions/upload-artifact@v6        # v6: the first on Node 24 (v4 / v5: Node 20, deprecated)
-        with:
-          name: ${{ env.PKG }}
-          path: |
-            dist/${{ env.PKG }}.7z
-            dist/${{ env.PKG }}.zip
-            dist/SignalViewer-Setup-*.exe
-          compression-level: 0          # already compressed
-          if-no-files-found: error
-
-  updates:
-    # UP5 / UP6: the built app updates itself. A = the package of the job above, as it was uploaded; B = the same app with its version raised by
-    # one, in a local folder, named as a release names it. A job of its own: the preview does not wait for it, the release does.
-    needs: [plan, ui, tex-bundle, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, name: Windows-x64 }
-          - { os: ubuntu-22.04,   name: Linux-x64 }      # 22.04: runs on older Linux too (glibc 2.35)
-          - { os: macos-latest,   name: macOS-arm64 }    # Apple silicon (M1 and later)
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      # Windows (Git Bash): no argument is rewritten for native programs. Its rewriting is not predictable - "/X"
-      # becomes C:/Program Files/Git/X, "//X" becomes "/X" unless X holds another "/" (then it is left as "//X": taken
-      # for a //server/share path - ISCC refused "//OD:/a/_temp/upd/installer"). So: Windows switches are written
-      # plain (/VERYSILENT, /Q, /F) and paths given to Windows programs are Windows paths (C:/..., $RUNNER_TEMP).
-      # MSYS_NO_PATHCONV: Git for Windows' switch; MSYS2_ARG_CONV_EXCL: MSYS2's. Nothing on Linux / macOS.
-      MSYS_NO_PATHCONV: "1"
-      MSYS2_ARG_CONV_EXCL: "*"
-      VER: ${{ needs.plan.outputs.version }}
-      PKG: SignalViewer-${{ needs.plan.outputs.version }}-${{ matrix.name }}-portable
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/package-tools
-      - uses: actions/download-artifact@v7
-        with: { name: "${{ env.PKG }}", path: dist }
-
-      - name: "The installed app of the update test: version A, for this user"
-        if: runner.os == 'Windows'
-        run: |
-          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART "/DIR=$RUNNER_TEMP\\svinst"
-          test -f "$RUNNER_TEMP/svinst/SignalViewer.exe"
-
-      - name: "Update test: B, the same package one version higher"
-        run: |
-          VA=$(cd backend && python -c "from app.version import __version__ as v; print(v)")
-          VB=$(python -c "import sys; a, b, c = sys.argv[1].split('.'); print(f'{a}.{b}.{int(c) + 1}')" "$VA")
-          UPD="$RUNNER_TEMP/upd"
-          echo "VER_A=$VA" >> "$GITHUB_ENV"
-          echo "VER_B=$VB" >> "$GITHUB_ENV"
-          echo "UPD=$UPD" >> "$GITHUB_ENV"
-          mkdir -p "$UPD/portable" "$UPD/installer"
-          cp backend/app/version.py "$UPD/version.py.orig"
-          sed -i.bak "s/^__version__ = .*/__version__ = \"$VB\"/" backend/app/version.py && rm -f backend/app/version.py.bak
-          grep -q "\"$VB\"" backend/app/version.py
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            # the portable package is plain Python: its version.py raised is version B
-            7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/b"
-            cp backend/app/version.py "$UPD/b/SignalViewer/app/backend/app/version.py"
-            (cd "$UPD/b" && 7z a -tzip -mx=7 -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-Windows-x64-portable.zip" SignalViewer)
-            # the installer: the app built again with version B, and its Setup
-            pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
-            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-            "$ISCC" /Q "/DAppVersion=$VB" "/DSourceDir=..\\build\\upd-dist\\SignalViewer" "/O$UPD\\installer" installer/SignalViewer.iss
-          else
-            pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
-            Z=$(command -v 7zz || command -v 7z)
-            # the same archive options as the release's .7z (above)
-            (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z" SignalViewer)
-            python tools/check_7z.py "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z"
-          fi
-          cp "$UPD/version.py.orig" backend/app/version.py
-          # SEC2: the SIGNED path - a throw-away key pair made here (never the repository's key, whose private half
-          # only the release job sees), and each folder's latest.json signed with it. The copies of version A under
-          # test get its public key below (svcore/update_keys.json in the copy, not in the packages uploaded above).
-          python tools/make_signing_key.py --keys-file "$UPD/test_update_keys.json" --private-out "$UPD/test-signing.key"
-          for F in portable installer; do
-            if ls "$UPD/$F"/SignalViewer-* >/dev/null 2>&1; then
-              python tools/make_latest_json.py "$UPD/$F" --version "$VB" --partial
-              python tools/sign_latest.py "$UPD/$F/latest.json" --key-file "$UPD/test-signing.key" --keys-file "$UPD/test_update_keys.json"
-            fi
-          done
-          ls -la "$UPD/portable" "$UPD/installer"
-
-      - name: "Update test: the portable package updates itself from a local folder (UP5)"
-        run: |
-          rm -rf "$UPD/a" && mkdir -p "$UPD/a"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/a"
-            KEYS="$UPD/a/SignalViewer/app/backend/svcore/update_keys.json"
-            set -- --start "$UPD/a/SignalViewer/runtime/python.exe" --start "$UPD/a/SignalViewer/app/run.py" --kind windows-x64-portable
-          else
-            Z=$(command -v 7zz || command -v 7z)
-            "$Z" x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
-            KIND=linux-x64-portable
-            [ "$RUNNER_OS" = "macOS" ] && KIND=macos-arm64-portable
-            KEYS="$UPD/a/SignalViewer/_internal/svcore/update_keys.json"
-            # UPl: the swapped folder is B exactly as built - every file, executable bit and symlink (the .7z keeps
-            # them, the app's own extraction too); on macOS no quarantine attribute anywhere (Gatekeeper would stop it)
-            set -- --start "$UPD/a/SignalViewer/SignalViewer" --kind "$KIND" \
-              --app-dir "$UPD/a/SignalViewer" --expect-tree build/upd-dist/SignalViewer
-            [ "$RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine
-          fi
-          # SEC2: this copy of A carries the throw-away public key - it must install B only through the signed latest.json
-          test -f "$KEYS" || { echo "the package has no $KEYS"; exit 1; }
-          cp "$UPD/test_update_keys.json" "$KEYS"
-          python tools/update_smoke.py "$@" --folder "$UPD/portable" --from "$VER_A" --to "$VER_B" --port 8897 \
-            --expect-log "extracted by the app" --expect-signed
-          ls "$UPD/a"
-
-      - name: "Update test: the installer upgrades over the installed app (UP6)"
-        if: runner.os == 'Windows'
-        run: |
-          # version A was installed from dist/ (above): its record names that folder
-          cat "$RUNNER_TEMP/svinst/install.ini"
-          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
-          # UPl: the folder is copied to svinst.old before Setup runs (put back if Setup fails) and removed once the new
-          # version started well; this user's install runs Setup with /CURRENTUSER (plain: no path rewriting, see env)
-          # SEC2: the installed copy of A (a test install) gets the throw-away public key: the signed path
-          test -f "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
-          cp "$UPD/test_update_keys.json" "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
-          python tools/update_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --kind windows-x64-installer \
-            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8896 --expect-signed \
-            --expect-log "copying" --expect-log "/CURRENTUSER" --expect-gone "$RUNNER_TEMP/svinst.old"
-          # the update ran a local copy (~/.signalviewer/updates): the record still names the folder of the first install
-          cat "$RUNNER_TEMP/svinst/install.ini"
-          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
-
-      - name: "Update test: an install for all users upgrades itself, elevated (UPl)"
-        if: runner.os == 'Windows'
-        timeout-minutes: 20        # an approval prompt nobody answers must not hold the job for hours
-        run: |
-          # version A for all users in Program Files (the runner's user is an administrator: no prompt), then the
-          # update through Windows' approval (SV_UPDATES_NEEDS_ADMIN=1: Start-Process -Verb RunAs, which a hosted
-          # runner grants silently - on a user's computer this is the UAC prompt) with /ALLUSERS from the HKLM key
-          AU="C:\\Program Files\\Signal Viewer AU"
-          # $VER: the Setup's name (job plan); VER_A is version.py's - the same unless typed otherwise
-          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /NORESTART "/DIR=$AU"
-          ls "/c/Program Files/Signal Viewer AU/unins000.exe"
-          cp "$UPD/test_update_keys.json" "/c/Program Files/Signal Viewer AU/_internal/svcore/update_keys.json"
-          python tools/update_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --kind windows-x64-installer \
-            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8895 --env SV_UPDATES_NEEDS_ADMIN=1 --expect-signed \
-            --expect-log "administrator's approval" --expect-log "/ALLUSERS" --expect-log "all users" \
-            --expect-gone "C:/Program Files/Signal Viewer AU.old"
-          # EX (1.58.1): the owner's case - a version installed over the one before, in Program Files - opens every example
-          python tools/package_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --port 8891
+  updates-macos:
+    needs: [plan, pack-macos, next-macos]
+    if: ${{ !cancelled() && needs.pack-macos.result == 'success' && needs.next-macos.result == 'success' }}
+    uses: ./.github/workflows/package-updates.yml
+    with: { os: macos-latest, name: macOS-arm64, version: "${{ needs.plan.outputs.version }}" }
 
   pypi-build:
-    needs: ui
+    # after `core`, whatever it says: only because the machines are taken until then (`all`), and the packing is what the preview waits for
+    needs: [ui, core]
+    if: ${{ !cancelled() && needs.ui.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -400,7 +228,8 @@ jobs:
         with: { name: ui, path: frontend/dist }
       - name: Build the package, install it in a fresh venv and start it
         run: |
-          pip install build
+          pip install uv==0.14.0
+          uv pip install --system build
           python tools/make_pypi.py --check
       - uses: actions/upload-artifact@v6
         with:
@@ -408,7 +237,7 @@ jobs:
           path: dist-pypi/*
 
   preview:
-    needs: [plan, checks, core, build, pypi-build]       # the Python wheel goes on the page too
+    needs: [plan, checks, core, pack-windows-installer, pack-windows-portable, pack-linux, pack-macos, pypi-build]       # the Python wheel goes on the page too
     if: needs.plan.outputs.publish != 'no'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -432,7 +261,7 @@ jobs:
 
   release:
     # everything is green: the files of the preview, the same bytes, are the release
-    needs: [plan, preview, all, updates]
+    needs: [plan, preview, all, updates-windows, updates-linux, updates-macos]
     if: needs.plan.outputs.publish == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 20
