@@ -341,7 +341,7 @@ def _kinds(m: _Maker) -> None:
         t = rows[0][0]
         if any(len(r[0]) != len(t) for r in rows):
             continue
-        got = sp.odd_one(t, np.array([r[1] for r in rows]))
+        got = sp.odd_one(t, [r[1] for r in rows])
         if not got:
             continue
         n = g[got["k"]]

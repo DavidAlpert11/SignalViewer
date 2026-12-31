@@ -12,6 +12,7 @@ sample beside; a smooth line or a wave: a parabola). Two readings of the same ki
 It is news only when it is rare: a signal that does the like four times over is working so (a square wave, a chirp, a
 vibration). A level that changed and stayed is not this finder's (svcore/worth_knowing.py)."""
 import math
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -28,7 +29,7 @@ BAR = 2.1                   # spreads over what noise alone reaches
 BUSY = 0.01                 # of the samples: a signal that leaves its neighbours this far this often is moving, not failing
 LIKE = 0.6                  # "the like of it": this much of its size
 BLOCK = 1 << 17             # samples worked at once: the memory does not grow with the recording
-SAMPLE = (20, 10_000)       # the stretches the choice of a prediction is made on, in a long recording
+SAMPLE = (20, 4_000)        # the stretches the choice of a prediction is made on, in a long recording
 LEAST = 0.02                # of the signal's range: a smaller step is not seen on a plot
 
 
@@ -50,6 +51,13 @@ def _box(p: int, k: int, n: int) -> np.ndarray:
     w[k:k + n] = 1.0 / n
     w[side] = -x[k:k + n].mean(axis=0) @ np.linalg.pinv(x[side])
     return w
+
+
+def _running(y: np.ndarray) -> np.ndarray:
+    """The sum of everything before each place."""
+    c = np.zeros(len(y) + 1)
+    np.cumsum(y, out=c[1:])
+    return c
 
 
 @lru_cache(maxsize=None)
@@ -74,9 +82,18 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float) -> bool:
     return any(a * b > 0 and min(abs(a), abs(b)) > least for a, b in zip(*ways))
 
 
-def _apply(y: np.ndarray, w: np.ndarray) -> np.ndarray:
-    """The weighted sum at every place the weights fit: len(y) - len(w) + 1 values."""
-    if len(y) * len(w) < 4_000_000:
+def _apply(y: np.ndarray, w: np.ndarray, run: Optional[np.ndarray] = None) -> np.ndarray:
+    """The weighted sum at every place the weights fit: len(y) - len(w) + 1 values. Weights that are level in a few
+    stretches (flat sides, the usual choice on noise) are taken from a running sum: a long recording is mostly this."""
+    turns = np.flatnonzero(np.abs(np.diff(w)) > 1e-9 * np.abs(w).max()) + 1 if len(y) > 200_000 // 4 else None
+    if turns is not None and len(turns) <= 6:
+        c = _running(y) if run is None else run
+        n, edges = len(y) - len(w) + 1, np.r_[0, turns, len(w)]
+        out = np.zeros(n)
+        for a, b in zip(edges[:-1], edges[1:]):
+            out += (c[b:b + n] - c[a:a + n]) * w[a:b].mean()
+        return out
+    if len(w) <= 128 or len(y) * len(w) < 4_000_000:
         return np.correlate(y, w, "valid")
     return oaconvolve(y, w[::-1], "valid")
 
@@ -113,8 +130,8 @@ class _Left:
     """What one prediction leaves, over the whole signal, block by block: each value against the usual spread - the whole
     signal's, or that of the stretch around it where that is noisier."""
 
-    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float):
-        self.y, self.holes = y, holes
+    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float, run: np.ndarray):
+        self.y, self.holes, self.run = y, holes, run
         self.w, self.mid, self.sigma, self.tails = chosen
         self.floor = max(self.sigma, least / 50.0)
 
@@ -123,12 +140,12 @@ class _Left:
         n, m = len(self.y), len(self.w)
         at, size, z = [], [], []
         for a in range(0, n - m + 1, BLOCK):
-            v = _apply(self.y[a:a + BLOCK + m - 1], self.w) - self.mid
+            v = _apply(self.y[a:a + BLOCK + m - 1], self.w, self.run[a:a + BLOCK + m]) - self.mid
             if not len(v):
                 break
             sig = np.full(len(v), self.floor)
             part = min(len(v), max(300, len(self.y) // 40))
-            near = [float(np.quantile(np.abs(v[b:b + part]), 0.25)) * 3.14 for b in range(0, max(1, len(v) - part // 2), part)]
+            near = [float(np.quantile(np.abs(v[b:b + part:part // 2000 + 1]), 0.25)) * 3.14 for b in range(0, max(1, len(v) - part // 2), part)]
             for k in range(len(near)):                     # (the noisier of it and its neighbours: a change of phase falls between)
                 sig[k * part:(k + 1) * part if k + 1 < len(near) else len(v)] = max(self.floor, *near[max(0, k - 1):k + 2])
             r = np.abs(v) / sig
@@ -212,13 +229,14 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     parts = [y] if n <= k * size else [y[a:a + size] for a in np.linspace(0, n - size, k).astype(int)]
     bar = math.sqrt(2 * math.log(n)) + BAR                    # noise alone, over every place and length, stays under it
     longest = int(LONGEST * n)
+    run = _running(y)                                        # (once for the signal: every flat prediction reads it)
     found: List[Tuple[float, int, int, float, int]] = []     # (spreads, first, last, size, how far its prediction looked)
     jumps_at, jumps = np.zeros(0, int), np.zeros(0)
 
     chosen = _choose(parts, [_edge(p, s) for p, s in EDGES if 2 * s < n])
     if chosen is not None and chosen[2] >= 0:
         half = len(chosen[0]) // 2
-        at, v, z = _Left(y, holes, chosen, least).over(bar - 1.2)
+        at, v, z = _Left(y, holes, chosen, least, run).over(bar - 1.2)
         big = np.abs(v) >= least
         at, v, z = at[big] + half, v[big], z[big]             # at[]: the first sample after the jump
         keep = _peaks(at, z, half, len(at))
@@ -241,23 +259,26 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                     j += 1
                     if j - i > 64:                             # (as many jumps between: it is how the signal works)
                         break
-    for length in BOXES:
-        if length > longest:
-            break
+    def boxes(length: int) -> List[Tuple[float, int, int, float, int]]:
         sides = [(p, s) for p, s in SIDES if 2 * s + length < n]
         chosen = _choose(parts, [_box(p, s, length) for p, s in sides])
         if chosen is None:
-            continue
+            return []
         side = (len(chosen[0]) - length) // 2
-        at, v, z = _Left(y, holes, chosen, least).over(bar)
+        at, v, z = _Left(y, holes, chosen, least, run).over(bar)
         z = z / chosen[3]
         big = (np.abs(v) >= least) & (z > bar)
         at, v, z = at[big] + side, v[big], z[big]
-        if len(at):
-            for i in _peaks(at, z, length, 50):
-                if not _returns(y, int(at[i]), int(at[i]) + length - 1, side, 0.4 * abs(float(v[i]))):
-                    continue
-                found.append((float(z[i]), int(at[i]), int(at[i]) + length - 1, float(abs(v[i])), side))
+        return [(float(z[i]), int(at[i]), int(at[i]) + length - 1, float(abs(v[i])), side) for i in _peaks(at, z, length, 50)
+                if _returns(y, int(at[i]), int(at[i]) + length - 1, side, 0.4 * abs(float(v[i])))]
+
+    lengths = [x for x in BOXES if x <= longest]
+    if n > 8 * BLOCK:                                        # a long recording: two lengths at once (numpy lets go of the lock)
+        with ThreadPoolExecutor(2) as pool:
+            got = list(pool.map(boxes, lengths))
+    else:
+        got = [boxes(x) for x in lengths]
+    found += [q for some in got for q in some]
 
     out: List[Tuple[float, int, int, float, int]] = []
     for q in sorted(found, key=lambda q: (-q[0], q[2] - q[1])):
@@ -276,12 +297,15 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         return int(np.sum(away))
 
     # what each sample is off the two beside it: nothing on a smooth line or wave, everywhere on a busy signal
-    beside = np.abs(y[1:-1] - 0.5 * (y[:-2] + y[2:]))
-
     def busy(q) -> bool:
         a, b = max(0, q[1] - q[4] - 2), q[2] + q[4] + 2
-        far = beside >= 0.5 * q[3]
-        return float(far.sum() - far[a:b].sum()) > BUSY * n
+        count = 0
+        for c in range(0, n - 2, BLOCK):
+            u = y[c:c + BLOCK + 2]
+            far = np.abs(u[1:-1] - 0.5 * (u[:-2] + u[2:])) >= 0.5 * q[3]
+            far[max(0, a - c):max(0, b - c)] = False             # (the event itself)
+            count += int(far.sum())
+        return count > BUSY * n
 
     return [{"z": q[0], "i": q[1], "j": q[2], "step": q[3]} for q in out
             if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= MANY and lone(q) < 2 and not busy(q)]

@@ -84,7 +84,8 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     if ok.sum() < 20:
         return []
     dur = float(t[-1] - t[0]) if len(t) > 1 else 0.0
-    yy = y[ok]
+    every = bool(ok.all())
+    yy = y if every else y[ok]                            # (a long recording is not held twice)
     lo, hi = float(yy.min()), float(yy.max())
     if hi == lo or discrete:
         return []
@@ -125,7 +126,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
     # what is said as a limit or a frozen value already is not said again as a level left
-    return flags + [f for f in _away(name, t[ok], yy, inside) if not any(q["a"] <= f["b"] and q["b"] >= f["a"] for q in flags)]
+    return flags + [f for f in _away(name, t if every else t[ok], yy, inside) if not any(q["a"] <= f["b"] and q["b"] >= f["a"] for q in flags)]
 
 
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
