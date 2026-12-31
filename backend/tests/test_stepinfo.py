@@ -92,3 +92,10 @@ def test_a_jump_or_a_ramp_keeps_the_moment_it_is_seen_to_move():
     t = np.arange(0, 10, 0.01)
     for y in ((t >= 2).astype(float), np.clip((t - 2) / 2, 0, 1)):
         assert onset(t, y) == detect_onset(t, y)
+
+
+def test_the_onset_is_where_the_response_has_left_by_two_percent():
+    """a slow straight rise from 1 s: seen to move 2 % of the step later, not when it is well on its way"""
+    t = np.arange(0, 10, 0.01)
+    y = np.clip((t - 1.0) / 4.0, 0.0, 1.0)                                   # 2 % of the step at 1.08 s
+    assert detect_onset(t, y) == pytest.approx(1.08, abs=0.011)
