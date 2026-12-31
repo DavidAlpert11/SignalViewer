@@ -243,3 +243,8 @@ def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
         at = next(i for i, line in enumerate(h, 1) if line.startswith('_add("length", 0.3048'))
     monkeypatch.setattr(arch, "changed", lambda ref: {"backend/svcore/units.py": {at}})
     assert "tests/test_units_one_table.py" in arch.touched("BASE")[0]
+
+
+def test_a_file_of_the_screen_brings_the_backend_tests_that_read_it():
+    assert "tests/test_units_one_table.py" in arch.naming(["frontend/src/units.ts"])
+    assert arch.nearness(["tests/test_units_one_table.py"], ["frontend/src/units.ts"]) == {"tests/test_units_one_table.py": 0}

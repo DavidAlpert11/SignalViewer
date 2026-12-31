@@ -230,9 +230,12 @@ def named_after(t, stem):
 def nearness(tests, changed):
     """{test file: how close it is to the changed files} - 0: named after one of them or imports it, 1: says its name, 2: only passes through it"""
     stems = {re.escape(stem_of(f)): stem_of(f) for f in changed if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
+    screen = [re.escape(os.path.basename(f)) for f in changed if f.startswith("frontend/src/")]
     out = dict.fromkeys(tests, 2)
     for t in tests:
         s = read(f"backend/{t}")
+        if any(re.search(rf"\b{name}\b", s) for name in screen):          # it reads that very file
+            out[t] = 0
         for pat, stem in stems.items():
             if named_after(t, stem) or re.search(rf"^\s*(?:from\s+[\w.]*\b{pat}\b|(?:from\s+[\w.]+\s+)?import\b.*\b{pat}\b)", s, re.M):
                 out[t] = 0
@@ -264,13 +267,13 @@ def by_name(f):
 
 
 def naming(changed):
-    """The backend test files that name a changed file the map does not follow: a tool, a test's helper, a data file."""
+    """The backend test files that name a changed file the map does not follow: a tool, a test's helper, a data file, a file of the screen they read."""
     words = []
     for f in changed:
         stem, ext = os.path.splitext(os.path.basename(f))
         if ext == ".py" and (f.startswith(("tools/", ".claude/hooks/")) or (f.startswith("backend/tests/") and not stem.startswith("test_") and stem != "conftest")):
             words.append(rf"^\s*(?:from|import)\b.*\b{re.escape(stem)}\b|\b{re.escape(stem)}\.py\b")
-        elif ext != ".py" and f.startswith(("backend/", "tools/", "examples/", "docs/dev/study")) and ext != ".md":
+        elif ext not in (".py", ".md") and f.startswith(("backend/", "tools/", "examples/", "docs/dev/study", "frontend/src/")) and ".test." not in f:
             words.append(rf"\b{re.escape(stem + ext)}\b")
     if not words:
         return set()

@@ -10,7 +10,8 @@ to run: `python tools/arch.py tests`, skill sv-checks).
 The fast checks: tsc, oxlint (no new warning: tools/lint_baseline.py), arch (tools/arch.py check), layers (tools/layers.py check),
 types (tools/make_api_types.py --check), Vitest, mypy. All of them are told; the tests start only when they are green. Exit code 0 = all green, otherwise the first failing step's code.
 
---fast is the same kind of steps, fewer: nothing of the screen changed, no tsc, oxlint or Vitest; nothing of backend/ or tools/, no mypy or pytest;
+--fast is the same kind of steps, fewer: nothing of the screen changed, no tsc, oxlint or Vitest; nothing of backend/ or tools/, no mypy, and of
+pytest only the files that read a changed file of the screen;
 docs only, nothing at all. tsc goes on from what it checked last, Vitest runs the files that import a changed one, and of the backend the test files
 that know the change, those that name what changed first, then the shortest, about a minute of measured time (all processes together); the rest are named with the command that runs them."""
 import argparse
@@ -156,8 +157,8 @@ def fast(ref, skip) -> int:
     own_copy(os.path.join(FRONT, TS_INFO))
     code = side_by_side(todo) if todo else 0
     ran, left = list(dict.fromkeys(s[0] for s in todo)), []
-    if not code and "pytest" not in skip and sides(changed, reads)[2]:
-        files = arch.touched(ref)[0] | arch.naming(changed)
+    files = arch.touched(ref)[0] | arch.naming(changed) if not code and "pytest" not in skip else set()
+    if files or (not code and "pytest" not in skip and sides(changed, reads)[2]):
         chosen, left, cost = pick(files, changed, layers.load()["backend"], arch.nearness(files, changed))
         if chosen:
             print(f"-- pytest: {len(chosen)} of {len(files)} files that know the change, about {sum(cost[f] for f in chosen):.0f} s: "
