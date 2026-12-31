@@ -112,9 +112,11 @@ def start_job(req: JobRequest):
         # positions on the old axis, in the page's order (not numbers -> None in the answer)
         times = [float(t) if isinstance(t, (int, float)) else float("nan") for t in (b.get("times") or [])]
 
+        parts = b.get("parts") if isinstance(b.get("parts"), dict) else None
+
         def work(job):
             try:
-                res = store.set_time_axis(rid, column, scale, own, offset, times)
+                res = store.set_time_axis(rid, column, scale, own, offset, times, parts)
             except KeyError:
                 raise LoadError("This file is no longer open.") from None
             job.report(1.0, "read")
