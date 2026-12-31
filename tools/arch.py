@@ -225,6 +225,23 @@ def by_name(f):
     return out | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
 
 
+def naming(changed):
+    """The backend test files that name a changed file the map does not follow: a tool, a test's helper, a data file."""
+    tests = [t for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n")
+             if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t))]
+    words = []
+    for f in changed:
+        stem, ext = os.path.splitext(os.path.basename(f))
+        if ext == ".py" and (f.startswith(("tools/", ".claude/hooks/")) or (f.startswith("backend/tests/") and not stem.startswith("test_") and stem != "conftest")):
+            words.append(rf"^\s*(?:from|import)\b.*\b{re.escape(stem)}\b|\b{re.escape(stem)}\.py\b")
+        elif ext != ".py" and f.startswith(("backend/", "tools/", "examples/", "docs/dev/study")) and ext != ".md":
+            words.append(rf"\b{re.escape(stem + ext)}\b")
+    if not words:
+        return set()
+    pat = re.compile("|".join(words), re.M)
+    return {t[8:] for t in tests if pat.search(read(t))}
+
+
 def touched(ref):
     """(the backend test files that know what changed since ref, the changed files of the screen, the e2e files with how closely each knows it)"""
     ch = changed(ref)
