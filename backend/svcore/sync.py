@@ -20,6 +20,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.compare import refine, shift_curve
+from svcore.time_shift import HUMP
+
 log = logging.getLogger("signalviewer").getChild(__name__)
 
 _NAME = re.compile(r"^([^.\[]+)(\[\d+\])?\.([^ ]+)(?: \[.*\])?$")
@@ -141,19 +144,80 @@ def by_events(ref, other) -> Optional[dict]:
             "examples": [u.split(":", 1)[1] for u in used[:4]], "quality": quality}
 
 
-def _xcorr_delta(ta, ya, tb, yb, max_lag: Optional[float] = None, rate: float = 20.0, center: float = 0.0):
-    """Shift d so that yb(t - d) best matches ya(t): normalised cross-correlation on a common grid."""
+MATCH_POINTS = 1 << 16      # the search over every shift: a grid of at most so many points ...
+FINE_POINTS = 1 << 17       # ... and then, around its answer, the samples' own step over at most so many
+SAME_FIT = 0.01             # another shift this near the best correlation (or as near as the best is to 1) fits as well
+
+
+def _on_grid(t: np.ndarray, y: np.ndarray, rate: float) -> np.ndarray:
+    """y every 1 / rate from its first time. Where several samples fall on one point: their mean - one sample in so many
+    is not the signal (content above half the grid's rate folds into any frequency and matches nothing)."""
+    n = int((t[-1] - t[0]) * rate) + 1
+    if len(t) <= 1.5 * n:
+        return np.interp(t[0] + np.arange(n) / rate, t, y)
+    k = np.clip(np.rint((t - t[0]) * rate).astype(np.int64), 0, n - 1)
+    count, total = np.bincount(k, minlength=n), np.bincount(k, y, minlength=n)
+    has = np.flatnonzero(count)
+    return np.interp(np.arange(n), has, total[has] / count[has])
+
+
+def _fine(ta, ya, tb, yb, d: float, step: float, coarse: float) -> float:
+    """The shift d, found on a grid of `coarse` seconds, placed on the samples' own `step` - compare's way (its curve
+    and its parabola), over the stretch of the overlap where the reference moves most."""
+    lo, hi = max(ta[0], tb[0] + d), min(ta[-1], tb[-1] + d)
+    if not hi - lo > 20 * step:
+        return d
+    width = FINE_POINTS * step
+    if hi - lo > width:
+        starts = np.linspace(lo, hi - width, min(64, int(2 * (hi - lo) / width) + 1))
+        cuts = np.searchsorted(ta, np.c_[starts, starts + width])
+        lo = float(starts[int(np.argmax([np.std(ya[a:b]) if b - a > 1 else 0.0 for a, b in cuts]))])
+        hi = lo + width
+    a0, a1 = np.searchsorted(ta, [lo, hi])
+    b0, b1 = np.searchsorted(tb + d, [lo, hi])
+    if a1 - a0 < 20 or b1 - b0 < 20:
+        return d
+    got = shift_curve((ta[a0:a1], ya[a0:a1]), (tb[b0:b1] + d, yb[b0:b1]), FINE_POINTS, centred=True)
+    if got is None:
+        return d
+    lags, miss, _dt = got
+    miss = np.where(np.abs(lags) <= max(2 * coarse, 3 * step), miss, np.inf)
+    if not np.isfinite(miss).any():
+        return d
+    k = int(np.argmin(miss))
+    return d + float(lags[k] + refine(miss, k)[0] * _dt)
+
+
+def _repeats(score: np.ndarray, good: np.ndarray, cnt: np.ndarray, k: int) -> bool:
+    """Is there another shift, over about as much overlap, that fits as well as the best (k), with a poor fit between
+    the two - a repeating signal (svcore/time_shift.py's rule for two runs)."""
+    depth = score[k] - float(np.median(score[good]))
+    if not depth > 0:
+        return False
+    as_good = good & (cnt >= 0.75 * cnt[k]) & (score >= score[k] - max(SAME_FIT, 1.0 - score[k]))
+    poor = np.flatnonzero(good & (score <= score[k] - HUMP * depth))
+    before, after = poor[poor < k], poor[poor > k]
+    return bool((len(before) and as_good[:before[-1]].any()) or (len(after) and as_good[after[0]:].any()))
+
+
+def _xcorr_delta(ta, ya, tb, yb, max_lag: Optional[float] = None, rate: float = 20.0, center: float = 0.0,
+                 info: Optional[dict] = None):
+    """Shift d so that yb(t - d) best matches ya(t): normalised cross-correlation on a common grid, then placed on the
+    samples' own step (_fine). `rate`: the grid's rate for slow signals; faster ones have their own, up to MATCH_POINTS.
+    info, when given: {"repeats"} - another shift fits as well."""
     ok_a, ok_b = np.isfinite(ya), np.isfinite(yb)
     ta, ya, tb, yb = ta[ok_a], ya[ok_a], tb[ok_b], yb[ok_b]
     if len(ta) < 20 or len(tb) < 20:
         return None
     dur = max(ta[-1] - ta[0], tb[-1] - tb[0])
-    rate = min(rate, 40000.0 / max(dur, 1e-6))
-    ga = np.arange(ta[0], ta[-1], 1 / rate)
-    gb = np.arange(tb[0], tb[-1], 1 / rate)
-    if len(ga) < 20 or len(gb) < 20:
+    steps = [float(np.median(d[d > 0])) for d in (np.diff(ta), np.diff(tb)) if np.any(d > 0)]
+    if not steps:
         return None
-    a = np.interp(ga, ta, ya); b = np.interp(gb, tb, yb)
+    step = min(steps)
+    rate = min(max(rate, 1.0 / step), MATCH_POINTS / max(dur, 1e-6))
+    a, b = _on_grid(ta, ya, rate), _on_grid(tb, yb, rate)
+    if len(a) < 20 or len(b) < 20:
+        return None
     a = (a - a.mean()) / (a.std() or 1); b = (b - b.mean()) / (b.std() or 1)
     n, m = len(a), len(b)
     # Pearson correlation of the overlapping parts at every lag L (a[i] against b[i - L]):
@@ -181,7 +245,7 @@ def _xcorr_delta(ta, ya, tb, yb, max_lag: Optional[float] = None, rate: float = 
     good = (cnt >= max(20, 0.25 * min(n, m))) & np.isfinite(score) & moving
     score = np.clip(score, -1.0, 1.0)
     if max_lag is not None:
-        d_all = ga[0] - gb[0] + lags / rate
+        d_all = ta[0] - tb[0] + lags / rate
         good &= np.abs(d_all - center) <= max_lag
     if not good.any():
         return None
@@ -190,12 +254,9 @@ def _xcorr_delta(ta, ya, tb, yb, max_lag: Optional[float] = None, rate: float = 
     pearson = score
     score = np.where(good, pearson * np.sqrt(cnt / min(n, m)), -np.inf)
     k = int(np.argmax(score))
-    frac = 0.0                                          # sub-sample peak: a parabola through the top three
-    if 0 < k < len(score) - 1 and np.isfinite(score[k - 1]) and np.isfinite(score[k + 1]):
-        den2 = score[k - 1] - 2 * score[k] + score[k + 1]
-        if den2 < 0:
-            frac = 0.5 * (score[k - 1] - score[k + 1]) / den2
-    delta = ga[0] - gb[0] + (lags[k] + frac) / rate
+    if info is not None:
+        info["repeats"] = _repeats(pearson, good, cnt, k)
+    delta = _fine(ta, ya, tb, yb, float(ta[0] - tb[0] + lags[k] / rate), step, 1.0 / rate)
     r = float(min(1.0, pearson[k]))
     return float(delta), (r if np.isfinite(r) else 0.0)
 
@@ -381,6 +442,7 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
     if near is None and max_lag is not None:
         near = float(other.time_offset or 0) - float(ref.time_offset or 0)     # the current alignment
     best = None
+    repeats = False
     for na, nb in pairs[:32 if kinds else 4]:
         if na not in ref.signals or nb not in other.signals:
             continue
@@ -388,13 +450,15 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
         tb, yb = other.get_signal_data(nb)
         ta = np.asarray(ta, dtype=np.float64) - float(ref.time_offset or 0)
         tb = np.asarray(tb, dtype=np.float64) - float(other.time_offset or 0)
+        info: Dict[str, Any] = {}
         r = _xcorr_delta(ta, np.asarray(ya, dtype=np.float64), tb, np.asarray(yb, dtype=np.float64),
-                         max_lag=None if near is None else (max_lag or 30.0), center=near or 0.0)
+                         max_lag=None if near is None else (max_lag or 30.0), center=near or 0.0, info=info)
         if near is not None and r is None:
             continue
         if kinds and r and (r[1] <= 0.9 or not _reads_same(ref, other, na, nb, r[0])):
             continue
         if r and (best is None or r[1] > best["corr"]):
+            repeats = info.get("repeats", False)
             best = {"method": "signal", "delta": r[0], "corr": round(r[1], 3), "pair": [na, nb], "sameNames": same,
                     "scale": _scale(na, nb, ya, yb),
                     "quality": "high" if r[1] > 0.9 else "medium" if r[1] > 0.6 else "low"}
@@ -416,6 +480,11 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
                 if kinds:
                     return None                       # (a pair only guessed at by its units: nothing to say)
                 best["quality"], best["unconfirmed"] = "low", "signal"
+    # no clear match: said, with no offset to apply (a pair that only fails to change together keeps its warning)
+    if best is not None and not best.get("unconfirmed"):
+        why = "noMatch" if best["corr"] <= 0.6 else "repeats" if repeats else None
+        if why:
+            best["error"], best["quality"] = why, "low"
     return best
 
 

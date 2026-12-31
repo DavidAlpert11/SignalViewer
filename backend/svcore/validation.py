@@ -251,7 +251,7 @@ def _v17() -> Result:
 
 
 @case("V18", "Compare", "Automatic time alignment: shift found for a run whose data is 1.234 s late",
-      "-1.234 s (move it back); the search grid is 20 Hz, refined between samples")
+      "-1.234 s (move it back); a search over every shift, then placed on the samples' own step")
 def _v18() -> Result:
     from svcore.sync import _xcorr_delta
     rng = np.random.default_rng(18)

@@ -35,7 +35,7 @@ signalviewer-cli validate --junit v.xml    # the same as JUnit XML, for a qualif
 | V15 | **Compare** – RMS difference of two runs that differ by 0.3 sin(...) | 0.3 / sqrt(2) | 0.21213 | 0.21213 | 1e-09 | ✓ |
 | V16 | **Compare** – Correlation of sin and cos over whole periods | orthogonal: 0 | 0 | 0 | 1e-09 | ✓ |
 | V17 | **Compare** – Difference of headings 359 deg and 1 deg | around the circle: 2 deg | 2 deg | 2 deg | 1e-09 deg | ✓ |
-| V18 | **Compare** – Automatic time alignment: shift found for a run whose data is 1.234 s late | -1.234 s (move it back); the search grid is 20 Hz, refined between samples | -1.234 s | -1.2386 s | 0.01 s | ✓ |
+| V18 | **Compare** – Automatic time alignment: shift found for a run whose data is 1.234 s late | -1.234 s (move it back); a search over every shift, then placed on the samples' own step | -1.234 s | -1.2333 s | 0.01 s | ✓ |
 | V19 | **Frames** – LLA -> ECEF of the North Pole (height 0): z | WGS84 semi-minor axis b = 6 356 752.3142 m | 6 356 752.3142 m | 6 356 752.3142 m | 0.001 m | ✓ |
 | V20 | **Frames** – LLA -> ECEF of lat 0, lon 90, height 100 m: y | WGS84 semi-major axis a + 100 = 6 378 237 m | 6 378 237.0000 m | 6 378 237.0000 m | 1e-06 m | ✓ |
 | V21 | **Frames** – ECEF -> LLA round trip at the Sea of Galilee (32.8 N, 35.6 E, -212 m): height | the starting height; sub-millimetre | -212 m | -212 m | 0.001 m | ✓ |
