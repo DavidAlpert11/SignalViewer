@@ -73,7 +73,8 @@ export function countSaid(t: T, x: JumpCandidate, none = false): string {
   if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
   // (before none of them: "never without one" would contradict it)
   if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
-  const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
+  // (with it, and first seen a sample earlier: "before all of its jumps" would contradict that)
+  const head = x.earlier && said !== "steady" ? t(more ? "whSeenFirstMore" : "whSeenFirst", { k, n }) : t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
   return `${head}; ${often}`;
 }
 

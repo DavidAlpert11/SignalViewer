@@ -140,7 +140,7 @@ def test_a_long_fall_pointed_at_on_its_way_and_what_was_seen_a_sample_earlier(pg
       window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 573.2, b: 577.2, at: 575.2 } }); }""")
     answered(p)
     assert abs(float(p.locator(".wh-jump").get_attribute("data-t")) - 560.02) < .03
-    assert "You pointed at its way: it began 13.2 s before" in plain(p.locator(".wh-fact").inner_text())
+    assert "You pointed partway along it: it began 13.2 s before" in plain(p.locator(".wh-fact").inner_text())
     row = p.locator(".wh-top .wh-row[data-name=Phase]")
     assert row.get_attribute("data-group") == "with" and "first seen one sample earlier" in plain(row.inner_text())
     set_language(p, "he")

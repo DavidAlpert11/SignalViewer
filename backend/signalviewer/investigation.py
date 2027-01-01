@@ -508,7 +508,7 @@ WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "no
 
 
 FIRST = {"more": "Most likely worth a look: {name} moved before it, more often than chance.",
-         "moreWith": "Most likely worth a look: {name} changed in the same moment; it moved before {k} of its {n} jumps like this, more often than chance.",
+         "moreWith": "Most likely worth a look: {name} moved with it, and was seen first at {k} of {n} jumps like this, more often than chance.",
          "moreUntold": "Most likely worth a look: {name} moved before {k} of {n} jumps like this, more often than chance; here which came first cannot be told.",
          "moreAfter": "Most likely worth a look: {name} moved before {k} of {n} jumps like this, more often than chance; here it moved after it.",
          "with": "Most likely worth a look: {name} changed in the same moment; one jump only, so it may be chance.",
@@ -554,8 +554,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
         beside = lambda y: {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")  # noqa: E731
+        early = "first seen one sample earlier" if x.get("earlier") else ""
         also = ", ".join(f"by {_num(y['size'])} {beside(y)}" for y in x["also"]) if x["why"] != "clock" else ""
-        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
+        return "; ".join(filter(None, [early, whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
     for g, head in moved:
         out += ["", f"{head} ({len(inv[g])}):"]
