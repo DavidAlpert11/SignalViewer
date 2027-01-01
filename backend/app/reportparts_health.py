@@ -23,9 +23,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     from app.loops import numbers
     from svcore import autocheck
     from svcore.health import health as log_health
-    lr = store.runs.get(run_id)
-    if lr is None:
-        raise KeyError(run_id)
+    lr = store.get(run_id)
     found: List[dict] = []
     profiles: List[dict] = []
     lim = thresholds.for_run(store, run_id)

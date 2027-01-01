@@ -24,16 +24,17 @@ def row_of(store, run_id: str) -> Optional[Dict[str, Any]]:
         return None
     lr = store.get(run_id)
     got = _ROWS.get(run_id)
-    hit = got[1] if got and got[0] is lr.run else None
-    if hit is not None and hit["path"] == os.path.abspath(path) and hit["mtime"] == os.path.getmtime(path):
-        return dict(hit)
     names = [n for n, sg in lr.run.signals.items() if not sg.labels and not store.is_state(f"{run_id}/{n}")
              and getattr(sg.data, "dtype", None) is not None and sg.data.dtype.kind in "fiub"]
+    # (the same signals still counted as values: one that is read as a state since then was still "above the good runs")
+    hit = got[1] if got and got[0] is lr.run and got[2] == names else None
+    if hit is not None and hit["path"] == os.path.abspath(path) and hit["mtime"] == os.path.getmtime(path):
+        return dict(hit)
     row = {"path": os.path.abspath(path), "name": lr.name, "mtime": os.path.getmtime(path), "key": hi.kind_key(names),
            "stats": hi.summarize((n, lr.run.signals[n].data) for n in names)}
     for k in [k for k in list(_ROWS) if k not in store.runs]:  # closed files: their numbers go
         _ROWS.pop(k, None)
-    _ROWS[run_id] = (lr.run, row)
+    _ROWS[run_id] = (lr.run, row, names)
     return dict(row)
 
 
