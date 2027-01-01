@@ -3,10 +3,13 @@ every command and its answer, every navigation solution against the reference, t
 The engine is svcore/gaps.py; here the channels are found and the sentences are written. Never "caused": what followed
 what, how many times, how long after, and what speaks against it."""
 import re
+import threading
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from app.departures import as_it_is, once
 from svcore import gaps, reportparts as rp
 from svcore.holes import silent
 from svcore.loop_usual import judge
@@ -76,7 +79,19 @@ def _period(m: str, c: str, yc: np.ndarray, ym: np.ndarray, turn: float) -> Opti
     return per or (360.0 if 300 < turn <= 361 and re.search(r"course|heading|yaw|bearing|psi|azim|track", m.lower()) else None)
 
 
+_KEPT: "OrderedDict[Any, Dict[str, Any]]" = OrderedDict()
+_WAIT: Dict[Any, threading.Lock] = {}
+KEEP = 8                    # recordings' channels and largest gaps
+
+
 def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
+    """Every channel of the recording that can be out of its level, on one clock. One line asks five times: read once for a
+    recording as it is now."""
+    got = once(_KEPT, _WAIT, 2 * KEEP, lambda: (*as_it_is(store, rid), "channels"), lambda: dict(zip(("g", "ch"), _channels(store, rid))))
+    return got["g"], [dict(c) for c in got["ch"]]
+
+
+def _channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     lr = store.get(rid)
     off = float(lr.run.time_offset or 0.0)
     g = gaps.clock(float(lr.run.start_time) + off, float(lr.run.end_time) + off)
@@ -366,7 +381,13 @@ def reason(store, rid: str, lang: str = "en", kind: str = "") -> Optional[Dict[s
 
 
 def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict[str, Any]]:
-    """Every loop / navigation gap's largest episode with its answer, the largest against its own level first."""
+    """Every loop / navigation gap's largest episode with its answer, the largest against its own level first (worked out once,
+    as `channels`: what foretells each is asked of every signal)."""
+    got = once(_KEPT, _WAIT, 2 * KEEP, lambda: (*as_it_is(store, rid), "largest", lang), lambda: {"all": _largest(store, rid, lang)})["all"]
+    return [{k: v for k, v in q.items() if whole or k != "channel"} for q in got]        # (`whole`: the channel too - the report draws it)
+
+
+def _largest(store, rid: str, lang: str) -> List[Dict[str, Any]]:
     w = W.get(lang, W["en"])
     g, ch = channels(store, rid)
     out: List[Dict[str, Any]] = []
@@ -382,8 +403,7 @@ def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict
         out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "stood": ep.get("stood"), "level": c["level"], **({"times": ep["times"]} if "times" in ep else {}),
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
-        if whole:                                        # (the report draws it)
-            out[-1]["channel"] = {**c, "with": d}
+        out[-1]["channel"] = {**c, "with": d}
     return sorted(out, key=lambda q: -(q.get("times") or q["peak"] / (q["level"] or 1.0)))
 
 

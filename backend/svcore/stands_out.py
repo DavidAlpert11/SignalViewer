@@ -16,10 +16,9 @@ step, and what dies out after it, are part of that step. A level that changed an
 import math
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
-from scipy.signal import oaconvolve
 
 # (order of the polynomial, samples of each side)
 EDGES = ((0, 1), (0, 4), (0, 16), (0, 32), (1, 2), (1, 6), (1, 16), (2, 3), (2, 8), (2, 16), (3, 4), (3, 16))
@@ -104,35 +103,90 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float, noise: Opti
     return any(a * b > 0 and min(abs(a), abs(b)) > max(least, share * max(abs(a), abs(b)) - slack) for a, b in zip(*ways))
 
 
-def _apply(y: np.ndarray, w: np.ndarray) -> np.ndarray:
-    """The weighted sum at every place the weights fit: len(y) - len(w) + 1 values. Weights that are level in a few
-    stretches (flat sides, the usual choice on noise) are taken from a running sum: a long recording is mostly this."""
-    turns = np.flatnonzero(np.abs(np.diff(w)) > 1e-9 * np.abs(w).max()) + 1 if len(y) > 200_000 // 4 else None
-    if turns is not None and len(turns) <= 6:
-        c = _running(y)
-        n, edges = len(y) - len(w) + 1, np.r_[0, turns, len(w)]
+_LEVEL: Dict[int, Optional[List[Tuple[int, int, float]]]] = {}
+
+
+def _level_parts(w: np.ndarray) -> Optional[List[Tuple[int, int, float]]]:
+    """[(from, to, weight)] of weights that are level in a few stretches (flat sides, the usual choice on noise); None: they are not.
+    Kept by the weights themselves, which `_edge` and `_box` make once."""
+    if id(w) not in _LEVEL:
+        turns = np.flatnonzero(np.abs(np.diff(w)) > 1e-9 * np.abs(w).max()) + 1
+        edges = np.r_[0, turns, len(w)].tolist()
+        _LEVEL[id(w)] = [(a, b, float(w[a:b].mean())) for a, b in zip(edges[:-1], edges[1:])] if len(turns) <= 6 else None
+    return _LEVEL[id(w)]
+
+
+def _apply(y: np.ndarray, w: np.ndarray, sums: Optional[np.ndarray] = None) -> np.ndarray:
+    """The weighted sum at every place the weights fit: len(y) - len(w) + 1 values. Level weights are taken from the running sum of
+    `y` (`sums`, where it is there already): a long recording is mostly this."""
+    level = _level_parts(w) if len(w) > 20 or len(y) > 50_000 else None
+    if level is not None:
+        c = _running(y) if sums is None else sums
+        n = len(y) - len(w) + 1
         out = np.zeros(n)
-        for a, b in zip(edges[:-1], edges[1:]):
-            out += (c[b:b + n] - c[a:a + n]) * w[a:b].mean()
+        for a, b, v in level:
+            out += (c[b:b + n] - c[a:a + n]) * v
         return out
-    if len(w) <= 128 or len(y) * len(w) < 4_000_000:
-        return np.correlate(y, w, "valid")
-    return oaconvolve(y, w[::-1], "valid")
+    return np.correlate(y, w, "valid")                       # (a hundred weights at most)
+
+
+def _middle(v: np.ndarray) -> float:
+    """np.median of finite values, worked in place: most of this file's time is middles of ten thousand values, eighty a signal."""
+    n = len(v)
+    h = n // 2
+    v.partition(h)
+    return float(v[h]) if n % 2 else 0.5 * (float(v[:h].max()) + float(v[h]))
 
 
 def _spread(v: np.ndarray) -> float:
-    return float(np.median(np.abs(v - np.median(v)))) * 1.4826
+    off = v - _middle(v.copy())
+    return _middle(np.abs(off, out=off)) * 1.4826
 
 
-def _untouched(y: np.ndarray, m: int, moves: float) -> Optional[np.ndarray]:
-    """The places whose `m` samples hold no sudden jump: what an event leaves on its way in and out is not the noise around it.
-    None: there is no such jump anywhere."""
-    jump = np.abs(np.diff(y)) > 6.0 * moves
+def _quarter(u: np.ndarray) -> float:
+    """np.quantile(u, 0.25)"""
+    at = 0.25 * (len(u) - 1)
+    k = int(at)
+    u = np.partition(u, k)
+    a = float(u[k])
+    if at == k:
+        return a
+    b = float(u[k + 1:].min())
+    return a + (b - a) * (at - k) if at - k < 0.5 else b - (b - a) * (1 - (at - k))
+
+
+def _quarters(u: np.ndarray, k: int, step: int = 1) -> np.ndarray:
+    """The lower quartile of every `k` values, of each `step`-th: as many as begin before the last half of one."""
+    starts = range(0, max(1, len(u) - k // 2), k)
+    whole = min(len(starts), len(u) // k)
+    out = np.zeros(len(starts))
+    if whole:
+        rows = u[:whole * k].reshape(whole, k)[:, ::step]
+        at = 0.25 * (rows.shape[1] - 1)
+        j, g = int(at), at - int(at)
+        rows = np.partition(rows, j, axis=1)
+        a = rows[:, j]
+        b = rows[:, j + 1:].min(axis=1) if g else a
+        out[:whole] = a + (b - a) * g if g < 0.5 else b - (b - a) * (1 - g)
+    for i, a_ in enumerate(starts[whole:]):
+        out[whole + i] = _quarter(u[a_:a_ + k:step])
+    return out
+
+
+def _jumps(y: np.ndarray, moves: float) -> Optional[np.ndarray]:
+    """How many sudden jumps there were before each place; None: there is none."""
+    jump = np.abs(y[1:] - y[:-1]) > 6.0 * moves
     if not moves > 0 or not jump.any():
         return None
     c = np.zeros(len(jump) + 1, dtype=np.int32)
     np.cumsum(jump, out=c[1:])
-    return c[m - 1:] == c[:len(c) - m + 1]
+    return c
+
+
+def _untouched(c: Optional[np.ndarray], m: int) -> Optional[np.ndarray]:
+    """The places whose `m` samples hold no sudden jump (`c`: _jumps): what an event leaves on its way in and out is not the noise
+    around it. None: there is no such jump anywhere."""
+    return None if c is None else c[m - 1:] == c[:len(c) - m + 1]
 
 
 def _tails(v: np.ndarray, mid: float, spread: float) -> float:
@@ -142,7 +196,7 @@ def _tails(v: np.ndarray, mid: float, spread: float) -> float:
     far = np.abs(v - mid)
     k = max(300, len(far) // 40)
     if len(far) >= 4 * k:                                    # a stretch that is noisier is judged by its own noise (`over`): it is no tail of the whole
-        near = np.array([float(np.quantile(far[a:a + k], 0.25)) for a in range(0, len(far) - k // 2, k)])
+        near = _quarters(far, k)
         more = near / max(float(np.median(near)), 1e-300)
         if more.max() > 1.5 and more.min() > 0:
             far = far / more[np.minimum(np.arange(len(far)) // k, len(more) - 1)]
@@ -151,93 +205,144 @@ def _tails(v: np.ndarray, mid: float, spread: float) -> float:
     return max(1.0, float(np.quantile(far, 0.9)) / (1.645 * spread)) ** 5
 
 
-Chosen = Tuple[np.ndarray, float, float, float]             # weights, the middle of what they leave, its spread, its tails
+class _Chosen:
+    """A prediction: its weights, the middle of what they leave and its spread; its tails when they are asked for."""
+
+    def __init__(self, w: np.ndarray, v: np.ndarray, mid: float, spread: float, left: Optional[np.ndarray]):
+        self.w, self._v, self.mid, self.spread, self.left = w, v, mid, spread, left
+        self._tails: Optional[float] = None
+
+    @property
+    def tails(self) -> float:
+        if self._tails is None:
+            self._tails = _tails(self._v, self.mid, self.spread)
+        return self._tails
 
 
-def _choose(parts: List[np.ndarray], kernels: List[np.ndarray], moves: float) -> Optional[Chosen]:
-    """The weights that leave least over the sampled stretches (judged where nothing jumps, while that is a tenth of them)."""
-    best: Optional[Chosen] = None
-    for w in kernels:
+def _choose(parts: List[np.ndarray], sums: Sequence[Optional[np.ndarray]], jumps: List[Optional[np.ndarray]], kernels: List[np.ndarray], least: float, z_min: float, like: int = 0) -> Tuple[Optional[_Chosen], int]:
+    """The weights that leave least over the sampled stretches (judged where nothing jumps, while that is a tenth of them), and which
+    they are. None as well where no weights leave anything to speak of: `least`, and `z_min` of their spreads - where the
+    stretches are the whole signal, which is most of an ordinary file, there is nothing to choose for. `like`: which were
+    the best for the width before; asked first, the others are seldom worth a second look."""
+    alone = len(parts) == 1
+    rows = []
+    for at, w in enumerate(kernels):
         long = [u for u in parts if len(u) >= len(w) + 16]
         if not long:
             continue
-        got = [_apply(u, w) for u in long]
-        v = np.concatenate(got)
-        clean = [_untouched(u, len(w), moves) for u in long]
+        got = [_apply(u, w, c) for u, c in zip(parts, sums) if len(u) >= len(w) + 16]
+        v = got[0] if alone else np.concatenate(got)
+        clean = [_untouched(c, len(w)) for u, c in zip(parts, jumps) if len(u) >= len(w) + 16]
+        own = v
         if any(c is not None for c in clean):
             own = np.concatenate([g if c is None else g[c] for g, c in zip(got, clean)])
-            v = own if len(own) >= max(50, 0.1 * len(v)) else v
-        s = _spread(v)
-        if best is None or s < best[2]:
-            best = (w, float(np.median(v)), s, _tails(v, float(np.median(v)), s))
-    return best
+            own = own if len(own) >= max(50, 0.1 * len(v)) else v
+        rows.append((at, w, v, own))
+    if not rows or alone and all(_nothing(v, own, least, z_min) for _at, _w, v, own in rows):
+        return None, like
+    best: Optional[Tuple[float, int, np.ndarray, np.ndarray, float, np.ndarray]] = None
+    for at, w, v, own in sorted(rows, key=lambda r: r[0] != like):
+        if best is not None and _wider(own, best[0] / 1.4826 * (1 + 1e-12)):
+            continue
+        mid = _middle(own.copy())
+        off = own - mid
+        np.abs(off, out=off)
+        # (fewer than half of them within the best's: its middle is farther)
+        if best is not None and np.count_nonzero(off <= best[0] / 1.4826 * (1 + 1e-12)) < len(off) // 2:
+            continue
+        s = _middle(off) * 1.4826
+        if best is None or s < best[0] or s == best[0] and at < best[1]:
+            best = (s, at, w, own, mid, v)
+    assert best is not None
+    s, at, w, own, mid, v = best
+    return _Chosen(w, own, mid, s, v if alone else None), at
+
+
+def _nothing(v: np.ndarray, own: np.ndarray, least: float, z_min: float) -> bool:
+    """Surely nothing in `v` is `least` from its middle and `z_min` of its spreads (`own`: what the spread is read from) - told by counting,
+    a tenth of the time the middle and the spread themselves take."""
+    top, low = float(v.max()), float(v.min())
+    if top - low < least:
+        return True
+    e = 0.02 * (top - low) / z_min
+    return _wider(own, (max(top, -low) + e) / z_min / 1.4826, e)
+
+
+def _wider(v: np.ndarray, h: float, e: Optional[float] = None) -> bool:
+    """Surely fewer than half of `v` are within `h` of its middle - by counting. The middle is within `e` of 0 when half are under it
+    and half over -e; then those within h of the middle are within h + e of 0."""
+    e, half = 0.05 * h if e is None else e, len(v) // 2
+    if np.count_nonzero(np.abs(v) <= h + e) >= half:
+        return False
+    return bool(np.count_nonzero(v <= e) > half and np.count_nonzero(v >= -e) > half)
 
 
 class _Left:
     """What one prediction leaves, over the whole signal, block by block: each value against the usual spread - the whole
     signal's, or that of the stretch around it where that is noisier."""
 
-    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float, moves: float):
-        self.y, self.holes, self.moves = y, holes, moves
-        self.w, self.mid, self.sigma, self.tails = chosen
-        self.floor = max(self.sigma, least / 50.0)
+    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: _Chosen, least: float, moves: float, jumps: Optional[np.ndarray]):
+        self.y, self.holes, self.moves, self.least, self.chosen = y, holes, moves, least, chosen
+        self.w, self.mid, self.jumps = chosen.w, chosen.mid, jumps
+        self.floor = max(chosen.spread, least / 50.0)
 
     def over(self, z_min: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """The places (of the first weight) where what is left is over `z_min` spreads: (places, left, spreads). The signal's tails are the caller's to judge by."""
+        """The places (of the first weight) where what is left is `least` and over `z_min` spreads: (places, left, spreads). The signal's tails are the caller's to judge by."""
         n, m = len(self.y), len(self.w)
         at, size, z = [], [], []
         for a in range(0, n - m + 1, BLOCK):
-            v = _apply(self.y[a:a + BLOCK + m - 1], self.w) - self.mid
+            v = (_apply(self.y[a:a + BLOCK + m - 1], self.w) if self.chosen.left is None or n - m + 1 > BLOCK else self.chosen.left) - self.mid
             if not len(v):
                 break
-            sig = np.full(len(v), self.floor)
+            far = np.abs(v)
+            if far.max() < max(self.least, z_min * self.floor):
+                continue                                   # nothing here, whatever the noise around it is
             part = min(len(v), max(300, len(self.y) // 40))
+            i = np.flatnonzero(far >= max(self.least, z_min * self.floor))
             # (what an event leaves on its way in and out is not the noise around it: where little else is left, it is)
-            clean = _untouched(self.y[a:a + BLOCK + m - 1], m, self.moves)
-            near = []
-            for b in range(0, max(1, len(v) - part // 2), part):
-                u = np.abs(v[b:b + part:part // 2000 + 1])
+            clean = _untouched(self.jumps if self.jumps is not None and n - m + 1 <= BLOCK else _jumps(self.y[a:a + BLOCK + m - 1], self.moves), m)
+            count = len(range(0, max(1, len(v) - part // 2), part))
+            at_ = np.minimum(i // part, count - 1)             # the stretch each of them is in, and whether that is noisier
+            near = np.zeros(count + 2)
+            for k in np.unique(np.clip(np.unique(at_)[:, None] + np.arange(-1, 2), 0, count - 1)).tolist():
+                b = k * part
+                u = far[b:b + part:part // 2000 + 1]
                 if clean is not None:
                     own = u[clean[b:b + part:part // 2000 + 1]]
                     if len(own) >= max(20, 0.1 * len(u)):
                         u = own
                     elif np.mean(np.abs(np.diff(self.y[a + b:a + b + part + m])) > 6.0 * self.moves) < 0.05:
-                        near.append(0.0)                   # a few jumps, and hardly a place far enough from them: nothing says it is noisier here
-                        continue
-                near.append(float(np.quantile(u, 0.25)) * 3.14)
-            for k in range(len(near)):                     # (the noisier of it and its neighbours: a change of phase falls between)
-                sig[k * part:(k + 1) * part if k + 1 < len(near) else len(v)] = max(self.floor, *near[max(0, k - 1):k + 2])
-            r = np.abs(v) / sig
-            i = np.flatnonzero(r > z_min)
+                        continue                           # a few jumps, and hardly a place far enough from them: nothing says it is noisier here
+                near[k + 1] = _quarter(u) * 3.14
+            # (the noisier of it and its neighbours: a change of phase falls between)
+            r = far[i] / np.maximum(self.floor, np.maximum(near[at_], np.maximum(near[at_ + 1], near[at_ + 2])))
+            on = r > z_min
+            i, r = i[on], r[on]
             if len(i):
                 p = i + a
                 if len(self.holes):                        # across a time without samples nothing is predicted
                     q = np.searchsorted(self.holes, p, "right")
                     ok = (q >= len(self.holes)) | (self.holes[np.minimum(q, len(self.holes) - 1)] >= p + m)
-                    p, i = p[ok], i[ok]
+                    p, i, r = p[ok], i[ok], r[ok]
                 at.append(p)
                 size.append(v[i])
-                z.append(r[i])
+                z.append(r)
         if not at:
             return np.zeros(0, int), np.zeros(0), np.zeros(0)
         return np.concatenate(at), np.concatenate(size), np.concatenate(z)
 
 
 def _peaks(at: np.ndarray, z: np.ndarray, apart: int, most: int = 4000) -> np.ndarray:
-    """Of places close together, the strongest: indices into `at`, the strongest first."""
-    order = np.argsort(-z, kind="stable")
-    taken: Dict[int, List[int]] = {}
+    """Of places (in order) close together, the strongest: indices into `at`, the strongest first."""
+    lo, hi = np.searchsorted(at, at - apart, "left").tolist(), np.searchsorted(at, at + apart, "right").tolist()
+    gone = bytearray(len(at))
     out: List[int] = []
-    step = max(1, apart)
-    for i in order:
-        p = int(at[i])
-        c = p // step
-        if any(abs(p - q) <= apart for d in (-1, 0, 1) for q in taken.get(c + d, ())):
-            continue
-        taken.setdefault(c, []).append(p)
-        out.append(int(i))
-        if len(out) >= most:
-            break
+    for i in np.argsort(-z, kind="stable").tolist():
+        if not gone[i]:
+            gone[lo[i]:hi[i]] = b"\1" * (hi[i] - lo[i])
+            out.append(i)
+            if len(out) >= most:
+                break
     return np.array(out, dtype=int)
 
 
@@ -426,20 +531,24 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     step = min(moves, 2.2 * noise)                            # from one sample to the next, whatever slope it is on (a walk's is its own step)
     far = max(4, n // 40)                                     # a prediction from farther sees the event itself wherever it looks, in a short recording
     found: List[Found] = []
+    # (a made signal has no noise: what is left of it is the sums' own rounding, and would be read as its spread)
+    sums = [_running(u) if noise > 1e-9 * least else None for u in parts]
+    jumped = [_jumps(u, moves) for u in parts]
 
     def pairs() -> Tuple[List[Found], np.ndarray, np.ndarray]:
         """Jumps, and two opposite ones of a like size as one event; also every jump by itself (where, how large)."""
         got: List[Found] = []
-        chosen = _choose(parts, [_edge(p, s) for p, s in EDGES if 2 * s < n and s <= far], moves)
+        chosen, _ = _choose(parts, sums, jumped, [_edge(p, s) for p, s in EDGES if 2 * s < n and s <= far], least, bar - 1.2)
         if chosen is None:
             return got, np.zeros(0, int), np.zeros(0)
-        half = len(chosen[0]) // 2
-        at, v, z = _Left(y, holes, chosen, least, moves).over(bar - 1.2)
-        big = np.abs(v) >= least
-        at, v, z = at[big] + half, v[big], z[big]             # at[]: the first sample after the jump
+        half = len(chosen.w) // 2
+        at, v, z = _Left(y, holes, chosen, least, moves, jumped[0] if len(parts) == 1 else None).over(bar - 1.2)
+        if not len(at):
+            return got, np.zeros(0, int), np.zeros(0)
+        at = at + half                                        # at[]: the first sample after the jump
         keep = _both_ways(at, v, z, half, len(at))
         jumps_at, jumps = at[keep], v[keep]                   # every jump, whatever this signal's tails
-        z = z / chosen[3]
+        z = z / chosen.tails
         big = z > bar - 1.2
         at, v, z = at[big], v[big], z[big]
         if not len(at):
@@ -447,7 +556,7 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         keep = _both_ways(at, v, z, half, 4000)
         at, v, z = at[keep], v[keep], z[keep]
         total = _running(v)
-        like = 4.5 * max(chosen[2], least / 50.0)             # two jumps of one event differ by their noise alone
+        like = 4.5 * max(chosen.spread, least / 50.0)             # two jumps of one event differ by their noise alone
         for i in range(len(at)):
             j = i + 1
             while j < len(at) and at[j] - at[i] <= longest:
@@ -464,14 +573,18 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                     break
         return got, jumps_at, jumps
 
+    last = [0]                                                # (which sides were the best for the width before)
+
     def boxes(length: int) -> List[Found]:
-        chosen = _choose(parts, [_box(p, s, length) for p, s in SIDES if 2 * s + length < n and s <= far], moves)
+        chosen, last[0] = _choose(parts, sums, jumped, [_box(p, s, length) for p, s in SIDES if 2 * s + length < n and s <= far], least, bar, last[0])
         if chosen is None:
             return []
-        side = (len(chosen[0]) - length) // 2
-        at, v, z = _Left(y, holes, chosen, least, moves).over(bar)
-        z = z / chosen[3]
-        big = (np.abs(v) >= least) & (z > bar)
+        side = (len(chosen.w) - length) // 2
+        at, v, z = _Left(y, holes, chosen, least, moves, jumped[0] if len(parts) == 1 else None).over(bar)
+        if not len(at):
+            return []
+        z = z / chosen.tails
+        big = z > bar
         at, v, z = at[big] + side, v[big], z[big]
         return [(float(z[i]), int(at[i]), int(at[i]) + length - 1, float(abs(v[i])), side, 1 if v[i] > 0 else -1) for i in _peaks(at, z, length, MOST)
                 if _returns(y, int(at[i]), int(at[i]) + length - 1, side, 0.4 * abs(float(v[i])))]
@@ -487,10 +600,16 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
 
     def jump(at: int) -> float:
         """How far the sample goes from the one before it, over what the signal does there anyway."""
-        d = np.diff(y[max(0, at - 5):at + 5])
-        k = at - 1 - max(0, at - 5)
-        return float(d[k] - np.median(np.delete(d, k))) if len(d) > 2 else 0.0
+        u = y[max(0, at - 5):at + 5].tolist()
+        d = [b - a for a, b in zip(u, u[1:])]
+        if len(d) <= 2:
+            return 0.0
+        own = d.pop(at - 1 - max(0, at - 5))
+        d.sort()
+        h = len(d) // 2
+        return own - (d[h] if len(d) % 2 else (d[h - 1] + d[h]) / 2)
 
+    @lru_cache(maxsize=None)
     def sharp(q: Found) -> bool:                             # in and out from one sample to the next, by as much: no corner of a ramp
         i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * step)
         if i < 1 or j + 2 > n:
@@ -504,6 +623,7 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                 return False
         return True
 
+    @lru_cache(maxsize=None)
     def quick(q: Found) -> bool:
         """It came and went in a small part of the time it lasted, or stood at one level most of it: not a stroke, that is on its way
         up or down all along."""
@@ -542,6 +662,8 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     found = sorted((q for q in found if q[0] >= 0.7 * bar), key=lambda q: (-q[0], q[2] - q[1]))[:4 * MOST]
     if not found:
         return []
+    if found[0][0] < bar:                                    # (the strongest is first: none of them can be news)
+        return []
     found = [(q[0], *ends(q), *q[3:]) for q in found]
     each: List[Found] = []
     for q in found:                                          # (each once: a part of a long one is found too)
@@ -579,11 +701,12 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             return bool(chain[0][5] != q[5])
         mine = sum(o[2] - o[1] + 1 for o in chain if o[5] == q[5])
         return 2 * mine > sum(o[2] - o[1] + 1 for o in chain)
+    corner = lru_cache(maxsize=None)(lambda i, j: _corner(y, i, j))                  # (found at many widths, it is asked once)
     out: List[Found] = []
     for q in sorted(found, key=lambda q: (between(q), -q[0], q[2] - q[1])):
         cut = sharp(q)
         # (beside another, what is not cut out by itself may be what that one leaves of the prediction)
-        if all(q[1] > o[2] + (1 if cut else max(4, o[4])) or q[2] < o[1] - (1 if cut else max(4, o[4])) for o in out) and (cut or not _corner(y, q[1], q[2])):
+        if all(q[1] > o[2] + (1 if cut else max(4, o[4])) or q[2] < o[1] - (1 if cut else max(4, o[4])) for o in out) and (cut or not corner(q[1], q[2])):
             out.append(q)
         if len(out) >= MOST:
             break

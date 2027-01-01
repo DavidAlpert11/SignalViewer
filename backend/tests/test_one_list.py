@@ -75,3 +75,20 @@ def test_the_navigation_leads_the_line_only_where_it_leads_the_list():
     rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")).id
     ln = line(s, rid)
     assert ln["list"]["items"][0]["id"].startswith("wp:") and "Waypoint 3" in ln["short"], ln["short"]
+
+
+def test_what_can_be_out_is_read_once_for_one_line(monkeypatch):
+    """One line asked five times for every channel, and twice what foretells each gap of every signal."""
+    from app import run_gaps
+    from app.run_line import line
+    asked = []
+    for name in ("_channels", "_largest"):
+        own = getattr(run_gaps, name)
+        monkeypatch.setattr(run_gaps, name, lambda *a, _own=own, _n=name: asked.append(_n) or _own(*a))
+    s = Store()
+    rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "investigate", "heavy_payload.csv")).id
+    first = line(s, rid)
+    assert sorted(asked) == ["_channels", "_largest"] and line(s, rid) == first
+    a, b = run_gaps.channels(s, rid)[1], run_gaps.channels(s, rid)[1]
+    a[0]["id"] = "changed"
+    assert b[0]["id"] != "changed" and run_gaps.channels(s, rid)[1][0]["id"] != "changed"

@@ -1,5 +1,6 @@
 """What leaves a signal's own movement and comes back (svcore/stands_out.py, read by svcore/overview.py), and when a wave is
 news. Small and seeded; the 300 + 300 recordings of docs/dev/ACCURACY.md row 12 are tools/accuracy.py's."""
+import os
 import tracemalloc
 
 import numpy as np
@@ -206,3 +207,28 @@ def test_a_long_signal_is_not_held_several_times_over():
             assert tracemalloc.get_traced_memory()[1] < most * y.nbytes
         finally:
             tracemalloc.stop()
+
+
+def test_the_quick_ways_say_what_the_slow_ones_do():
+    """Middles and quartiles worked in place are numpy's own, and "surely nothing here" is never said where there is something."""
+    for seed in range(60):
+        r = np.random.default_rng(seed)
+        v = [r.standard_normal, r.standard_cauchy, lambda n: np.round(r.standard_normal(n))][seed % 3](int(r.integers(64, 900)))
+        assert stands_out._middle(v.copy()) == np.median(v) and stands_out._quarter(v.copy()) == pytest.approx(np.quantile(v, 0.25), rel=1e-12, abs=1e-15)
+        k, step = int(r.integers(20, 60)), int(r.integers(1, 4))
+        want = [np.quantile(v[a:a + k:step], 0.25) for a in range(0, max(1, len(v) - k // 2), k)]
+        assert stands_out._quarters(v, k, step) == pytest.approx(want, rel=1e-12, abs=1e-15)
+        mid = np.median(v)
+        off = np.abs(v - mid)
+        if stands_out._nothing(v, v, 0.5, 6.0):
+            assert off.max() < max(0.5, 6.0 * 1.4826 * np.median(off)), seed
+
+
+def test_looking_at_a_recording_brings_no_library_in():
+    """Half a second of processor went on loading scipy for a branch that no width ever reached: the line of every first file waited for it."""
+    import subprocess
+    import sys
+    code = ("import sys, numpy as np; from svcore.overview import scan; n = 4000; y = np.random.default_rng(1).standard_normal(n); y[2000:2050] += 20; "
+            "assert scan('x', np.arange(n) / 50, y, False); assert 'scipy' not in sys.modules")
+    got = subprocess.run([sys.executable, "-c", code], cwd=os.path.join(os.path.dirname(__file__), ".."), capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr

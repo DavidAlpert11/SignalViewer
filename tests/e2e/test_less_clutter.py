@@ -45,7 +45,7 @@ def test_fewer_buttons_and_clearer_words(pg):
     # US-1: the how-to line is the head's tooltip, never a line in the stage bar; a finding says what it is
     assert pg.locator(".ov-hint").count() == 0 and "double-click: zoom" in pg.locator(".ov-head").get_attribute("title")
     assert "Short event - not unusual" in (pg.locator(".ov-flag.quiet").first.get_attribute("title") or "")
-    pg.locator(".ov-phase", has_text="LOITER").first.click()
+    pg.locator(".ov-phase", has_text="LOITER").first.click(position={"x": 5, "y": 5})      # (its middle has a dot of its own: the yaw at 52.6 s)
     # the stage bar's rare actions are in one menu; RW-1.11: clearing the tab's plots is in Clear ▾ only
     pg.locator(".stage-more").click()
     pg.locator(".menu.ctx button", has_text="Link value axes").wait_for()
