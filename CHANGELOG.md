@@ -17,6 +17,7 @@
 - **A new session's map opens on the drawn map,** calm and much lighter to draw, its roads thin and pale so that the tracks stand out; *Landscape*, the illustrated ground, is one press away in *Map*. A session or a map you chose a ground for keeps it.
 - **The *Landscape* has houses, trees and bridges,** anywhere in the world and with no internet: towns higher to their middle, woods, rows of trees at the fields, a bridge where a road crosses a river.
   They are drawn by rule and are not real; the map says so, also in a saved picture. Nothing stands within 30 m of a track or of a place you put on the map, nothing near a track is higher than half the flight's height, and no number in the app reads them. The drawn map, which a new session opens on, is as it was.
+- **Fixed: on the *Landscape*, beside a low live flight,** half a bridge could be left standing; now a bridge is whole or not there. A tree or a house could stand up to 2 m inside the 30 m kept clear of the track; now none does.
 - **The *Landscape* comes faster** where a long river passes: a piece of it that took 1.2 s takes 0.4.
 - **The error between two tracks goes from blue to orange,** in place of green to red: everybody can tell the two ends apart. The map, its keys and the report use the same colours.
 - **Fixed: *Alt* on the map is the number on the plot,** and says what it is above: the sea, the start or the ground. A recording whose heights are above its start showed another number on the map (-174.5 m, where the plot had 41 m).
