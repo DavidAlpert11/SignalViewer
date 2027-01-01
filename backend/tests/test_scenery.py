@@ -360,6 +360,73 @@ def test_the_bridge_of_st_louis_that_was_half_a_bridge():
     assert [_of(scenery.around(x, 12565, la, lo, alt), "bridge").sum() for x in (8173, 8174)] == [0, 0]
 
 
+# ... and one over three tiles (New Orleans, 2027-01-01)
+OVER_THREE = (29.93580, -90.06730)
+
+
+@pytest.mark.parametrize("light", [False, True])
+@pytest.mark.parametrize("at", [*OVER_AN_EDGE, OVER_THREE])
+def test_a_bridge_is_whole_whatever_each_tile_was_told(at, light):
+    """KNOWN ANSWER, before the code: beside a live flight each tile on the picture may hold an answer of another moment. Each tile a bridge lies over is told
+    of the flight before it came there, of the flight beside the bridge, or not answered at all, in every combination: what is drawn of the bridge,
+    all of them together, is every piece of it once, or none."""
+    import itertools
+    k = M * math.cos(math.radians(at[0]))
+    whole = {e: p for e, p in _pieces({xy: scenery.stand(*xy) for xy in _round(*at)}, at).items() if max(map(abs, e)) < 800 and len({q[0] for q in p}) > 1}
+    assert whole
+    if at == OVER_THREE:
+        assert max(len({q[0] for q in p}) for p in whole.values()) == 3
+    for e, ps in whole.items():
+        L = math.hypot(e[2] - e[0], e[3] - e[1])
+        aside = (-60 * (e[3] - e[1]) / L, 60 * (e[2] - e[0]) / L)
+        xys, seen = sorted({p[0] for p in ps}), set()
+        for px, py in {(ps[0][1], ps[0][2]), (ps[-1][1], ps[-1][2])}:                  # (beside its first piece; beside its last)
+            told = []
+            for agl in (500.0, 8.0):                     # high over it: it stands; at 8 m, 60 m beside it: it may not
+                la, lo = np.full(2, (py + aside[1]) / M + at[0]), np.array([px + aside[0], px + aside[0] + 1]) / k + at[1]
+                alt = basemap.ground_at(la, lo, fetch=False) + agl
+                told.append({xy: _pieces({xy: scenery.around(*xy, la, lo, alt, light)}, at).get(e, []) for xy in xys})
+            told.append({xy: [] for xy in xys})          # (no answer, or a failed one)
+            for pick in itertools.product(range(3), repeat=len(xys)):
+                drawn = sorted((round(p[1], 1), round(p[2], 1)) for i, xy in zip(pick, xys) for p in told[i][xy])
+                assert drawn in ([], sorted((round(p[1], 1), round(p[2], 1)) for p in ps)), (pick, len(drawn), len(ps))
+                seen.add(bool(drawn))
+        assert seen == {True, False}
+
+
+def test_an_answer_says_that_a_bridge_of_its_own_is_away():
+    """In the header, so that a tile with nothing else on it says it too, and its bytes are as they were: only the tile that gives the bridge, only while
+    it does not stand."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    la, lo = 38.640684, -90.200215
+    ground, far, seen = float(basemap.ground_at([la], [lo], fetch=False)[0]), _xy(*PLACES["desert"]), []
+    with TestClient(app) as c:
+        for agl in (500.0, 8.0):
+            ask = lambda x, y, at, h: c.post("/api/scenery", json={"x": x, "y": y, "lat": [at[0]], "lon": [at[1]], "alt": [h]})      # noqa: E731
+            got = [ask(x, 12565, (la, lo + 0.0007), ground + agl) for x in (8173, 8174)]
+            seen.append([r.headers.get("X-Bridge-Away") for r in got])
+            assert ask(*far, PLACES["desert"], agl).headers.get("X-Bridge-Away") is None
+    assert seen == [[None, None], ["1", None]]
+
+
+def test_an_answer_says_where_its_bridges_are():
+    """The page hides a bridge when a flight comes beside it, also out of its tile: each one's box (its middle, half its height and width, m) holds all of
+    it, and no more than a metre past it. With no bridge nothing is said of one (the same bytes as before there were boxes)."""
+    at, found = OVER_AN_EDGE[1], 0
+    for xy in _round(*at):
+        t = scenery.around(*xy, [at[0]], [at[1]], [5000.0])
+        _data, about = scenery.glb(t, False) if len(t) else (b"", {})
+        b = t[_of(t, "bridge")]
+        assert len(about.get("spans", [])) == len(np.unique(b.span, axis=0)) and ("spans" in about) == (len(b) > 0)
+        for e in np.unique(b.span, axis=0):
+            c = scenery.corners(b[(b.span == e).all(1)]).reshape(-1, 2)
+            fits = [max(np.abs(np.abs(_local(c, (la, lo))).max(0) - (wide, high)).tolist()) for la, lo, high, wide in about["spans"]]
+            assert min(fits) < 1, fits
+            found += 1
+    assert found
+
+
 def test_a_number_that_is_none_is_refused_in_words():
     from fastapi.testclient import TestClient
 

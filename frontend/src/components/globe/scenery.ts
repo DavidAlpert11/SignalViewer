@@ -6,7 +6,7 @@ import type { SceneryBody } from "../../api.gen";
 import type { TrackColors } from "../../mapObjects";
 import { useApp, type MapObject } from "../../store";
 import { HALO, heightAt, type C, type Track3 } from "../globe3dParts";
-import { follow, metres, tell, tilesNear, wayOf, type Eye, type Lead, type Tile, type Told, type Way } from "./sceneryWay";
+import { answered, follow, metres, tell, tilesNear, wayOf, type Eye, type Lead, type Span, type Tile, type Told, type Way } from "./sceneryWay";
 import type { GlobeView } from "./view";
 
 let nth = 0;
@@ -37,7 +37,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   });
 }
 
-interface Extras { lat: number; lon: number; things: number; [kind: string]: number }
+interface Extras { lat: number; lon: number; things: number; /** its bridges, whole */ spans?: Span[] }
 interface Stood { told: Told; seq: number; model: import("cesium").Model | null; is: Extras | null; bytes: number; /** near enough, and more than may stand at once */ left: number; /** the share it was asked with */ thin: number }
 interface Hook { /** nothing more is on its way for where the camera is, and what came is drawn */ settled: boolean; things: number; left: number; bytes: number; at: [number, number] | null; kinds: Record<string, number>; /** each tile drawn now: the number of its request */ shown: () => number[]; /** the longitude its way ends at */ way: () => number; seq: number }
 const hooks = () => ((window as unknown as { __svScenery?: Record<string, Hook> }).__svScenery ??= {});     // for tests
@@ -142,7 +142,7 @@ class Scenery {
   }
 
   private async one(key: string, told: Told, body: SceneryBody, seq: number) {
-    const got = await this.ask(JSON.stringify(body)), thin = body.thin ?? 1;
+    const got = await this.ask(JSON.stringify(body), told), thin = body.thin ?? 1;
     this.asked.delete(key);
     if (this.stop.signal.aborted || this.w.isDestroyed()) { got?.model.destroy(); return; }
     const old = this.stood.get(key), room = !got || this.count() - (old?.is?.things ?? 0) + got.is.things <= this.far.most;
@@ -155,7 +155,7 @@ class Scenery {
       if (wait || this.thin > THINNEST) { this.tight = true; this.plan(); return; }
     }
     if (old) this.take(old);
-    told.bridge = !!got?.is.bridge;
+    answered(told, got?.is.spans ?? []);
     if (got && room) {
       this.w.scene.primitives.add(got.model, 0);
       got.model.show = !told.open;                      // (the track went on while this was made)
@@ -167,10 +167,11 @@ class Scenery {
   }
   private count() { let n = 0; for (const s of this.stood.values()) n += s.is?.things ?? 0; return n; }
 
-  private async ask(body: string): Promise<{ model: import("cesium").Model; is: Extras; bytes: number } | null> {
+  private async ask(body: string, told: Told): Promise<{ model: import("cesium").Model; is: Extras; bytes: number } | null> {
     const { cz } = this;
     try {
       const r = await fetch("/api/scenery", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: this.stop.signal });
+      told.away = r.headers.get("X-Bridge-Away") === "1";
       if (!r.ok || r.status === 204) return null;         // nothing stands there
       const glb = new Uint8Array(await r.arrayBuffer());
       const is = (JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + new DataView(glb.buffer).getUint32(12, true)))) as { extras: Extras }).extras;
@@ -187,7 +188,7 @@ class Scenery {
     const hook = hooks()[this.id], all = [...this.stood.values()], settled = !this.asked.size && all.every((s) => !s.model || s.model.ready);
     if (!hook) return;
     const kinds: Record<string, number> = {};
-    for (const s of all) for (const [k, v] of Object.entries(s.is ?? {})) if (k !== "lat" && k !== "lon" && k !== "things") kinds[k] = (kinds[k] ?? 0) + v;
+    for (const s of all) for (const [k, v] of Object.entries(s.is ?? {})) if (typeof v === "number" && k !== "lat" && k !== "lon" && k !== "things") kinds[k] = (kinds[k] ?? 0) + v;
     Object.assign(hook, { settled, kinds, things: this.count(), left: all.reduce((a, s) => a + s.left, 0), bytes: all.reduce((a, s) => a + s.bytes, 0), seq: this.seq });
     this.onAny(hook.things > 0);
   }

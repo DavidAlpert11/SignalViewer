@@ -92,6 +92,8 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-01, 2.0 session 3: a bridge of the landscape is given whole by one tile, so no order of answers leaves half of it; room round a live vehicle with no holes. Three readings; the whole check on GitHub (53181825175).
+  The spread (screen B) stopped by its own trial: the engine's times are mended first (`reviews/2_0/why_times_adi.md`).
 - 2027-01-01, MAP M7 mended after its review: a bridge is followed from bank to bank and stands whole or not at all, the same in every tile; a live track asks again only for the tiles it touches; places put
   on the open map; the share of a dense place ends there; the drawn line of a long track. Known and left: a live track past 3,000 samples is thinned anew every 375, and where its drawn line then cuts a
   corner the tiles there are hidden until the answer (`globe/sceneryWay.ts`). e2e: test_map_scenery and the map files beside it.
