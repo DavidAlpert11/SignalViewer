@@ -713,6 +713,7 @@ export const en = {
   whNone_none: "There is no jump in {name} here.", whNone_wrap: "There is no jump here: {name} is an angle that passed the end of its turn at {t} s.",
   whNone_slow: "No jump here: {name} begins a slow climb or fall at {t} s. Mark a longer stretch to ask about it.",
   whNone_few: "{name} moved at {t} s, but there is too little before it to know what is usual.", whNone_nodata: "{name} has no samples here.",
+  whNone_shakes: "There is no jump in {name} here: from about {t} to {to} s it shakes, up to {x} times more than elsewhere. Which sample of a shaking came first says nothing.",
   whNearest: "Its nearest jump is at {t} s.",
   whLooked: "Looked from {from} s, {s} s before the jump, to {to} s.", whLookedCut: "The recording of {name} begins {s} s before its jump: what it did earlier is not known.",
   whStretch: "Ask about {a} – {b} s instead",

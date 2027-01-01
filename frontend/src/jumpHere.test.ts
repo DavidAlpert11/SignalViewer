@@ -29,6 +29,7 @@ describe("why did this jump here, in words", () => {
   it("says there is no jump, and why", () => {
     expect(noneSaid(t, "en", answer({ jump: null, none: "none" }))).toBe("There is no jump in S here.");
     expect(noneSaid(t, "en", answer({ jump: null, none: "wrap", at: 12 }))).toBe("There is no jump here: S is an angle that passed the end of its turn at 12 s.");
+    expect(noneSaid(t, "en", answer({ jump: null, none: "shakes", at: 60, until: 65, shakes: 11.3 }))).toBe("There is no jump in S here: from about 60 to 65 s it shakes, up to 11.3 times more than elsewhere. Which sample of a shaking came first says nothing.");
   });
   it("blames the worse known of the two times when the order cannot be told", () => {
     const slow = cand({ group: "cannotTell", why: "sample", change: change({ t: 30, lo: 29.8, hi: 30 }) });

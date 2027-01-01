@@ -38,7 +38,7 @@ export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
 
 /** There is nothing to ask about here, and why. */
 export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
-  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang) });
+  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang), to: at(r.until ?? 0, lang), x: n3(r.shakes ?? 0, lang) });
 
 /** When it moved, beside the jump. */
 export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {

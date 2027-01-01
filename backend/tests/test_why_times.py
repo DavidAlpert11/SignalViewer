@@ -174,3 +174,43 @@ def test_the_worlds_on_a_few_seeds(name):
         ans = H.answer(H.Asked("S", w.a, w.b, w.pointed), "S", s, f, {n: n for n in f}, {n: 0 for n in w.sig}, [])
         wrong += W.judge(w, ans)[0]
     assert len(wrong) <= 1, wrong
+
+
+# ------------------------------------------------------------------ the second mend: what the first one broke
+def shaking(seed, names="SPQ", more=11, last=50):
+    r = np.random.default_rng(seed)
+    loud = 1 + more * ((np.arange(len(T)) >= K) & (np.arange(len(T)) < K + last))
+    return {n: r.normal(0, 1, len(T)) * loud for n in names}
+
+
+@pytest.mark.parametrize("size", (5.5, 8))
+def test_a_level_that_stays_moved_is_no_shaking(size):
+    """(a step of 5.5 times the noise round it, in a stretch 5 times louder, was answered *no jump here* in 77 of 100)"""
+    n, found = np.arange(len(T)), 0
+    for seed in range(20):
+        y = np.random.default_rng(seed).normal(0, 1, len(T)) * np.where(abs(n - K) < 200, 5, 1) + size * 5 * (n >= K)
+        r = ask({"S": y}, 59, 61, at=60)
+        found += bool(r["jump"] and r["jump"]["lo"] - .2 <= 60 <= r["jump"]["hi"] + .2)
+    assert found >= 19
+
+
+def test_a_burst_is_told_as_one_and_from_when_to_when():
+    got = ask(shaking(5), 61.6, 62.4, at=62)
+    assert got["jump"] is None and got["none"] == "shakes"
+    assert got["at"] == pytest.approx(60, abs=1.5) and got["until"] == pytest.approx(65, abs=1.5) and 6 < got["shakes"] < 30
+    # where it does not shake, and in a course that bends with no noise of its own, there is none
+    assert ask(shaking(5), 20, 21, at=20.5)["none"] == "none"
+    assert J.burst(J.find(T, np.random.default_rng(1).normal(0, .01, len(T)) + 3 * np.sin(np.maximum(T - 60, 0))), 61, 63) is None
+
+
+def told_by_the_command_line(tmp_path, capsys, sig, a, b):
+    from signalviewer.cli import main
+    path = str(tmp_path / "made.csv")
+    np.savetxt(path, np.column_stack([T, *sig.values()]), fmt="%.6f", delimiter=",", header=",".join(["time", *sig]), comments="")
+    code = main(["changed", path, "--from", str(a), "--to", str(b), "--about", "S"])
+    return code, capsys.readouterr().out
+
+
+def test_the_command_line_tells_a_burst(tmp_path, capsys):
+    code, out = told_by_the_command_line(tmp_path, capsys, shaking(5), 61.6, 62.4)
+    assert code == 3 and "There is no jump in S here: from about 6" in out and "times more than elsewhere" in out

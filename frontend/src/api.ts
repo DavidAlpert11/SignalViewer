@@ -220,7 +220,7 @@ export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { 
   looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean; /** pointed at on its way: it began so long before the stretch */ ago?: number | null } | null;
   jump: (JumpChange & { noise: number; times: number | null; drift: { from: number; by: number } | null; cameBack: { t: number; lo: number; hi: number; level: number } | null }) | null;
   /** why there is no jump to ask about; at: when it moved; nearest: its nearest jump elsewhere */
-  none: "none" | "wrap" | "slow" | "few" | "nodata" | null; at?: number; nearest?: number | null;
+  none: "none" | "wrap" | "slow" | "few" | "nodata" | "shakes" | null; at?: number; /** it shakes from `at` until then, so many times more than elsewhere */ until?: number; shakes?: number; nearest?: number | null;
   busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; still: number; noData: string[]; looked_at: number;
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null;

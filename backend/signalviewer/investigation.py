@@ -532,7 +532,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     if not jump:
         out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
                     "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
-                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here."}[inv["none"]])
+                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here.",
+                    "shakes": f"There is no jump in {name} here: from about {_t(inv.get('at'))} to {_t(inv.get('until'))} it shakes, up to {_num(inv.get('shakes') or 0)} times more than elsewhere. "
+                              "Which sample of a shaking came first says nothing."}[inv["none"]])
         if inv.get("nearest") is not None:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
         return out

@@ -467,6 +467,8 @@ NEAR_BASE = 24          # samples before it that say what it did by itself
 SURE_BEGIN = 16.0       # a beginning is ruled out when it fits worse by this
 KEPT = 1.5              # bands so many times the narrowest have a say
 PAIRS = ((1, 2), (2, 3))
+LOUDER = 2.5            # times its usual noise: it shakes
+SHAKEN = 24             # samples that show it
 NEED = 4.5              # standard errors off its level: by now it surely has begun
 
 
@@ -500,9 +502,53 @@ def _rough(y: np.ndarray, else_: float = 0.0) -> float:
 
 
 def _shakes(f: Jumps, i: int, j: int, high: float) -> bool:
-    """A move that is lost in what goes on just beside it: a burst, in which the noise itself is many times what it is elsewhere. Which of its samples passed a line first says nothing."""
+    """A move that is lost in what goes on just beside it: a burst, in which the noise itself is many times what it is elsewhere. Which of its samples passed a line first says nothing.
+    (But a level that stays moved is no shaking: `_stays`.)"""
     r = max(_rough(f.y[max(0, i - 24):i]), _rough(f.y[j:j + 24]))
-    return r > 2.5 * f.noise and abs(high) < K * r
+    return r > LOUDER * f.noise and abs(high) < K * r
+
+
+def _stays(f: Jumps, i: int, j: int, size: float) -> bool:
+    """Whether the level stays moved: the mean of the samples after it is off that of those before by far more than their noise makes of a mean. No shaking does that."""
+    y = f.y
+    for m in (12, 24, 48):
+        a, b = y[max(0, i - m):i], y[j:j + m]
+        if min(len(a), len(b)) < m:
+            break
+        r, d = max(_rough(a), _rough(b)), float(b.mean() - a.mean()) * np.sign(size)
+        if d > max(5 * r * np.sqrt(2 / m), .5 * abs(size)):
+            return True
+    return False
+
+
+def burst(f: Jumps, a: float, b: float) -> Optional[dict]:
+    """The stretch in which it shakes more than elsewhere, when [a, b] is in one: {from, to, times (how many times its usual noise, at the most)}; None: it does not."""
+    near = 3 * f.widest + 200 * f.dt
+    while True:
+        i0, i1 = (int(np.searchsorted(f.t, x)) for x in (a - near, b + near))
+        y = f.y[i0:i1]
+        if f.state or not f.noise or len(y) < 2 * SHAKEN:
+            return None
+        d = np.diff(y)
+        bend = np.lib.stride_tricks.sliding_window_view(np.abs(np.diff(d)), SHAKEN)[::SHAKEN // 4]
+        loud = np.median(bend, axis=1) * 1.4826 / np.sqrt(6) / f.noise         # (the noise of SHAKEN samples beside their neighbours, every few samples)
+        on = loud > LOUDER
+        at = np.arange(len(on)) * (SHAKEN // 4) + SHAKEN // 2 + 1
+        inside = np.flatnonzero(on & (f.t[i0 + at] >= a - SHAKEN // 2 * f.dt) & (f.t[i0 + at] <= b + SHAKEN // 2 * f.dt))
+        if not len(inside):
+            return None
+        quiet = np.flatnonzero(~on)
+        k, e = np.searchsorted(quiet, inside[0]), np.searchsorted(quiet, inside[-1])
+        first, last = int(quiet[k - 1]) + 1 if k else 0, int(quiet[e]) - 1 if e < len(quiet) else len(on) - 1
+        if (first or not i0) and (last < len(on) - 1 or i1 == len(f.t)):
+            break
+        near *= 4                                                          # (it goes on beyond what was looked at)
+    i, j = int(at[first]), int(at[last])
+    d = d[max(0, i - 1):j + 1]
+    # (a course that bends moves from sample to sample too, but always on: what shakes turns back at most of them)
+    if np.mean(d[1:] * d[:-1] < 0) < .5:
+        return None
+    return {"from": float(f.t[i0 + i]), "to": float(f.t[i0 + j]), "times": float(loud[first:last + 1].max())}
 
 
 def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[Tuple[int, float, float]]:
@@ -849,7 +895,7 @@ def _is_none(f: Jumps, i: int, j: int, size: float) -> bool:
     """Its last digit turned, or it is lost in what goes on beside it: no jump."""
     levels = np.unique(f.y[max(0, i - 2000):j + 2000])
     digit = least_step(levels) if 3 < len(levels) < 400 else digit_of(f.y[max(0, i - 50):j + 50])
-    return bool(digit and abs(size) < 1.5 * digit and len(levels) > 3 or f.noise and _shakes(f, i, max(j, i), size))
+    return bool(digit and abs(size) < 1.5 * digit and len(levels) > 3 or f.noise and _shakes(f, i, max(j, i), size) and not _stays(f, i, max(j, i), size))
 
 
 def _fit(f: Jumps, k: int) -> Optional[Jump]:

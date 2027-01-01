@@ -469,6 +469,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         climbs = in_stretch(g, a, b)
         if climbs:
             return none_here(asked, name, "slow", at=g.fit(climbs[0]).t, nearest=_nearest(g, a, b))       # type: ignore[union-attr]
+        shaking = J.burst(g, a, b)
+        if shaking:                                                       # no jump - but not "nothing happens here" either
+            return none_here(asked, name, "shakes", at=shaking["from"], until=shaking["to"], shakes=shaking["times"], nearest=_nearest(g, a, b))
         return none_here(asked, name, "none", nearest=_nearest(g, a, b))
     s = g.fit(k)
     assert s is not None
