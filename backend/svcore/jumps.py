@@ -946,6 +946,21 @@ def _asked(f: Jumps, r: _Rise, start: float, lo: float, hi: float, i: int):
     return own_ is not None, moving, start, lo, hi, i
 
 
+def _stood(t: np.ndarray, y: np.ndarray, near: int, early: float) -> float:
+    """No growth goes on where a signal stands exactly still, whatever is fitted to it: the end of the last long stand before sample `near`, and what its last digit may hide of a soft
+    beginning (as in `_still`); `early` when it has no such stand."""
+    a = int(np.searchsorted(t, early))
+    turns = np.flatnonzero(np.diff(y[a:near + 1])) + a + 1
+    runs = np.diff(np.concatenate([[a], turns]))
+    long = np.flatnonzero(runs >= 3 * STILL)
+    if not len(long):
+        return early
+    e = int(turns[long[-1]])
+    q = digit_of(y[max(0, e - STILL):min(len(y), near + STILL)])
+    ten = np.flatnonzero(np.abs(y[e:] - y[e - 1]) > 9.5 * q)
+    return float(t[e - 1]) - (1.3 * float(t[e + int(ten[0])] - t[e]) if len(ten) else 0.0)
+
+
 def _unseen(f: Jumps, r: _Rise, i: int, start: float, lo: float, level: float) -> float:
     """What has no clear start could have begun as far back as it goes unseen: the earliest it may have been, `lo` if nothing says so."""
     t, y, j, end, k = f.t, f.y, r.j, r.end + r.t0, r.k
@@ -961,7 +976,8 @@ def _unseen(f: Jumps, r: _Rise, i: int, start: float, lo: float, level: float) -
         c = max(0, int(f.first[q] - f.win[q]))
         b = max(int(f.last[q - 1]) if q else 0, c - 4 * (j - c))
         got.append(_grew(t[b:r.right], y[b:r.right], float(t[c]), end, level + r.size - float(y[c]), r.own, True))
-    return min(lo, max(float(t[0]) - f.dt, min([lo, *(x for x in got if x is not None)])))
+    early = min([lo, *(x for x in got if x is not None)])
+    return min(lo, max(float(t[0]) - f.dt, early, _stood(t, y, near, early) if early < lo else early))
 
 
 def _seen(f: Jumps, r: _Rise, asked: bool, moving: bool, level: float, start: float, lo: float, hi: float, i: int) -> Tuple[float, float, float, int]:

@@ -6,6 +6,7 @@ import os
 import pytest
 
 from signalviewer.investigation import open_files
+from svcore import jumps as J
 from svcore.jump_here import GROUPS, Asked, why_here
 
 EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples")
@@ -138,3 +139,11 @@ def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
     c = next(x for x in r["with"] if x["name"] == "MODE.Mode")["count"]
     assert (c["n"], c["k"], c["same"], c["either"]) == (10, 1, 1, 2)
     assert (r["short"]["said"], r["short"]["none"]) == ("withFew", 8)
+
+
+def test_no_growth_goes_on_where_a_speed_stood_exactly_still():
+    """(the speed is 0.00 to 28.2 s, 0.07 at 30, 0.31 at 32, 3.6 at 38: a growth, and what was fitted to it let it begin at 2.9 s)"""
+    st, rid = opened("uav_flight_windy.csv")
+    f = J.find(*st._source().signal(f"{rid}/GroundSpeed [m/s]"))
+    x = max((x for x in map(f.fit, range(len(f))) if x and x.t < 60), key=lambda x: x.size)
+    assert x.size > 50 and 24 < x.lo < 30 and x.hi < 42
