@@ -35,3 +35,8 @@ among the rows (M).
 ## The limit
 **At most 1 in 5 wrong** - of the questions whose picture has at least one row beside the asked one (a picture that says nothing tells no story, and may not make the share look better). The share of all the
 questions is given beside it. Over the limit: the screen waits, and what in the engine is to be mended is written here.
+
+## Added after the first run, before its pictures were judged
+69 of the 161 questions were answered *There is no jump here*: a slow rise, pointed at in its middle, began before the stretch that the app takes round the pointer. That is an answer the screen gives today, so it
+stays in the table - and the person's next step is the one button under it, *Ask about that jump*. Those are asked again by that button (marked `+`), judged by the same rules, and the limit is asked of both: the
+first asking alone, and the two together.
