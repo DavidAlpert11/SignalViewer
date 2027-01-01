@@ -155,12 +155,13 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
         tie = tie or entry.lo == entry.hi and x.fitted and -TIE * dt <= x.lo - entry.hi <= HIDDEN * dt
     gap, apart = "gap" in (p.why, s.why), max(p.hi - s.lo, s.hi - p.lo)     # they may be so far apart, at the most
     # one sample apart is one moment: of two that are worked out in one step the one is often seen in the next, and a slope reaches a sample ahead. So it is asked of the
-    # two bands together, before whether they touch - wide ones that touch are an order
+    # two bands together, before whether they touch; and wide ones are an order only with a whole sample between them: what is a sample off says no more of a wide band than of a narrow one
     if not an_entry and apart <= 2.001 * dt and not gap:
         return "with", ""
-    if p.hi <= s.lo and not tie:
+    between = 0.0 if an_entry else .99 * dt
+    if s.lo - p.hi >= between and not tie:
         return "before", ""
-    if p.lo >= s.hi and not tie:
+    if p.lo - s.hi >= between and not tie:
         return "after", ""
     # (an entry was written at its own moment: one sample, unless that is the very one that differs)
     if an_entry and apart <= ((2 if same else 1) * 1.001 + TIE) * dt and not gap:

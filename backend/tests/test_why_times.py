@@ -46,9 +46,14 @@ def test_one_sample_apart_is_with_and_that_it_was_seen_earlier_is_said():
     assert g == "with" and not x["earlier"]
 
 
-def test_wide_bands_that_only_touch_are_an_order():
-    a, b = (J.Jump(t, lo, hi, "ramp", 1, 0, 1, .3, "noise") for t, lo, hi in ((59.9, 59.6, 60.0), (60.1, 60.0, 60.4)))
-    assert H.order(a, b, DT, DT)[0] == "before" and H.order(b, a, DT, DT)[0] == "after"
+@pytest.mark.parametrize("between, want", ((0, "cannotTell"), (.5, "cannotTell"), (1, "before"), (3, "before")))
+def test_less_than_a_sample_between_two_bands_is_no_order(between, want):
+    """(half of the false orders that were left lay there; an entry of an event log has its own time, and keeps it)"""
+    lo = 60 + between * DT
+    a, b = (J.Jump(t, lo_, hi, "ramp", 1, 0, 1, .3, "noise") for t, lo_, hi in ((59.9, 59.6, 60.0), (lo + .1, lo, lo + .4)))
+    assert H.order(a, b, DT, DT)[0] == want and H.order(b, a, DT, DT)[0] == {"before": "after"}.get(want, want)
+    entry = J.Jump(59.97, 59.97, 59.97, "state", 1, 0, 1, 0, "sample")
+    assert H.order(entry, b, 0, DT)[0] == "before"
 
 
 def test_one_sample_before_each_of_three_is_counted_and_is_more_than_chance():
@@ -253,14 +258,13 @@ def test_a_growth_of_another_form_too(noise):
 
 
 def test_a_rise_that_follows_upon_a_fall_began_where_the_fall_ended():
-    """(a roll that swings back: the bottom at 206.9, and the band of its way up from 207.09)"""
+    """(a roll that swings back: the bottom at 206.93, in the sample in which its command turns, and the band of its way up from 207.09)"""
     n, out = np.arange(len(T)), 0
-    for seed in range(20):
-        fall, up = np.clip((n - K + 12) / 12, 0, 1), np.clip((n - K) / 30, 0, 1)
-        y = -4 * fall + 8 * up ** 2 + np.random.default_rng(seed).normal(0, .15, len(T))
-        x = fit_at(y, K + 8)
-        out += not (x.size < 0 or x.lo <= 60 <= x.hi)
-    assert out <= 1
+    for long, deep in ((20, 8), (6, 4), (12, 4)):
+        for seed in range(60):
+            y = -deep * np.clip(1 - (K - n) / long, 0, 1) + 8 * np.clip((n - K) / 30, 0, 1) ** 2 + np.random.default_rng(seed).normal(0, .25, len(T))
+            out += not fit_at(y, K + 10).lo <= 60 <= fit_at(y, K + 10).hi
+    assert out <= 3                                                        # (of 180; 11 before)
     # ... and one that stood in between began when it left
     y = -4.0 * (n >= K - 40) + 8 * np.clip((n - K) / 30, 0, 1) + np.random.default_rng(1).normal(0, .15, len(T))
     assert fit_at(y, K + 2).lo > 59

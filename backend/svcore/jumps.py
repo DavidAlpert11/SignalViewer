@@ -467,6 +467,7 @@ NEAR_BASE = 24          # samples before it that say what it did by itself
 SURE_BEGIN = 16.0       # a beginning is ruled out when it fits worse by this
 KEPT = 1.5              # bands so many times the narrowest have a say
 PAIRS = ((1, 2), (2, 3))
+SOFTEST = .33           # of the line through a rise: by so much a beginning as soft as a cube lies before it
 LOUDER = 2.5            # times its usual noise: it shakes
 SHAKEN = 24             # samples that show it
 NEED = 4.5              # standard errors off its level: by now it surely has begun
@@ -729,7 +730,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
     if len(d) < 6:
         return None
     top = float(d.max())
-    if 16 * noise > top:
+    if 50 * noise > top:
         return None                                                       # (a soft start of a few samples looks the same in a noise)
     for q in np.flatnonzero(d > .3 * top):
         before = np.abs(d[max(0, q - 5):q])
@@ -923,6 +924,9 @@ def _asked(f: Jumps, r: _Rise, start: float, lo: float, hi: float, i: int):
     # (what it did is like one of these forms, and no more: in a small noise that is what the band misses by)
     like = min(LIKE * line, LIKE_MOST) if formed and .001 * abs(size) < rough and own < (HIDES * size) ** 2 else 0.0
     own_ = own_ or _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + t0))), i, min(j, n - 1), size, f.noise, wander)
+    if not own_ and f.noise:
+        # none of them could say: all there is is the line through it, and a soft beginning lies before where that begins by up to a third of it
+        lo -= SOFTEST * line
     if own_:
         start, lo, hi = (v_ - t0 for v_ in own_)
         lo, hi = lo - like, hi + like
@@ -947,7 +951,8 @@ def _unseen(f: Jumps, r: _Rise, i: int, start: float, lo: float, level: float) -
     t, y, j, end, k = f.t, f.y, r.j, r.end + r.t0, r.k
     near, a = int(np.searchsorted(t, lo, "right")) - 1, max(r.before_it, i - r.far)
     b = max(a, i - 4 * (j - i))
-    got = [_crept(t, y, a, near, r.size, f.noise), _grew(t[b:r.right], y[b:r.right], start, end, r.size, r.own), _turned(t, y, r.left, near, r.size, f.noise)]
+    fell = int(f.peak[k - 1]) if k and r.left and f.up[k - 1] != f.up[k] and not f.up_for[k - 1] else r.left
+    got = [_crept(t, y, a, near, r.size, f.noise), _grew(t[b:r.right], y[b:r.right], start, end, r.size, r.own), _turned(t, y, fell, near, r.size, f.noise)]
     # (noise may have let it be seen in pieces: then all of them together are asked too)
     q = k
     while q and k - q < 6 and f.up[q - 1] == f.up[k] and not f.up_for[q - 1] and f.first[q] - f.last[q - 1] <= 4 * max(f.win[q], f.win[q - 1]):

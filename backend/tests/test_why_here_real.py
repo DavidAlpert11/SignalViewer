@@ -42,9 +42,10 @@ ASKED = [
     (HEAVY, "Wind", 37.5, 38.5, (37.96, 38.04), {"Roll": {A}, "Motor3": {A}, "Vibe_Z": {A}}),
     (HEAVY, "Roll", 20, 21, None, {}),
     # the setpoint steps at 600: the controller (1 s apart) and the heater (0.1 s apart) in that very sample; the inflow at 1500.0, the controller at 1501
+    # (it is recorded once a second and stood at 1500: its very next sample. Less than a sample between two sampled bands is no order, so that one cannot be told any more)
     (PLANT, "controller/output_kW", 598, 604, (599, 600), {"controller/setpoint_C": {W}, "plant/heater_kW": {W, N}}),
     (PLANT, "plant/heater_kW", 598, 604, (599.9, 600), {"controller/setpoint_C": {W, N}, "controller/output_kW": {W, N}}),
-    (PLANT, "controller/output_kW", 1497, 1508, (1500, 1501), {"plant/inflow_lps": {B}, "controller/setpoint_C": {NONE}}),
+    (PLANT, "controller/output_kW", 1497, 1508, (1500, 1501), {"plant/inflow_lps": {N}, "controller/setpoint_C": {NONE}}),
     # the command of the pitch falls from 66.50 on; its slope, worked out over the sample before and after, is seen one sample earlier; the pitch still sinks by 0.005 in 0.1 s from
     # its last move (15.005, 15.004, 15.000 at 66.52) and then falls by 29: never before its command
     ("sim_vs_flight/sim_attitude_doublets.mat", "ATT.DesPitch", 66.3, 66.9, (66.49, 66.5), {"RATE.PDes": {W}, "ATT.Pitch": {W, A, N}}),
