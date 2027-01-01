@@ -146,3 +146,134 @@ def test_whether_a_recording_is_judged_whole_for_many(monkeypatch):
     def ask(k):
         assert validity.active_window(fake, f"r{k % 70}") == {"of": f"r{k % 70}"}          # never another's, never nothing
     assert not hammered(ask, each=6)
+
+
+def test_what_takes_seconds_is_worked_out_once_for_all_who_ask_at_once():
+    from svcore.recent import Recent
+    kept, made = Recent(2), []
+
+    def work():
+        time.sleep(.2)
+        made.append(1)
+        return "answer"
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(kept.once("k", work))) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert got == ["answer"] * 6 and len(made) == 1 and not kept._making
+    assert kept.once("k", work, good=lambda v: False) == "answer" and len(made) == 2                # what no longer stands is made anew
+    with pytest.raises(ZeroDivisionError):
+        kept.once("bad", lambda: 1 / 0)
+    assert kept.once("bad", lambda: 5) == 5 and not kept._making
+
+
+def test_the_navigation_of_one_recording_is_solved_once_for_two(monkeypatch):
+    from svcore import ins
+    solved = []
+    monkeypatch.setattr(ins, "_key", lambda signals, params: "same")
+    monkeypatch.setattr(ins, "_solve", lambda signals, params: time.sleep(.2) or solved.append(1) or {"n": 1})
+    monkeypatch.setattr(ins, "_CACHE", type(ins._CACHE)(3))
+    threads = [threading.Thread(target=ins.solve, args=([], {})) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert len(solved) == 1
+
+
+def test_a_formula_that_tex_could_not_read_raises_a_new_error_each_time(monkeypatch):
+    """one error kept and raised again and again held the frames of every asker before"""
+    from svcore import latex
+    monkeypatch.setattr(latex, "_cache", type(latex._cache)(400))
+
+    def bad(*a):
+        raise latex.LatexError("no", line=3, log="tail")
+    monkeypatch.setattr(latex, "_snippet", bad)
+    frames, errors = [], []
+    for _ in range(30):
+        try:
+            latex.snippet("x")
+        except latex.LatexError as e:
+            errors.append(e)
+            tb, n = e.__traceback__, 0
+            while tb:
+                tb, n = tb.tb_next, n + 1
+            frames.append(n)
+    assert max(frames) <= frames[0] and len({id(e) for e in errors}) == 30 and (errors[-1].line, errors[-1].log, str(errors[-1])) == (3, "tail", "no")
+
+
+def test_a_models_new_colours_are_read(tmp_path):
+    from svcore import mesh, site
+    (tmp_path / "a.mtl").write_text("newmtl m\nKd 1 0 0\n")
+    (tmp_path / "a.obj").write_text("mtllib a.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl m\nf 1 2 3\n")
+    first = mesh.load_full_cached(str(tmp_path / "a.obj"))[2]
+    (tmp_path / "a.mtl").write_text("newmtl m\nKd 0 0 1\n")
+    os.utime(tmp_path / "a.mtl", (1, 1))
+    again = mesh.load_full_cached(str(tmp_path / "a.obj"))[2]
+    assert first != again == mesh.load_full(str(tmp_path / "a.obj"))[2] and site._SITES is not None
+
+
+def test_a_site_is_read_anew_when_a_model_beside_it_is_written_again(tmp_path, monkeypatch):
+    from svcore import site
+    (tmp_path / "m.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 0 5\nf 1 2 3\n")
+    (tmp_path / "f.site.json").write_text("{}")
+    model = {"file": str(tmp_path / "m.obj"), "heading": 0.0, "scale": 1.0, "up": "z", "alt": 0.0}
+    monkeypatch.setattr(site, "find_site_file", lambda recording: str(tmp_path / "f.site.json"))
+    monkeypatch.setattr(site, "load", lambda path: {"structures": [], "points": [], "models": [model], "origin": [32.0, 35.0, 10.0]})
+    monkeypatch.setattr(site, "_SITES", {})
+    assert site._beside("f.csv")[1]["above"] is False                                # the model's top is under the origin
+    (tmp_path / "m.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 0 50\nf 1 2 3\n")
+    os.utime(tmp_path / "m.obj", (1, 1))
+    assert site._beside("f.csv")[1]["above"] is True
+
+
+def test_a_queue_check_and_late_results_while_written(monkeypatch):
+    from svcore.launch import results
+    path = os.path.abspath("s.svstudy.json")
+    monkeypatch.setattr(results, "LATE", {})
+
+    def look(k):
+        x = results._Look.__new__(results._Look)
+        x.s, x.r, x.ended, x.runs = SimpleNamespace(path=path), SimpleNamespace(round=k % 3), None if k % 2 else {"at": 1.0}, [{"why": {"code": "no_file"}}]
+        x._one_file = lambda n: False
+        x.note_late(True)
+
+    def all_in(k):
+        x = results._Look.__new__(results._Look)
+        x.s, x.r = SimpleNamespace(path=path), SimpleNamespace(round=k % 3)
+        x.all_in()
+    assert not hammered(look, look, all_in)
+
+
+def test_a_comparison_kept_is_not_said_of_data_that_changed(tmp_path):
+    """a verdict: a signal scaled after the first look still passed"""
+    import json
+
+    import numpy as np
+    import pandas as pd
+    from fastapi.testclient import TestClient
+
+    from app import loops
+    from app import reportparts_fidelity as fid
+    from app.main import app
+    from app.store import store
+    t = np.arange(2000) / 100.
+    for name in ("model", "bench"):
+        pd.DataFrame({"time": t, "speed": np.sin(t)}).to_csv(tmp_path / f"{name}.csv", index=False)
+    (tmp_path / "tolerances.json").write_text(json.dumps({"default": {"abs": .1}}))
+    client = TestClient(app)
+    ids = [client.post("/api/files/open", json={"paths": [str(tmp_path / f"{n}.csv")]}).json()["opened"][0]["id"] for n in ("model", "bench")]
+    try:
+        verdict = lambda: [r["status"] for r in fid.compared(store, ids)["out"]["results"] if r["name"] == "speed"]
+        was, key = verdict(), loops._key(store, f"{ids[0]}/speed", f"{ids[1]}/speed", None)
+        store.transforms[f"{ids[1]}/speed"] = {"scale": 3.0}
+        assert was == ["pass"] and verdict() == ["fail"]
+        store.transforms.clear()
+        store.transforms[f"{ids[0]}/speed"] = {"scale": 3.0}                          # the command's recording, not the response's
+        assert loops._key(store, f"{ids[0]}/speed", f"{ids[1]}/speed", None) != key
+    finally:
+        store.transforms.clear()
+        for rid in ids:
+            store.remove(rid)

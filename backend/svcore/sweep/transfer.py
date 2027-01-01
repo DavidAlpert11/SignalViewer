@@ -651,15 +651,17 @@ def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[A
         key = json.dumps([id(table), table.shape, q, {k: spec.get(k) for k in _ASKS}], sort_keys=True, default=str)
     except (TypeError, ValueError):
         key = ""
-    hit = _MEMO.get(key) if key else None
-    if hit is not None and hit[0]() is table:
-        if progress:
-            progress(1, 1)
-        return hit[1]
     from svcore.sweep.by_values import settled
-    r = _transfer_spec(table, settled(table, q), spec, progress)          # (settled on the whole table: each value's answer sees its own rows only)
-    if key:
-        _MEMO.put(key, (weakref.ref(table), r))
+
+    def work() -> Tuple[Any, Dict]:                       # (settled on the whole table: each value's answer sees its own rows only)
+        made.append(True)
+        return weakref.ref(table), _transfer_spec(table, settled(table, q), spec, progress)
+    made: List[bool] = []
+    if not key:
+        return work()[1]
+    r = _MEMO.once(key, work, good=lambda kept: kept[0]() is table)[1]
+    if progress and not made:
+        progress(1, 1)
     return r
 
 

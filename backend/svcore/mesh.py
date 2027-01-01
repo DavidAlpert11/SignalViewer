@@ -14,6 +14,7 @@
 Pure numpy / scipy, no app imports."""
 from __future__ import annotations
 
+import glob
 import math
 import os
 import re
@@ -218,9 +219,15 @@ def load_cached(path: str) -> Tuple[np.ndarray, np.ndarray]:
     return v, f
 
 
+def stamp(path: str) -> Tuple[float, ...]:
+    """When a model's file was written, and - for an OBJ - the colour files beside it: what a kept reading of it depends on."""
+    beside = sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(path))), "*.mtl"))) if path.lower().endswith(".obj") else []
+    return tuple(os.path.getmtime(p) for p in [path, *beside])
+
+
 def load_full_cached(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     try:
-        key = (os.path.abspath(path), os.path.getmtime(path))
+        key = (os.path.abspath(path), stamp(path))
     except OSError:
         return load_full(path)                             # raises the "not found"
     hit = _CACHE.get(key)

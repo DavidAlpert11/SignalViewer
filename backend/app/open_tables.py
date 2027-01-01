@@ -3,7 +3,7 @@ one again takes that table's own lock, so that a request for another table does 
 import os
 import threading
 from collections import OrderedDict
-from typing import Any, Dict
+from typing import Any, Dict, NoReturn
 
 from app.common import fail
 from svcore import sweep
@@ -23,7 +23,7 @@ def _recipe(t: Dict) -> Dict:
     return {"path": t.get("path") or "", **({"read": r["read"]} if r.get("read") else {}), "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
 
 
-def _gone():
+def _gone() -> NoReturn:
     fail(404, "This table is no longer open - open it again.")
 
 

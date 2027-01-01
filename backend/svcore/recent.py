@@ -4,7 +4,7 @@ An `OrderedDict` used as such a memory by itself fails when two ask together: on
 oldest, and moving it to the end raises (a 500 on the screen). Everything here is done under one lock."""
 import threading
 from collections import OrderedDict
-from typing import Any, Hashable, List
+from typing import Any, Callable, Dict, Hashable, List
 
 
 class Recent:
@@ -12,6 +12,26 @@ class Recent:
         self.most = most
         self._items: "OrderedDict[Hashable, Any]" = OrderedDict()
         self._lock = threading.Lock()
+        self._making: Dict[Hashable, Any] = {}
+
+    def once(self, key: Hashable, work: Callable[[], Any], good: Callable[[Any], bool] = lambda value: True) -> Any:
+        """The value kept, else `work()`'s - worked out once for all who ask for it at the same moment (for what takes seconds).
+        good: whether the kept one still stands. What `work` raises is raised to its asker, and the next one tries again."""
+        got = self.get(key)
+        if got is not None and good(got):
+            return got
+        with self._lock:
+            one = self._making.setdefault(key, threading.Lock())
+        try:
+            with one:
+                got = self.get(key)
+                if got is None or not good(got):
+                    got = work()
+                    self.put(key, got)
+        finally:
+            with self._lock:
+                self._making.pop(key, None)
+        return got
 
     def get(self, key: Hashable) -> Any:
         """None: not kept."""

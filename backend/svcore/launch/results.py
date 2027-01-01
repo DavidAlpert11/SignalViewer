@@ -582,7 +582,7 @@ class _Look:
         """Whether results of this round may still land (LATE): it ended, and a run that ended well has no file."""
         path, k = os.path.abspath(self.s.path) if self.s.path else "", self.r.round
         if path and self.ended is None and k in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
-            LATE[path].pop(k)
+            LATE.get(path, {}).pop(k, None)
         if not path or self.ended is None:
             return False
         n = sum(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs)

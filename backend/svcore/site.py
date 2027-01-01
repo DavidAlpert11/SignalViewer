@@ -95,7 +95,7 @@ def is_site(doc: Any) -> bool:
                                       or (isinstance(doc.get("points"), list) and "sensor" in doc))
 
 
-_SITES: Dict[Tuple[str, float], Dict[str, Any]] = {}
+_SITES: Dict[Tuple[str, float], Tuple[Dict[str, Any], list]] = {}     # -> (the site, its model files as they were)
 
 
 def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
@@ -107,16 +107,17 @@ def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
     try:
         key = (path, os.path.getmtime(path))
         kept = _SITES.get(key)
-        if kept is None:
+        if kept is None or any(mesh.stamp(f) != at for f, at in kept[1]):         # (a model beside it written again)
             if len(_SITES) > 200:
                 _SITES.clear()
             s = load(path)
             tops = [b["top"] for b in s["structures"]] + [q["alt"] for q in s["points"]]
+            read = [(m["file"], mesh.stamp(m["file"])) for m in s["models"]]
             for m in s["models"]:
                 v = mesh.place(mesh.load_cached(m["file"])[0], m["heading"], m["scale"], m["up"])
                 tops.append(m["alt"] + float(v[:, 2].max()))
-            kept = _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}
-        return os.path.basename(path), kept                 # (in hand: another request may empty the memory meanwhile)
+            kept = _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}, read
+        return os.path.basename(path), kept[0]              # (in hand: another request may empty the memory meanwhile)
     except (OSError, ValueError, SiteError, TypeError, KeyError, AttributeError, IndexError):      # (another tool's site.json: no recording near it opened)
         return "", {}
 

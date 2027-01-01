@@ -198,12 +198,7 @@ def solve(signals: List[Signal], params: Dict) -> Dict:
     """The whole solution (cached): t, p (3, n) NED metres from the reference, v (3, n) NED m/s, R (3, 3, n)
     body -> NED, ref (lat, lon, alt) or None, info (what the report says)."""
     key = _key(signals, params)
-    hit = _CACHE.get(key)
-    if hit is not None:
-        return hit
-    sol = _solve(signals, params)
-    _CACHE.put(key, sol)
-    return sol
+    return _CACHE.once(key, lambda: _solve(signals, params))
 
 
 def _solve(signals: List[Signal], params: Dict) -> Dict:

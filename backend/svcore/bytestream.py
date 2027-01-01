@@ -708,12 +708,7 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
     t, b = join_stream(signals)
     key = hashlib.sha1(b.tobytes() + t.tobytes() + repr(sorted((k, str(v)) for k, v in params.items()
                                                              if k in ("header", "length", "type", "checksum", "dir", "stuffing"))).encode()).hexdigest()
-    hit = _CACHE.get(key)
-    if hit is not None:
-        return hit
-    out = _decode(t, b, params)                         # 1.40: in a worker process (svcore/offload.py)
-    _CACHE.put(key, out)
-    return out
+    return _CACHE.once(key, lambda: _decode(t, b, params))  # 1.40: in a worker process (svcore/offload.py)
 
 
 @offloaded

@@ -19,6 +19,7 @@ LaTeX document mode and the usual Overleaf packages, offline. A computer's own T
 The folder searched besides the PATH: Settings key `texDir`, the environment variable SV_TEX, and where TeX Live /
 MiKTeX / MacTeX install by default.
 """
+import copy
 import glob
 import hashlib
 import os
@@ -289,12 +290,12 @@ def snippet(tex: str, kind: str = "math", fmt: str = "svg") -> Any:
     kept = _cache.get(key)
     if kept is not None:
         if isinstance(kept[0], LatexError):
-            raise kept[0]
+            raise copy.copy(kept[0])                      # (a new one each time: one raised again and again kept every asker's frames)
         return kept[0]
     try:
         res = _snippet(tex, kind, fmt)
     except LatexError as e:
-        _cache.put(key, (e,))
+        _cache.put(key, (copy.copy(e),))
         raise
     _cache.put(key, (res,))
     return res

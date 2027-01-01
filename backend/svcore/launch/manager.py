@@ -136,7 +136,7 @@ def alive(path: str) -> bool:
             return True
         study_lock.handed(path, True, mine[1])
         if _MINE.get(path) is mine:
-            del _MINE[path]
+            _MINE.pop(path, None)                      # (two that look: the other took it)
     if study_lock.manager(path) is None:
         return False
     _FOUND.add(path)
