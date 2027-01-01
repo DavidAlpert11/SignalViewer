@@ -218,6 +218,7 @@
         "madeFrom": {"type": "array", "description": "left out: made from the signal (its recipe), or looking like it, smoothed"},
         "still": {"type": "integer"}, "noData": {"type": "array", "items": {"type": "string"}},
         "made": {"type": ["object", "null"], "description": "of a made signal: each input put back to what it was, the rest worked out again - share: of the jump; rest: what takes more than one of them"},
+        "short": {"type": ["object", "null"], "description": "the first sentence, as the app says it - said: more (name moved before it, more often than chance), with / before (name, an event or a command, changed in the same moment / s seconds before), chance (nothing that can be told from chance), nothing (no other signal moved). Each candidate says its `line` (1..3: worth a look, 0: folded), `lead`, `tier`"},
         "others": {"type": ["object", "null"], "description": "its jumps like this one (the same way, at least half its size): n, jumps; against: the other way; byChance: the share of moments at which some one of the signals had just moved"}
       }
     },

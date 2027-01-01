@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type JumpCandidate, type JumpHere } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { alsoSaid, countSaid, GROUP_KEY, GROUPS, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "../jumpHere";
+import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topLines } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
 import { actions, signalName, useApp } from "../store";
 import { showPlotsBeside } from "./rail";
 
-/** What changed told which signal it is about: *Why did this jump here?* - its jump (or that there is none), and the others by when they moved, as far as
- *  the times are known. No score: with one jump there is none to give, and with several the count says it. The words: jumpHere.ts. */
+/** What changed told which signal it is about: *Why did this jump here?* - one sentence, its jump in one quiet line (or that there is none), at most three
+ *  lines worth a look, and the others folded with their counts, by when they moved. No score. The words: jumpHere.ts; the rule: svcore/jump_short.py. */
 export default function WhyHere() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -22,11 +22,13 @@ export default function WhyHere() {
   const about = q.about!;
   const [r, setR] = useState<JumpHere | null>(null);
   const [err, setErr] = useState("");
+  const [rest, setRest] = useState(false);                     // the folded rest is open
+  const [opened, setOpened] = useState<number[]>([]);          // the lines whose "more of it" are open
   const place = usePlace();
   const name = signalName(runs, about, false);
   useEffect(() => {
     let gone = false;
-    setR(null); setErr("");
+    setR(null); setErr(""); setRest(false); setOpened([]);
     // the recording the signal is in, whole (a joined one: by the names it gives), and what was made of it
     const targets = analysisTargets(runs);
     const home = homeFile(runs, about) ?? about.slice(0, about.indexOf("/"));
@@ -49,13 +51,27 @@ export default function WhyHere() {
   // the stretch can be dragged: the cursors stand on it, and another one is asked about by a press
   const c = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null && cursor.t1 !== cursor.t2 ? { a: Math.min(cursor.t1, cursor.t2), b: Math.max(cursor.t1, cursor.t2) } : null;
   const num = (v: number) => ltrIn(fmtNum(v, lang, 3));
-  const row = (x: JumpCandidate) => (
+  /** A row of a list: when it moved, and what there is to say of it. */
+  const row = (x: JumpCandidate, said: string[], extra?: ReactNode) => (
     <li key={x.id} className="wh-row" data-name={x.name} data-group={x.group} data-said={x.count.said}>
       <button className="linklike wc-name" title={t("occDifferAdd")} onClick={() => actions.addSignalsToOneNewPlot([x.id])}><bdi>{x.name}</bdi></button>
       <span className="wh-rel num">{relSaid(t, lang, x)}</span>
-      {[whySaid(t, lang, r!, x), alsoSaid(t, lang, x), countSaid(t, x), togetherSaid(t, x)].filter(Boolean).map((s, i) => <p key={i} className="hint">{s}</p>)}
+      {said.filter(Boolean).map((s, i) => <p key={i} className="hint">{s}</p>)}
+      {extra}
     </li>);
+  const plain = (x: JumpCandidate, why = "") => row(x, [why, alsoSaid(t, lang, x), countSaid(t, x)]);
   const groups = r?.jump ? GROUPS.filter((g) => r[g].length) : [];
+  const top = r?.jump ? topLines(r) : [];
+  const others = r?.jump ? folded(r) : [];
+  const line = ({ head: x, more }: (typeof top)[number]) => {
+    const open = opened.includes(x.line);
+    const apart = { ...x, together: x.together.filter((n) => !more.some((m) => m.name === n)) };
+    return row(x, [reasonSaid(t, lang, x), alsoSaid(t, lang, x), x.tier === 1 ? "" : countSaid(t, x), togetherSaid(t, apart)],
+      more.length > 0 && <div className="wh-joined">
+        <button className="linklike wh-more" aria-expanded={open} onClick={() => setOpened(open ? opened.filter((n) => n !== x.line) : [...opened, x.line])}>{joinedSaid(t, more.length)}</button>
+        {open && <ul className="wh-list">{more.map((y) => plain(y))}</ul>}
+      </div>);
+  };
   const madeOf = (how: "recipe" | "smoothed") => (r?.madeFrom ?? []).filter((x) => x.how === how).map((x) => nameIn(x.name)).join(", ");
   return (
     <section className="wc-section wh-section" data-about={about} data-ready={r ? "1" : ""}>
@@ -74,12 +90,24 @@ export default function WhyHere() {
       </div>}
       {r?.jump && r.looked && <>
         <div className="card wh-jump" data-t={r.jump.t} data-lo={r.jump.lo} data-hi={r.jump.hi}>
-          <p className="card-title">{jumpSaid(t, lang, name, r.jump)}</p>
-          {jumpNotes(t, lang, r).map((s, i) => <p key={i} className="card-meta">{s}</p>)}
+          <p className="card-title wh-first">{firstSaid(t, lang, r)}</p>
+          <p className="card-meta wh-fact">{factSaid(t, lang, r, name)}</p>
           {r.jump.cameBack && <button className="btn outline sm wh-back" onClick={() => ask(r.jump!.cameBack!)}>{t("whAskThat")}</button>}
-          <p className="card-meta">{r.looked.cut ? `${t("whLookedCut", { name: nameIn(name), s: num(r.jump.t - r.looked.begins) })} ` : ""}{t("whLooked", { from: momentText(r.looked.from, lang), s: num(r.looked.seconds), to: momentText(r.looked.to, lang) })}</p>
           {r.others && r.others.n < 2 && groups.length > 0 && <p className="card-meta wh-only">{t("whOnly")}{r.others.byChance >= 0.1 ? ` ${t("whByChance", { p: num(Math.round(100 * r.others.byChance)), s: num(r.looked.seconds) })}` : ""}</p>}
         </div>
+        {top.length > 0 && <div className="wh-top">
+          <h4 className="eyebrow">{t(r.short?.said === "chance" ? "whTopSize" : "whTop")}</h4>
+          <ul className="wh-list">{top.map(line)}</ul>
+        </div>}
+        {others.length > 0 && <button className="btn outline sm wh-fold" aria-expanded={rest} onClick={() => setRest(!rest)}>{foldSaid(t, others)}</button>}
+        {rest && others.map(({ group, rows }) => {
+          const g = groupSaid(t, lang, r, rows);
+          return <div key={group} className="wh-group" data-group={group}>
+            <h4 className="eyebrow">{t(GROUP_KEY[group])}</h4>
+            {g.notes.map((s, i) => <p key={i} className="hint wh-note">{s}</p>)}
+            <ul className="wh-list">{rows.map((x) => plain(x, g.why[x.id]))}</ul>
+          </div>;
+        })}
         {r.made && <div className="wh-made">
           <h4 className="eyebrow" title={t("whMadeHint")}>{t("whMade", { name: nameIn(name) })}</h4>
           <ul className="wh-list">{r.made.inputs.map((x) => (
@@ -87,11 +115,6 @@ export default function WhyHere() {
               <span className="wh-rel num">{x.share === null ? t("whShareUnknown") : Math.abs(x.share) < 0.005 ? t("whShareNone") : t("whShare", { p: num(Math.round(1000 * x.share) / 10) })}</span></li>))}</ul>
           {r.made.rest !== null && Math.abs(r.made.rest) >= 0.02 && <p className="hint">{t("whRest", { p: num(Math.round(1000 * r.made.rest) / 10) })}</p>}
         </div>}
-        {groups.map((g) => <div key={g} className="wh-group" data-group={g}>
-          <h4 className="eyebrow">{t(GROUP_KEY[g])}</h4>
-          <ul className="wh-list">{r[g].map(row)}</ul>
-        </div>)}
-        {!groups.length && <p className="hint">{t("whNothing")}</p>}
         {groups.length > 0 && <p className="hint wh-unseen">{t("whUnseen")}</p>}
         {r.busy.map((x) => <p key={x.id} className="hint wh-busy" data-name={x.name}>{t("whBusy", { name: nameIn(x.name), n: x.n, s: num(x.seconds) })}</p>)}
         {madeOf("recipe") && <p className="hint wh-madefrom">{t("whMadeFrom", { name: nameIn(name), names: madeOf("recipe") })}</p>}

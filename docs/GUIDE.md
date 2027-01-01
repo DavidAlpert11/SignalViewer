@@ -178,7 +178,7 @@ flight. Nothing is copied; each file keeps its own rate.
   and **What differs inside**: the signals that are most different inside the stretches than outside.
 - **Why did this signal jump here?** Right-click a line at its jump -> *Why did Roll jump here?* (with two cursors on:
   about the stretch between them). The answer is about that line and no other: its jump - how much, when, and within what;
-  a drift before it, or a level it came back to - or *There is no jump here*, or only a slow climb that begins there. Then the signals that **moved before it**,
+  a drift before it, or a level it came back to - or *There is no jump here*, or only a slow climb that begins there. The answer starts with one sentence and at most three signals worth a look, each with its reason; the rest is folded with its counts. Then the signals that **moved before it**,
   **with it** and **after it**, each with its time. A signal recorded slowly, noise, a slow rise or a gap hide when a change
   began; when the two times overlap it stands under *Which came first cannot be told*, with the reason. What changes
   all the time, and what is made from the signal itself, is said apart.

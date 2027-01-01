@@ -505,6 +505,11 @@ WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "no
            "smoothed": "may be the signal itself, smoothed"}
 
 
+FIRST = {"more": "Most likely worth a look: {name} moved before it, more often than chance.", "with": "Most likely worth a look: {name} changed in the same moment.",
+         "before": "Most likely worth a look: {name} changed {s} s before it.", "chance": "Nothing that can be told from chance moved before it.",
+         "nothing": "No other signal moved in this time."}          # the app's own words (whFirst* in frontend/src/i18n/investigate.ts)
+
+
 def about_lines(inv: Dict[str, Any]) -> List[str]:
     name, jump = inv["about"]["name"], inv["jump"]
     out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
@@ -515,6 +520,8 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         if inv.get("nearest") is not None:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
         return out
+    first = inv["short"]
+    out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0)))
     out.append(_jumped(name, jump) + ".")
     if jump["drift"]:
         out.append(f"It had been drifting since {_t(jump['drift']['from'])}, by {_num(jump['drift']['by'])}, before it jumped.")
@@ -542,8 +549,6 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
             out.append(f"This is its only jump like this here, so what moved before it may be chance."
                        + (f" And it is not rare: at {100 * inv['others']['byChance']:.0f} % of all times some one of these signals had moved in the {_num(lk['seconds'])} s before." if inv["others"]["byChance"] >= .1 else ""))
         out.append(CAVEAT_ABOUT)
-    else:
-        out.append("No other signal moved in this time.")
     out += [f"Changes all the time, says nothing: {x['name']} ({x['n']} times in {_num(x['seconds'])} s)" for x in inv["busy"]]
     for how, said in (("recipe", f"Left out, made from {name}"), ("smoothed", f"Left out, looks like {name} itself, smoothed")):
         xs = [x["name"] for x in inv["madeFrom"] if x["how"] == how]

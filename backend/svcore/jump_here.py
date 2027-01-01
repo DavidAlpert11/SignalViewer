@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, TypedDict
 import numpy as np
 
 from svcore import jumps as J
+from svcore.jump_short import brief
 from svcore.jumps import Jump, Jumps
 from svcore.units import turn
 
@@ -367,7 +368,7 @@ class Asked:
 def none_here(asked: Asked, name: str, why: str, looked: Optional[dict] = None, **more) -> Dict[str, Any]:
     """There is no jump to ask about - and so nothing under it."""
     return {"about": {"id": asked.signal, "name": name}, "stretch": [asked.a, asked.b], "looked": looked, "jump": None, "none": why, **{g: [] for g in GROUPS},
-            "busy": [], "madeFrom": [], "still": 0, "noData": [], "looked_at": 0, "made": None, "others": None, **more}
+            "busy": [], "madeFrom": [], "still": 0, "noData": [], "looked_at": 0, "made": None, "others": None, "short": None, **more}
 
 
 def _nearest(f: Jumps, a: float, b: float) -> Optional[float]:
@@ -459,6 +460,8 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         n = count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
         out[group].append({"id": i, "name": names[i], "group": group, "why": why, "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
                            "times": len(near), "count": n, "together": [],
+                           # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes
+                           "scatter": abs(p.size) / f.noise if f.noise else None, "written": bool(f.on_change),
                            # its other large changes beside the jump (the way back after a rise): not hidden behind the one it stands by
                            "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
                                     for z, e in sorted(((z, near[z]) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})
@@ -468,11 +471,13 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             x["together"] = [z["name"] for z in out[group] if z is not x and z["change"]["lo"] < x["change"]["hi"] and x["change"]["lo"] < z["change"]["hi"]]
     told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made)
     jump: Dict[str, Any] = {**as_change(s), "noise": g.noise, "times": abs(s.size) / g.noise if g.noise else None, "drift": J.drift_before(g, s, k), "cameBack": came_back(g, k)}
-    return {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made,
+    res = {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made,
             "still": len(others) - told_of - sum(1 for i in made_of_it if i not in others), "noData": [], "looked_at": len(asked_of), "made": None,
             "others": {"n": len(jumps), "against": against, "steady": s_steady, "jumps": [{**as_change(x), "asked": x is s} for x in jumps[:500]],
                        # with one jump there is no strength: only how many would have moved by chance all the same
                        "byChance": float(1 - np.prod([1 - min(1.0, c) for c in chances])) if chances else 0.0}}
+    res["short"] = brief(res)                                              # what to look at first: svcore/jump_short.py
+    return res
 
 
 # ------------------------------------------------------------------ (c) what a made signal is made of

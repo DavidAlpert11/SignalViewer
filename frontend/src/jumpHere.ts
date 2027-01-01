@@ -2,7 +2,7 @@
    "Before" is all that is ever said. A word of strength (more often than chance) comes from the backend's rule alone. */
 import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { fmtNum, type Lang, type useT } from "./i18n";
-import { ltrIn, nameIn } from "./i18n/drawn";
+import { changed, joined, ltrIn, nameIn } from "./i18n/drawn";
 import { momentText } from "./moment";
 
 type T = ReturnType<typeof useT>;
@@ -74,3 +74,72 @@ export const alsoSaid = (t: T, lang: Lang, x: JumpCandidate): string => (x.also.
 
 /** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying). */
 export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length && (x.group === "before" || x.group === "after") ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");
+
+/* ---- what to look at first: the lines the backend marked (svcore/jump_short.py), the rest folded with its counts, a repeated reason once ---- */
+
+/** The jump's old headline, what else is known of it and what was looked at: one quiet line. */
+export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
+  const j = r.jump!, k = r.looked!;
+  return joined([changed(jumpSaid(t, lang, name, j), (s) => `${s}.`), ...jumpNotes(t, lang, r),
+    ...(k.cut ? [t("whLookedCut", { name: nameIn(name), s: n3(j.t - k.begins, lang) })] : []),
+    t("whLooked", { from: at(k.from, lang), s: n3(k.seconds, lang), to: at(k.to, lang) })], " ");
+}
+
+/** The one sentence. */
+export function firstSaid(t: T, lang: Lang, r: JumpHere): string {
+  if (!r.jump || !r.short) return noneSaid(t, lang, r);
+  const { said, name, s } = r.short;
+  if (said === "nothing") return t("whNothing");
+  if (said === "chance") return t("whFirstChance");
+  return t(({ more: "whFirstMore", with: "whFirstWith", before: "whFirstBefore" } as const)[said], { name: nameIn(name!), s: n3(s!, lang) });
+}
+
+export interface TopLine { head: JumpCandidate; more: JumpCandidate[] }
+/** The lines shown in full, in their order, each with the others that are the same thing said twice. */
+export function topLines(r: JumpHere): TopLine[] {
+  const marked = [...r.before, ...r.with].filter((x) => x.line);
+  return marked.filter((x) => x.lead).sort((a, b) => a.line - b.line).map((head) => ({ head, more: marked.filter((x) => !x.lead && x.line === head.line) }));
+}
+
+/** Everything that is on no line, by group: what the fold opens. */
+export const folded = (r: JumpHere) => GROUPS.map((group) => ({ group, rows: r[group].filter((x) => !x.line) })).filter((g) => g.rows.length);
+
+const FOLD_KEY = { before: "whFoldBefore", with: "whFoldWith", cannotTell: "whFoldCannotTell", after: "whFoldAfter" } as const;
+export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map((g) => t(FOLD_KEY[g.group], { n: g.rows.length })), ", ") });
+
+export const joinedSaid = (t: T, n: number): string => (n === 1 ? t("whJoinedOne") : t("whJoined", { n }));
+
+/** The one reason a line is there, by the rule that put it there. */
+export function reasonSaid(t: T, lang: Lang, x: JumpCandidate): string {
+  if (x.tier === 1) return countSaid(t, x);
+  if (x.tier === 2) return t(x.change.kind === "state" ? "whReasonState" : "whReasonWritten");
+  if (x.scatter === null) return t("whReasonNoScatter");
+  return x.scatter > 1000 ? t("whReasonScatterBig") : t("whReasonScatter", { x: ltrIn(fmtNum(Math.round(x.scatter), lang, 4)) });
+}
+
+/** Of one group: what would be said on line after line, said once; and what is left for each row (why it cannot be told, by its id). */
+export function groupSaid(t: T, lang: Lang, r: JumpHere, rows: JumpCandidate[]): { notes: string[]; why: Record<string, string> } {
+  const why: Record<string, string> = {};
+  const notes: string[] = [];
+  const own = (x: JumpCandidate) => !!r.jump && x.change.hi - x.change.lo >= r.jump.hi - r.jump.lo;
+  const kind = (x: JumpCandidate) => (x.group === "cannotTell" && x.why ? `${x.why}/${x.why === "clock" || x.why === "smoothed" || !own(x) ? "S" : "own"}` : "");
+  for (const k of new Set(rows.map(kind).filter(Boolean))) {
+    const xs = rows.filter((x) => kind(x) === k);
+    if (xs.length === 1) why[xs[0].id] = whySaid(t, lang, r, xs[0]);
+    else if (k.endsWith("/S")) notes.push(whySaid(t, lang, r, xs[0]));       // (of the signal asked about, or of no time: the same words for each)
+    else {
+      notes.push(t(({ noise: "whGroupNoise", gap: "whGroupGap", sample: "whGroupSample" } as const)[xs[0].why as "noise"]));
+      for (const x of xs) why[x.id] = t("whBetween", { lo: at(x.change.lo, lang), hi: at(x.change.hi, lang) });
+    }
+  }
+  // those whose bands overlap, as one list each: A with B and B with C are one
+  const sets: Set<string>[] = [];
+  for (const x of rows.filter((y) => y.together.length && (y.group === "before" || y.group === "after"))) {
+    const mine = new Set([x.name, ...x.together]);
+    for (let i = sets.length - 1; i >= 0; i--) if ([...sets[i]].some((n) => mine.has(n))) for (const n of sets.splice(i, 1)[0]) mine.add(n);
+    sets.push(mine);
+  }
+  const place = (n: string) => { const i = rows.findIndex((x) => x.name === n); return i < 0 ? rows.length : i; };   // (as the rows are listed)
+  for (const s of sets) notes.push(t("whGroupTogether", { names: joined([...s].sort((a, b) => place(a) - place(b)).map(nameIn), ", ") }));
+  return { notes, why };
+}
