@@ -313,6 +313,169 @@ def test_a_live_track_leaves_the_tiles_it_does_not_touch_alone(env, gl_browser, 
     ctx.close()
 
 
+# ------------------------------------------------------------------ a bridge stands whole or not at all
+def _bridge(lat, lon):
+    """The bridge over more than one tile that is nearest to a place: (its tiles, the four corners of each of its pieces, its middle, its way: east, north)."""
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+    from app import scenery
+    found = {}
+    for xy in scenery.tiles_round(lat, lon, 900):
+        t = scenery.stand(*xy)
+        for i in np.flatnonzero(t.names() == "bridge"):
+            found.setdefault(tuple(t.span[i]), []).append((xy, scenery.corners(t[i:i + 1])[0]))
+    k = math.cos(math.radians(lat))
+    far = lambda ps: min(math.hypot((c.mean(0)[0] - lon) * k, c.mean(0)[1] - lat) for _xy, c in ps)      # noqa: E731
+    e, ps = min(((e, ps) for e, ps in found.items() if len({xy for xy, _c in ps}) > 1), key=lambda b: far(b[1]))
+    way = np.array([(e[2] - e[0]) * k, e[3] - e[1]])
+    return sorted({xy for xy, _c in ps}), np.array([c for _xy, c in ps]), ((e[1] + e[3]) / 2, (e[0] + e[2]) / 2), way / np.hypot(*way)
+
+
+def _pieces_in(body, pieces):
+    """Which of a bridge's pieces an answer has: each by the four corners of its deck, to half a metre."""
+    from app import scenery
+    from scipy.spatial import cKDTree
+    at, _o, p = _mesh(body)
+    want = (pieces.reshape(-1, 2) - (at["lon"], at["lat"])) * scenery._frame(at["lat"], at["lon"])
+    return frozenset(np.flatnonzero((cKDTree(p[:, :2]).query(want)[0] < 0.5).reshape(-1, 4).all(1)).tolist())
+
+
+class _Live:
+    """A low live flight that comes to a bridge and goes along it, `aside` metres from it, 20 m a step: its page, each picture drawn (the tiles in it), and
+    the answers, which are given back when and in the order the test says."""
+
+    def __init__(self, pg, tmp_path, at, back=False, aside=60.0, high=8.0, hold=False):
+        self.tiles, self.pieces, self.mid, e = _bridge(*at)
+        e = -e if back else e
+        k = M * math.cos(math.radians(self.mid[0]))
+        long = np.hypot(*((self.pieces[:, :, ::-1].reshape(-1, 2) - self.mid) * (M, k)).T).max()
+        # (it begins 220 m before the bridge: past 158 m one may stand beside a flight that is low; past 700 m, in the light mode, none does)
+        go = np.arange(-long - 400, long + 300, 20.0)[:, None] * e + aside * np.array([-e[1], e[0]])
+        self.path = np.column_stack([self.mid[0] + go[:, 1] / M, self.mid[1] + go[:, 0] / k, np.full(len(go), high)])
+        self.pg, self.n, self.hold, self.held, self.has, self.asked, self.fails = pg, 10, hold, [], [], [], set()
+        pg.route("**/api/scenery", self._scenery)
+        pg.route("**/api/object_track", self._track)
+        path = tmp_path / "live.csv"
+        path.write_text("Time,Lat,Lon,RelAlt\n" + "".join(f"{i},{a:.7f},{b:.7f},{h}\n" for i, (a, b, h) in enumerate(self.path[:self.n])))
+        _open(pg, str(path))
+        pg.evaluate("""() => { window.__svSeen = []; window.__svGlobe.widget.scene.postRender.addEventListener(() => {
+          const s = Object.values(window.__svScenery ?? {})[0], q = s ? JSON.stringify(s.shown()) : '[]'; if (window.__svSeen.at(-1) !== q) window.__svSeen.push(q); }); }""")
+        _look(pg, *self.mid)
+
+    def _track(self, r):
+        got = r.fetch()
+        d, more = got.json(), self.path[10:self.n]
+        for c, v in d.items():                           # (every column: base64 of float64)
+            if c in ("t", "lat", "lon", "alt", "yaw", "course", "pitch", "roll", "ground") and isinstance(v, str):
+                a = np.frombuffer(base64.b64decode(v), "<f8")
+                new = {"t": a[-1] + 1 + np.arange(len(more)), "lat": more[:, 0], "lon": more[:, 1], "alt": more[:, 2]}.get(c, np.full(len(more), a[-1]))
+                d[c] = base64.b64encode(np.append(a, new).astype("<f8").tobytes()).decode()
+        d["n"] += len(more)
+        r.fulfill(response=got, json=d)
+
+    def _scenery(self, r):
+        b = r.request.post_data_json
+        self.has.append(frozenset())                     # (by the number of its request, as the page counts them)
+        self.asked.append((b["x"], b["y"]))
+        self.held.append((len(self.has) - 1, r))
+        if not self.hold:
+            self.give(0)
+
+    def give(self, i):
+        at, r = self.held.pop(i)
+        if self.asked[at] in self.fails:
+            r.abort()
+            return
+        got = r.fetch()
+        if got.status == 200:
+            self.has[at] = _pieces_in(got.body(), self.pieces)
+        r.fulfill(response=got)
+
+    def step(self, n=1):
+        self.n = min(len(self.path), self.n + n)
+        self.pg.evaluate("window.__sv.setState({ dataVersion: window.__sv.state().dataVersion + 1 })")
+        self.pg.wait_for_function(f"(x) => Math.abs(({SEEN}).way() - x) < 1e-6", arg=float(self.path[self.n - 1, 1]), timeout=60000)
+
+    def rest(self, last=None):
+        """Until all is answered and drawn; held answers are given one by one, two pictures between them, that of the tile `last` after all others."""
+        for _ in range(2000):
+            if self.held:
+                self.give(min(range(len(self.held)), key=lambda i: (self.asked[self.held[i][0]] == last, i)))
+                _frames(self.pg, 2)
+            elif self.pg.evaluate(f"({SEEN})?.settled && {READY}"):
+                return
+            else:
+                self.pg.wait_for_timeout(20)
+        raise AssertionError("it never came to rest")
+
+    def drawn(self):
+        """How many pieces of the bridge each picture had, those that follow each other and are alike once."""
+        out = []
+        for q in self.pg.evaluate("window.__svSeen"):
+            n = len(frozenset().union(*(self.has[i - 1] for i in json.loads(q))))
+            if not out or out[-1] != n:
+                out.append(n)
+        return out
+
+
+# one over two tiles, and one over three: (near it; how many tiles)
+BRIDGES = {"st louis": ((38.640684, -90.200215), 2), "new orleans": ((29.93580, -90.06730), 3)}
+
+
+@pytest.mark.parametrize("last", [0, -1], ids=["first tile last", "last tile last"])
+@pytest.mark.parametrize("name", BRIDGES)
+def test_a_bridge_is_never_half_there_beside_a_live_flight(env, gl_browser, tmp_path, name, last):
+    """THE KNOWN ANSWER, before the code: every picture, from the first to the last, has all of its pieces or none. The order is forced: no answer comes
+    but one by one, with pictures between them, and that of one of its tiles after all the others; then that tile's answers fail."""
+    at, over = BRIDGES[name]
+    ctx, pg, errors = _page(env, gl_browser, False)
+    live = _Live(pg, tmp_path, at, hold=True)
+    assert len(live.tiles) == over
+    live.rest(live.tiles[last])
+    assert live.drawn()[-1] == len(live.pieces)          # it stands: the flight is 220 m off
+    while live.n < len(live.path):
+        live.step(3)
+        live.rest(live.tiles[last])
+    assert live.drawn()[-1] == 0                         # the flight went along it at 8 m: it is gone
+    live.fails.add(live.tiles[last])
+    _place(pg, [{"id": "pp", "name": "Mast", "kind": "point", "color": "#d29922", "lat": live.mid[0], "lon": live.mid[1]}])
+    _frames(pg, 2)
+    live.rest(live.tiles[last])
+    assert set(live.drawn()) == {0, len(live.pieces)}, live.drawn()
+    _close_files(pg)
+    assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.parametrize("last", [0, -1], ids=["first tile last", "last tile last"])
+@pytest.mark.parametrize("name", BRIDGES)
+def test_a_place_put_beside_a_bridge_takes_all_of_it_at_once(env, gl_browser, tmp_path, name, last):
+    """Put on one end of it, moved to the other, moved away - each while the answers are held: never a part of it, and none of it from the first picture
+    with the place there; and with a tile that fails from the start, all of it or nothing."""
+    at, _over = BRIDGES[name]
+    ctx, pg, errors = _page(env, gl_browser, False)
+    live = _Live(pg, tmp_path, at, hold=True, high=60.0)
+    live.rest(live.tiles[last])
+    whole = len(live.pieces)
+    assert live.drawn()[-1] == whole
+    ends = [live.pieces[i].mean(0) for i in (np.argmin(live.pieces.mean(1)[:, 0]), np.argmax(live.pieces.mean(1)[:, 0]))]
+    mast = {"id": "pp", "name": "Mast", "kind": "point", "color": "#d29922"}
+    for lon, lat in ends:
+        _place(pg, [{**mast, "lat": float(lat), "lon": float(lon)}])
+        pg.wait_for_function(f"({SEEN}).settled === false", timeout=60000)
+        _frames(pg, 2)
+        assert live.drawn()[-1] == 0                     # (no answer came yet)
+        live.rest(live.tiles[last])
+        assert live.drawn()[-1] == 0
+    _place(pg, [])
+    pg.wait_for_function(f"({SEEN}).settled === false", timeout=60000)
+    live.rest(live.tiles[last])
+    assert live.drawn()[-1] == whole
+    assert set(live.drawn()) == {0, whole}, live.drawn()
+    _close_files(pg)
+    assert not errors, errors
+    ctx.close()
+
+
 def _look(pg, lat, lon):
     pg.evaluate("""([la, lo]) => { const { widget: w, Cesium: C } = window.__svGlobe;
       w.camera.lookAt(C.Cartesian3.fromDegrees(lo, la, 0), new C.HeadingPitchRange(0, -0.6, 1500)); w.camera.lookAtTransform(C.Matrix4.IDENTITY); w.scene.requestRender(); }""", [lat, lon])

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { trackPoints } from "../../thin";
 import { TRACK_POINTS } from "../globe3dParts";
-import { follow, partFor, tell, tileOf, tilesNear, toTile, uncleared, wayOf, type Lead, type Told, type Way } from "./sceneryWay";
+import { answered, follow, partFor, tell, tileOf, tilesNear, toTile, uncleared, wayOf, type Lead, type Told, type Way } from "./sceneryWay";
 
 const M = 1 / 111_320, N = 2 ** 15;
 const track = (lat: number[], lon: number[], h: number[] = lat.map(() => 100)) => ({ tr: { t: lat.map((_, i) => i), lat, lon }, height: (i: number) => h[i] });
@@ -124,7 +124,7 @@ describe("what is asked for again", () => {
     const way = made(round(300)), put = { lat: A[0] + 900 * M, lon: A[1] }, more = made(round(300), [put]), moved = made(round(300), [{ ...put, lon: A[1] + (600 * M) / k }]);
     for (const [was, now, at] of [[way, more, [put]], [more, moved, [put, { ...put, lon: A[1] + (600 * M) / k }]]] as [Way, Way, { lat: number; lon: number }[]][]) {
       const all = map(was);
-      for (const t of all) t.bridge = false;
+      for (const t of all) answered(t, []);
       follow(all, was, now, [], REACH);
       for (const t of all) if (at.some((p) => toTile(t.tile, p.lat, p.lon) <= 30)) expect(t.stale).toBe(true);
       expect(all.filter((t) => t.open).length).toBeLessThan(7);
@@ -139,6 +139,23 @@ describe("what is asked for again", () => {
     expect(still.some((t) => t.stale || t.open)).toBe(false);
   });
 
+  it("a place beside the far end of a bridge, out of the tile that draws it: hidden at once, in whatever order the answer and the place come", () => {
+    const way = made(round(300)), tile = tileOf(Math.floor(((A[1] + 180) / 360) * N), tilesNear(way, { lat: A[0], lon: A[1], up: 10 }, REACH, 300)[0].y);
+    // a bridge from this tile 300 m out to the north of it, 20 m wide
+    const edge = tile.lat + tile.half * M, span: [number, number, number, number] = [edge + 100 * M, tile.lon, 200, 10], beside = { lat: edge + 290 * M, lon: tile.lon + (40 * M) / k };
+    const off = { lat: edge + 290 * M, lon: tile.lon + (450 * M) / k };                // (as far from the tile, and not beside the bridge)
+    for (const order of ["answer first", "place first"]) for (const [at, hidden] of [[beside, true], [off, false]] as const) for (const spans of [[span], []]) {
+      const now = made(round(300), [at]), { told } = tell(way, tile, [], REACH);
+      if (order === "answer first") { answered(told, spans); follow([told], way, now, [], REACH); } else { follow([told], way, now, [], REACH); answered(told, spans); }
+      expect([order, hidden, spans.length, told.open]).toEqual([order, hidden, spans.length, hidden && spans.length > 0]);
+      if (told.open) expect(told.stale).toBe(true);     // (hidden only until the next answer)
+      const again = tell(now, tile, [], REACH).told;    // ... which knows of it: one more asking, and it rests
+      answered(again, [[span[0] - 1000 * M, span[1], 20, 20]]);
+      follow([again], now, made(round(300), [at]), [], REACH);
+      expect([again.open, again.stale]).toEqual([false, false]);
+    }
+  });
+
   it("a live flight: few tiles at a time, and never one that shows what its answer did not keep clear", () => {
     // straight on over the town at 20 m a step, down from 120 m to 20 and up again; each answer comes two steps after it was asked for
     const path = round(200), step = (i: number) => [A[0], A[1] + (20 * i * M) / k, 70 + 50 * Math.cos(i / 20)];
@@ -146,9 +163,9 @@ describe("what is asked for again", () => {
     const end = (p: number[]): Lead => ({ lat: p[0], lon: p[1], alt: p[2] / 2, h: p[2] });
     const shown = new Map(map(way).map((t) => [`${t.tile.x},${t.tile.y}`, { told: t, way, lead: [] as Lead[] }])), held: { at: number; key: string; one: { told: Told; way: Way; lead: Lead[] } }[] = [];
     const size = shown.size;
-    for (const s of shown.values()) s.told.bridge = false;
+    for (const s of shown.values()) answered(s.told, []);
     for (let i = 1; i <= 120; i++) {
-      for (const h of held.filter((q) => q.at <= i)) { h.one.told.bridge = false; shown.set(h.key, h.one); }
+      for (const h of held.filter((q) => q.at <= i)) { answered(h.one.told, []); shown.set(h.key, h.one); }
       held.splice(0, held.length, ...held.filter((q) => q.at > i));
       path.push(step(i));
       const now = made(path), lead = [end(step(i))];
