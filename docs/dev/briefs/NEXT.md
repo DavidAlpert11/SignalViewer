@@ -17,16 +17,15 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **2 of at most 12**. Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit wholly green: 480cb0d1c** (run 53085343545, 21 of 21). Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
+**The last commit wholly green: b568f3555** (its branch: run 53099631323, 21 of 21), with the map at the first glance, two requests at once, the first minute. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
 1. **Land the branches in work** (all on GitHub; each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read).
 
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
-| `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal; Adi reads | left: the order of time in real files (mission_run, pumps), row 16 on fresh seeds (1.3 % against 1 %), eleven points of the reading. Then Adi verifies, the whole check, merge |
+| `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal; Adi reads | all eleven points mended; row 16 passed only on its fourth scored run, with the judges changed on the way: Adi runs it on seeds of their own, by the new judges and the first ones. The whole check: run 53100712950. Then decide in the open, merge |
 | `agent/map-stands` | what really stands there: buildings, masts, bridges, woods from real data (`MAP_2_0.md`, M6) | Tal (a fresh one) | the trial; it reports before it goes on |
-| `agent/steady-5` | two Sweeps browser tests red once each: PageUp in Charts and maps; a study's table that does not open by itself after a reload | Tal (a fresh one) | looking for the cause |
 
 2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
@@ -55,7 +54,7 @@ What is on main and its limits: flagship 2, *why are they different*: with a wid
 - One cause behind the unstable tests: measured, there is none in the server.
 
 ## Unstable tests, not solved
-test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, twice) and test_sweeps_back_to_study opens_with_its_table (once): `agent/steady-5`; test_owner_map nothing_covers (once); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing: red again = look for another cause). Solved, watch GitHub: test_remote_runs wakes_up, test_sweeps_reach [he], test_sweeps_strip's reason.
+test_owner_map nothing_covers (once); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing: red again = look for another cause). Solved, watch GitHub: test_remote_runs wakes_up, test_sweeps_reach [he], test_sweeps_strip's reason.
 
 ## Measures
 - mission_run.csv: 1.65.1 empty plot 10 s, all tabs 18.6 s; now, once asked, the map's tab 0.9 s, all 10 s. After an empty opening the server works 0.2 s (was 3 - 5), 2 M x 6 CSV about 1 s (was 17).
