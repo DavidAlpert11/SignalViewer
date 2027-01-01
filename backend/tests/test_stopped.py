@@ -107,6 +107,16 @@ def test_the_one_of_a_kind_that_left_the_others():
     assert wrong == 0 and hits >= 15, (wrong, hits)         # (0.12 is four times what they differ by all along: not said)
 
 
+def test_of_a_kind_that_stand_apart_none_is_odd_for_its_own_small_drift():
+    """Cells at 0, 20, 40 ...: how far apart they stand is the scale of one that left - not how far one of them moves."""
+    for seed in (75, 143, 230):
+        r, t = np.random.default_rng(seed), np.arange(6000) / 50.0
+        c = np.cumsum(r.normal(0, 0.05, 6000))
+        Y = [c * r.uniform(0.8, 1.2) + r.normal(0, 0.2, 6000) + k * 20 + np.cumsum(r.normal(0, 0.004, 6000)) for k in range(6)]
+        assert sp.odd_one(t, Y) is None, seed
+        assert sp._span_of_all(Y) == pytest.approx(sp._span(np.concatenate(Y)), rel=1e-12)
+
+
 def test_against_its_command_is_found_and_a_healthy_loop_never_goes_there():
     """What ran away the other way (a fin that broke loose, a loop whose sign turned) - not a late answer, a dip before a climb, noise."""
     r = np.random.default_rng(0)

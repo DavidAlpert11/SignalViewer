@@ -338,7 +338,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     saturated signals, gaps in the recording, spikes. `r` is the file's Run; files with more than
     `wide` signals are scanned on their first `wide` only (said in the result)."""
     from svcore import overview as ov, units, worth_knowing as wk
-    from svcore.reportparts import wraps
+    from svcore.reportparts import angle_period, wraps
     names = list(r.signals)
     run_end = float(r.end_time + (r.time_offset or 0))
     # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
@@ -358,7 +358,8 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     notes: List[dict] = []                               # NC-3: what it holds that is no fault (svcore/worth_knowing.py)
     held: list = []
     own_units = getattr(r, "_flightlog", None) is None and not str(r.file_path or "").lower().endswith((".nmea", ".bin", ".tlog", ".ulg", ".mcap"))
-    flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
+    off = float(r.time_offset or 0)
+    flags += ov.gaps(np.asarray(r.time) + off if off else r.time)
     scanned = 0
 
     def went_on(name: str, at: float) -> bool:
@@ -381,21 +382,31 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         if any(f.get("end") for f in got) and not went_on(n, next(f["a"] for f in got if f.get("end"))):
             got = [f for f in got if not f.get("end")]
         step = float(np.median(np.diff(t))) if got and len(t) > 1 else 0.0
-        flags += [{**f, "step": step} for f in got]
         if not discrete:
             ok = np.isfinite(y) & np.isfinite(t)
-            tt, yy = np.asarray(t, float)[ok], np.asarray(y, float)[ok]
+            tt, yy = np.asarray(t, float), np.asarray(y, float)
+            if not ok.all():
+                tt, yy = tt[ok], yy[ok]
             per = wraps(n, yy)                           # a heading that passes north did not change its level
+            for f in [f for f in got if f["kind"] == "between" and not per]:      # two levels it works at: noted, no event (a heading goes round)
+                notes.append({"kind": "between", "signal": n, "a": f["a"], "b": f["b"], "before": f["level"], "after": f["value"], "times": f["times"], "score": f["score"]})
+            got = [f for f in got if f["kind"] != "between"]
+            if per:                                      # 0 and 360: one place, written two ways
+                got = [f for f in got if f["kind"] not in ("dip", "spike") or abs(abs(f["value"] - f["level"]) - per) > 0.1 * per]
             lv = wk.level_change(tt, np.unwrap(yy, period=per) if per else yy)
+            if lv and "until" in lv and angle_period(n, [yy]):
+                lv = None                                # a course that turned over half a minute is its way, no level
             if lv and per and yy.min() >= 0:
                 lv.update(before=lv["before"] % per, after=lv["after"] % per)
             if lv:
-                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
+                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"], **({k: lv[k] for k in ("until", "apart", "about")} if "until" in lv else {})})
             # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there
             if own_units:
                 unit = src.unit(f"{run_id}/{n}") or units.unit_of(n)
                 if unit:
                     held.append((n, unit, tt, yy))
+            del tt, yy
+        flags += [{**f, "step": step} for f in got]
     notes = sorted(notes, key=lambda x: -x["score"])[:5]
     for p in wk.two_units(held):
         notes.append({"kind": "units", "signal": p["a"], "other": p["b"], "unitA": p["unitA"], "unitB": p["unitB"], "a": None, "b": None})

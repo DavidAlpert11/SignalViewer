@@ -99,8 +99,17 @@ def test_a3_a_tx_and_an_rx_column_that_take_turns_are_not_missing_data(tmp_path)
 # the parts' options the automatic report is written with ---------------------------------------------------------------
 
 def test_the_new_options_and_every_part_written_alone(tmp_path):
+    # nine signals that glitch in the same five seconds are one moment (planted: the copter's shake is said as levels that left, below)
+    r, t = np.random.default_rng(3), np.arange(0, 300, 0.05)
+    cols = {"s%d" % k: r.normal(0, 1, len(t)) for k in range(1, 10)}
+    at = [137.4 + 0.245 * i for i in range(21)]
+    for i, a in enumerate(at):
+        cols["s%d" % (i % 9 + 1)][int(round(a / 0.05))] += 60
+    pd.DataFrame({"time": t, **cols}).to_csv(tmp_path / "nine.csv", index=False)
+    nine = _doc(tmp_path, "# T\n\n## M\n\n[[moments | flags]]\n", [str(tmp_path / "nine.csv")], "nine.md")
+    assert "9 signals spike together" in nine and "21 spikes until 142.3 s: s1" in nine, nine
     flags = _doc(tmp_path, "# T\n\n## M\n\n[[moments | flags]]\n", [COPTER], "flags.md")
-    assert "9 signals spike together" in flags and "21 spikes until 142.3 s: ATT.Roll" in flags
+    assert all("| VIBE[0].Vibe%s" % x in flags for x in "XYZ") and "ATT.Yaw" not in flags, flags             # (its yaw passed north: no level it left)
     for gone in ("begins", "Leaves the ground", "Highest", "Largest RATE"):      # the states', the track's, the tracking's
         assert gone not in flags, gone
     assert "LOITER begins" in _doc(tmp_path, "# T\n\n[[moments]]\n", [COPTER], "all.md")

@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import { lazyPreload, preloadAll } from "./lazyPreload";
 import OverviewStrip from "./components/OverviewStrip";
 import RunAnswerBar from "./components/RunAnswerBar";
+import AnswerBar from "./components/AnswerBar";
 import WhereElseBar from "./components/WhereElseBar";
 import QuatAsk from "./components/QuatAsk";
 import TabBand from "./components/TabBand";
@@ -157,6 +158,7 @@ export default function App() {
           {runs.length > 0 && <TabBand />}
           {runs.length > 0 && !startOpen && area === "recordings" && <QuatAsk />}
           {runs.length > 0 && !startOpen && <RunAnswerBar />}
+          {runs.length > 0 && !startOpen && <AnswerBar />}
           {runs.length > 0 && !startOpen && area === "recordings" && <WhereElseBar />}
           {!runs.length || startOpen ? <div className="stage-body"><Welcome /></div> : (
             <PlotGrid />

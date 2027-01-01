@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
+import { overlayOpen } from "../keys";
 import { Icon } from "../icons";
 import { DEMOS, currentStep, demoFinish, demoLineUp, demoNext } from "../demoGuide";
 
@@ -20,11 +21,13 @@ export default function DemoGuide({ area }: { area?: "sweeps" }) {
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   // FI 14: a step that arrives takes the keyboard to its button (Enter runs it, Esc closes the line) - unless the
-  // user is typing somewhere: the line never takes focus from a field
+  // user is typing somewhere: the line never takes focus from a field - nor from an open dialog or menu (the line comes once its example has opened,
+  // and Settings may be open by then: Escape closed the line, and the dialog stayed)
   const at = g ? `${g.id}/${g.step ?? 0}/${g.done ? 1 : 0}` : "";
   useEffect(() => {
     if (!at) return;
     const a = document.activeElement as HTMLElement | null;
+    if (overlayOpen(a)) return;
     if (a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
     box.current?.querySelector<HTMLButtonElement>(".demo-next:not(:disabled), .demo-close")?.focus({ preventScroll: true });
   }, [at]);

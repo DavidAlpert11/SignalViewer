@@ -43,8 +43,9 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
+from app.on_the_line import seen_range
 from app.reportparts_investigate import noise_said
-from svcore.limits import check_limits
+from svcore.limits import check_limits, passed_sides
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
 from svcore import shape as sh
@@ -245,10 +246,8 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     y = un.convert(y, su, cu)
                     note = f"{full} converted from {su} to {cu}"
                 res["unit"] = cu
-            parts = [check_limits(t, y, c.get("lo"), c.get("hi"),
-                                  *((None, None) if a is None and b is None else
-                                    (-np.inf if a is None else a, np.inf if b is None else b)))
-                     for a, b in wins]
+            windows = [(None, None) if a is None and b is None else (-np.inf if a is None else a, np.inf if b is None else b) for a, b in wins]
+            parts = [check_limits(t, y, c.get("lo"), c.get("hi"), a, b) for a, b in windows]
             failed = [p for p in parts if not p["pass"]]
             res["samples"] = sum(p["samples"] for p in parts)
             if not res["samples"]:
@@ -272,6 +271,14 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     res.update(closest=near["closest"], closestT=near["closestT"], margin=near["margin"], near=near["near"])
                 if note:
                     res["message"] = note
+            if res["status"] in ("pass", "fail"):         # where on the signal it was read, for its picture
+                part = worst if failed else near
+                if part is not None and len(t):
+                    sides = [passed_sides(t, y, c.get("lo"), c.get("hi"), a, b) for (a, b), p in zip(windows, parts) if not p["pass"]]
+                    res["seen"] = seen_range(part, wins, sides, (float(t[0]), float(t[-1])))
+                    if c.get("unit") and su and note:      # drawn in the unit it was judged in: what that does to the signal's own values
+                        z = un.convert(np.array([0.0, 1.0]) * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0), su, cu)
+                        res["seen"].update(unit=cu, scale=float(z[1] - z[0]), offset=float(z[0]))
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
             res.update(status="error", message=str(e))
         out["results"].append(res)
@@ -279,6 +286,20 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
         if c.get("waived"):                              # TM8 (spec ★ A1): listed, never judged - the CLI, the panel and
             r.update(judged=r.get("status"), status="waived", message="waived: %s" % c["waived"])   # the report agree
     return out
+
+
+def _deciding(verdicts: List[Dict[str, Any]], kind: str) -> Dict[str, Any]:
+    """The window that decides, of all a requirement covers: the farthest beyond what is allowed; none beyond: the one with the least room.
+    (A count - places - has no such measure: the first that failed.)"""
+    bad = [v for v in verdicts if not v["pass"]]
+    if kind == "places" or len(verdicts) < 2:
+        return (bad or verdicts)[0]
+
+    def beyond(v: Dict[str, Any]) -> float:
+        if v["value"] is None:                               # never settled, never rose
+            return float("inf") if not v["pass"] else float("-inf")
+        return -v["seen"]["room"] if v["pass"] and "room" in (v.get("seen") or {}) else v["value"] - v["limit"]
+    return max(bad or verdicts, key=beyond)
 
 
 def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> Dict[str, Any]:
@@ -327,10 +348,14 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                     target = float(ry[-1])
                 verdicts.append(req.judge(c, tw, yw, None if target is None else float(target),
                                           (ref[1], ref[2]) if ref is not None else None, unit))
-            v = next((x for x in verdicts if not x["pass"]), verdicts[0])
+            v = _deciding(verdicts, kind)
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:
             res["first"] = v["at"]                     # where the app takes the cursor
+        if v.get("seen"):                              # where on the signal it was read, for its picture (app/on_the_line.py)
+            res["seen"] = {**v["seen"], "file": [float(t[0]), float(t[-1])]}
+            if ref is not None:
+                res["ref"] = ref[0]
     except req.RequirementError as e:
         res.update(status="skipped", message=f"{c.get('signal') or kind}: {e}")
     except (KeyError, ValueError) as e:                # a signal / state / value not in this file

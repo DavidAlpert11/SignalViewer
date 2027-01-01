@@ -18,7 +18,7 @@ One command runs all of it: `python tools/accuracy.py` (to be built in stage 2; 
 | 9 | Difference of two runs on different clocks (max, RMS) | the formula, resampled exactly | 0.5 % of the range |
 | 10 | Stretches of a condition: count, start, length | planted | count exact; edges within one sample |
 | 11 | A one-sample spike in the large file | planted | drawn at every zoom, in every view (100 %) |
-| 12 | The line over a recording: planted faults / quiet recordings | planted at random places and sizes of at least 8 sigma; 300 noise, walk and wave recordings | found 95 %; false at most 1 % of quiet recordings |
+| 12 | The line over a recording: planted faults / quiet recordings | 16 quiet families and 18 of planted faults, 100 recordings each (*Row 12, the wider case*, below) | found 95 % of all, in no family fewer than main (48dade472); false at most 1 % in **every** quiet family |
 | 13 | *Which input did it*: one culprit of 14; two only together | a program with a known answer | no noise: 100 %. Noise 5 % of the gap, 3 seeds: right 95 %, else *cannot tell* - a wrong name at most 1 %. **The wider case (set 2026-12-31, before a run of it):** 2, 3, 4, 9 and 14 inputs; scatter 5, 10, 20 % of the gap, and uneven: 2 % at one end and 20 % at the other; the seeds of A and B the same, and different; gaussian and lognormal noise; one culprit, and two only together. In EVERY case at most 1 % of the answers given are false: an input (or chance) named that did nothing, or a sentence that is not true (*no single input explains it*, *only together with others* where one did it; *it did it* where it took two). **Wider still (set 2026-12-31, before a run of it):** also the effects 55/25/20, 60/40, 70/30, 45/45/10 and 140/-40 (one works the other way), 6 inputs, a scatter of 15 %, and one that jumps (3 runs in 10, by 50 and by 60 % of the difference). False too: *no single input* where one made half or more; an input that is not named made more (by over 10 % of the difference) than one that is; one that works the other way (over 30 %) is not said; something is *not explained* where all of it is. The 1 % holds in EVERY case, and also for the answers given at EACH look (after how many seeds). Each case is searched to 300 answers (none false: under 1 % with 95 % sureness), one with a false answer on to 2,000, at most 4,000 searches; the exact upper bound is said; a look with under 100 answers in its case is judged with the other cases of its line. **And (set 2026-12-31, before a run of it):** no scatter at all: every shape, with none, one and two of its mixtures giving no result: no false answer. Shapes that are partly together and partly by themselves (70 % together and 30 by itself; 20 and 20 and 40 more together, and 20 by itself; either of two; one, or two together), scatter 5 to 20 %, and 1 run in 10 and 3 in 10 that give nothing (scatter 5 and 15 %): the same 1 %. False too: *only together* of an input that made 20 % or more by itself; *together* of one that only adds; *by itself* of one that depends on others; one that made a quarter by itself left out; more hidden than the line says. *Cannot tell* is no false answer. **And (set 2026-12-31, before a run of it):** *enough* is said only of an input that made at least 90 % of the difference by itself (beside a scatter: truly 80 %); two more shapes (75 % each and 100 both; 60 % each and 80 both, and 20 by itself); *did it* of several is false of one that made it only with others; an input tried from one side only is not named beside another that was not tried from both. With no scatter and 2, 3 and 4 inputs, each tried from both sides, from A's, from B's or not at all: the sentence is true in EVERY shape that fits what was seen, whoever plays which part, and the words of both languages never fail. The share answered is told, not judged. **A third class, *partly known*, was added after a first run** (2026-12-31): *p0 and p1 matter; how much they depend on each other, and whether others matter too, is not known* is not an answer, is not in the share answered, and has a share of its own; counted as answers under the limit above, these were false in 1277 of 2728 (scatter 15 %, 75 each and 100 both). It is judged by itself, 1 % in each case and at each look: whoever it names made something, and nobody it does not name made more than one it names. With no scatter the words themselves are read, sentence by sentence, also those of a *cannot tell*: every name and percent is true of every shape that fits |
 | 14 | *Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness | planted | found 85 %; false at most 5; under 5 s a signal |
 | 15 | Units converted, angles, quaternion to angles | the definition | relative 1e-9; angle 1e-6 degree |
@@ -32,6 +32,25 @@ Time, on 2 cores (a goal, measured with every round):
 | The large file, first open / second open | 15 s / 3 s |
 | Zoom and pan on the large file, 95 % of the answers | 200 ms |
 | An hour of zoom, pan, open and close: memory, and the answers' time at the end against the start | +20 % at most, both |
+
+### Row 12, the wider case
+
+Written 2026-12-31 before any of the code it judges was run on it (an independent reading had found what the first row 12 - noise, walks and waves, 60 s at 50 Hz, one fault - could not see). The recordings: `tools/accuracy_line.py`. 1 - 1000 Hz and 300 - 30 000 samples, both at random; the first row's three families stay as they were.
+
+- **Quiet:** noise, walk, wave, noise that remembers; an ordinary answer to a step (zeta 0.2 - 1, one step and two, one channel and three); a start-up with ringing; a swing that ends or begins (the swing itself may be said, where it is); two or three level changes; a warm-up or drift; press strokes (3, 8, 40); a pump; counters; rounded values.
+- **Faults**, 8 - 40 times the signal's noise, on noise, walks, waves and drifts: one sample, 1 s and long (to a tenth of the recording), each once, 3 and 12 times; each once on a signal with two or three level changes; a supply that dips 0.1 s after, and 0.1 s before, two commands pulse; every column dropping out at once.
+- **Main**, on the same recordings: 31 % of the faults; false in 100 of 100 waves, swings and pumps, 53 counters, 20 press strokes.
+
+Since the second reading (2026-12-31) a change of level that stayed opens the line as a note, with no finding. In the seven families that hold such a change that note is true and not counted as false; in the nine others it is.
+
+Not in it, because it cannot be told from the values alone (said before the run; none of it is judged):
+
+- A fault within the first or last 5 % of the recording: the ends are not looked at (the line says so).
+- What is away for more than a fifth of the recording in all, or 12 times in fewer than 1200 samples: that is how the signal works.
+- A few equal rectangular pulses (a duty cycle of 3 - 12): the very picture of a fault that came 3 or 12 times. They are said, as pulses, with how many.
+- A fault nearer than 3 % of the recording to a level change of the same signal, and a level that comes back to one it had: the first is part of the change, the second is what is looked for.
+- A wave of fewer than 50 samples a cycle under the fault. A fault on a signal of a few whole-number values: read as a state (the line says so).
+- Noise with heavy tails (Student t, 5 degrees): told, not judged.
 
 ## Results
 
@@ -129,6 +148,42 @@ What misses, the smallest example:
 | T3 | CSV of 1.02 GB: zoom and pan, 95 % of the answers (median 395 ms, slowest 582 ms): 487 ms | 200 ms | **MISS** |
 | T4 | memory, end against start (120 files opened and closed, 3840 zooms and pans): 1744 -> 1770 MB: +1 % | +20 % | ok |
 | T4 | answer time (95th of a round), end against start: 25 -> 28 ms: +12 % | +20 % | ok |
+
+### 2026-12-31, commit 7cb1a92, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 3.3 at the start, rows 5,12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 5 | frequency, in bins: 0.5 bin | 0.5 bin | ok |
+| 5 | amplitude on a bin: 0.0477 % | 1 % | ok |
+| 5 | amplitude off a bin (Hann): the peak as it is said: 0.341 % | 2 % | ok |
+| 5 | (said, not judged) amplitude off a bin, the drawn bin: 15.2 % | - | ok |
+| 12 | planted faults the line says (its first item or the three after): 97.3 % (noise 100/100, walk 100/100, wave 92/100; by length 1 sample: 34/37, 2-10: 90/92, 11-50: 65/68, 51-300: 103/103; named first 292, anywhere in its list 292) | 95 % | ok |
+| 12 | quiet recordings it speaks of: 0.0 % (noise 0/100, walk 0/100, wave 0/100) | 1 % | ok |
+
+**The measure of row 5 was changed after a miss** (2026-12-31, by the manager of the round): the limit speaks of "the window's correction", which the app now applies to the peak it says (`svcore/ops.spectrum_peak`), and the run judged the drawn bin without it (15.2 % off a bin, the first run above). The peak as it is said is judged; the drawn bin stays in the output as *said, not judged*. The limit is the same.
+
+Row 12 on seeds nothing was tuned on (the same commit, every seed of `tools/accuracy.py` plus 91,000,000): found 98.0 %, quiet recordings spoken of 0.0 %. Not inside the limit's families and so not judged: noise with heavy tails (Student t, 5 degrees) is still spoken of in about 13 of 100 one-signal recordings, and noisy random steps in 1 of 100.
+
+### 2026-12-31, commit c081daecd, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 4.5 at the start, rows 12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 12 | planted faults the line says (its first item or the three after): 97.3 % (noise 100/100, walk 100/100, wave 92/100; by length 1 sample: 34/37, 2-10: 90/92, 11-50: 65/68, 51-300: 103/103; named first 292, anywhere in its list 292) | 95 % | ok |
+| 12 | quiet recordings it speaks of: 0.0 % (noise 0/100, walk 0/100, wave 0/100) | 1 % | ok |
+
+Row 12 on seeds nothing was tuned on (the same commit, every seed plus 91,000,000 and plus 47,000,000): found 98.0 % and 97.0 %, quiet recordings spoken of 0.0 % in both.
+
+### 2026-12-31, commit 367747fe9, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 9.3 at the start, rows 12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 12 | planted faults the line says (its first item or the three after): 98.2 % (noise: 100, walk: 99, wave: 98, one sample, once: 96, one sample, 3 times: 98, one sample, 12 times: 100, 1 s, once: 100, 1 s, 3 times: 99, 1 s, 12 times: 92, long, once: 100, long, 3 times: 97, long, 12 times: 100, one sample, beside level changes: 97, 1 s, beside level changes: 97, long, beside level changes: 95, 0.1 s after two commands pulse: 100, 0.1 s before two commands pulse: 99, every column drops out: 100, of 100 each; named first 1767 of 1800) | 95 % | ok |
+| 12 | families where main finds more: none | none | ok |
+| 12 | quiet recordings it speaks of, the worst family: 0 % (noise: 0, walk: 0, wave: 0, wander: 0, one step: 0, two steps: 0, a step, 3 channels: 0, two steps, 3 channels: 0, start-up with ringing: 0, a swing that ends or begins: 0, level changes: 0, warm-up and drift: 0, press strokes: 0, pump: 0, counters: 0, rounded values: 0, of 100 each) | 1 % of every family | ok |
+| 12 | (said, not judged) quiet, student t, 5 degrees: 21 % | - | ok |
+
+The same on the last code of the round (52fd46d77). On seeds nothing was tuned on (every seed plus 4,000,000): found 97.5 %, nothing false in any of the 16 quiet families, Student t 19 %. The branch before this round (89c4e0761) on the row's own seeds: found 50.3 %, false in 14 - 29 of 100 answers to a step, 68 swings and 3 level changes.
+The large file, a line over 20,000,000 rows x 6 signals pushed from Python, with another builder's work on the machine (load 9 - 12): 24.9 - 27.5 s (one run of five 32.9 s, where main took 70.9), peak memory 1.65 GB, of it 1.23 GB the signals (main 3.33 GB).
 
 ### 2026-12-31, commit 8407997, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 3.7 at the start, rows 13
 
@@ -430,6 +485,19 @@ Row 13, cases nothing was tuned on (commit c28f430; run once: 3, 5, 8 and 12 inp
 | 13 | scatter 15 %, 10% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 8, under 31.23 % with 95 % sureness: 6 inputs, 20 and 20, 40 more together, 20 by itself); by seeds taken: 8: 0 of 6, 11: 0 of 4887, 12: 0 of 2410; answered, % by inputs: one culprit 74/58/55; two only together 74/59/42; 55/25/20 45/31; 60/40 20/7/7; 70/30 56/47/38; 45/45/10 4/3; 140/-40 74/60/44; 70 together, 30 by itself 15/3; 20 and 20, 40 more together, 20 by itself 2/1; either 74/59/40; one, or two together 57/45; 75 each, 100 both 20/17/7; 60 each, 80 both, 20 by itself 2/1; partly known, % by inputs: 60/40 47/47/18; 70/30 16/12/3; 45/45/10 52/25; 20 and 20, 40 more together, 20 by itself 7/4; 75 each, 100 both 50/44/32; 60 each, 80 both, 20 by itself 7/3 (false: 0 of 5247) | 1 %, each case and each look | ok |
 | 13 | scatter 5 %, 30% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 219, under 1.36 % with 95 % sureness: 6 inputs, 20 and 20, 40 more together, 20 by itself); by seeds taken: 5: 0 of 15, 8: 0 of 764, 11: 0 of 5253, 12: 0 of 3707; answered, % by inputs: one culprit 74/66/58; two only together 75/65/56; 55/25/20 46/41; 60/40 63/51/41; 70/30 73/62/53; 45/45/10 51/41; 140/-40 75/65/56; 70 together, 30 by itself 51/32; 20 and 20, 40 more together, 20 by itself 31/15; either 75/65/56; one, or two together 63/50; 75 each, 100 both 60/50/37; 60 each, 80 both, 20 by itself 30/15; partly known, % by inputs: 60/40 10/14/14; 70/30 2/3/2; 45/45/10 15/15; 20 and 20, 40 more together, 20 by itself 13/13; 75 each, 100 both 14/16/20; 60 each, 80 both, 20 by itself 14/14 (false: 0 of 1457) | 1 %, each case and each look | ok |
 | 13 | scatter 15 %, 30% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 1, under 95.00 % with 95 % sureness: 3 inputs, 75 each, 100 both); by seeds taken: 11: 0 of 651, 12: 0 of 76; answered, % by inputs: one culprit 7/1/1; two only together 7/1/1; 55/25/20 1/0; 60/40 1/0/0; 70/30 6/1/1; 45/45/10 0/0; 140/-40 7/1/1; 70 together, 30 by itself 0/0; 20 and 20, 40 more together, 20 by itself 0/0; either 7/1/1; one, or two together 1/0; 75 each, 100 both 1/0/0; 60 each, 80 both, 20 by itself 0/0; partly known, % by inputs: 60/40 5/1/0; 70/30 1/0/0; 45/45/10 1/0; 75 each, 100 both 5/1/0 (false: 0 of 225) | 1 %, each case and each look | ok |
+
+### 2026-12-31, commit a65a2d575, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 12.7 at the start, rows 12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 12 | planted faults the line says (its first item or the three after): 97.9 % (noise: 100, walk: 99, wave: 98, one sample, once: 96, one sample, 3 times: 98, one sample, 12 times: 100, 1 s, once: 100, 1 s, 3 times: 99, 1 s, 12 times: 92, long, once: 100, long, 3 times: 97, long, 12 times: 98, one sample, beside level changes: 97, 1 s, beside level changes: 95, long, beside level changes: 94, 0.1 s after two commands pulse: 100, 0.1 s before two commands pulse: 99, every column drops out: 100, of 100 each; named first 1762 of 1800) | 95 % | ok |
+| 12 | families where main finds more: none | none | ok |
+| 12 | quiet recordings it speaks of, the worst family: 0 % (noise: 0, walk: 0, wave: 0, wander: 0, one step: 0, two steps: 0, a step, 3 channels: 0, two steps, 3 channels: 0, start-up with ringing: 0, a swing that ends or begins: 0, level changes: 0, warm-up and drift: 0, press strokes: 0, pump: 0, counters: 0, rounded values: 0, of 100 each) | 1 % of every family | ok |
+| 12 | (said, not judged) quiet, student t, 5 degrees: 21 % | - | ok |
+
+The line over the large file on the same commit: 27.9 s, peak memory 1.64 GB (load 10).
+
+After the finder was made quicker (the same counts, every one): rows of 2,000 - 100,000 take 0.02 - 0.4 s of processor a file where they took 0.3 - 1.4, and the line of an ordinary recording what it took on main. tests/test_stands_out.py holds the quick ways against numpy's own.
 
 ### 2026-12-31, commit 6b350db30, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 17.1 at the start, rows 16
 

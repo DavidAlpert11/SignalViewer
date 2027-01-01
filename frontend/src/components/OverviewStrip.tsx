@@ -426,6 +426,8 @@ export default function OverviewStrip() {
     </div>
   );
 
+  // LEAP C: under the answer's headline (AnswerBar) its file and "2 failed" are said already: the strip stands there only with more to show
+  if (tab.plots.some((p) => p.answer) && files.length < 2 && !rows.length && !glance.length && !clusters.length && !nFound) return null;
   return (
     <div className={`ov-strip${demoUp ? " with-demo" : ""}`} role="region" aria-label={t("ovTitle")} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {/* FR2: while a demo's line is up it is the row above the track - the run at a glance comes back when it goes */}

@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The answer is drawn on the signal.** A requirement kept with a recording (a limit, overshoot, settling, following a command) is drawn on its signal: the limit, the part beyond it, how far and for how long, or by how much it was met. *It overshoots by 20.2 %, and settles 0.23 s too late.*
+  Press a requirement in *Checks*; a file that opens with one that failed says it over the empty plot, one press from the picture. The report shows the same picture, on the page, in PDF and in Word.
 - **A file opens empty and light, with suggestions.** No plots are drawn by themselves any more: the signals are in the list, and the empty plot offers one row - for a run its *Map and full check*, the views that fit, a quick look, the automatic report. Several files opened together are offered *Compare* first.
   Nothing heavy is worked out before you ask for it: the check of the navigation and control, what stands out, the timeline of a big file. To open files with a view as before: *Always open files with a view* under the row, or *Settings ▸ Work ▸ When a file opens*, which has a third choice, *Only a view that fits*. A choice you saved stays.
   Your own checks file and limits are still judged at once; a file too big for that is marked *Not checked yet*. After opening, the app is busy for about 0.2 s of work in place of 3 - 5 s for the example flights, and about 1 s in place of 17 s for 2 million rows of 6 signals.
@@ -19,6 +21,9 @@
 - **Sweeps, why are two runs different?** Tick two combinations in *Results*, and Signal Viewer runs mixtures of the two and says which input made the difference, how much of it, and which two runs show it. Before it starts it says how many runs that takes. In the command line: `study-why`.
   With a random program every effect is measured on as many seeds as it takes. When that is not enough it says *cannot tell* and names nothing. "Only together" and "either one is enough" are said only when that is known; with a wide scatter it says that inputs matter and that how much they depend on each other is not known. An input that could not be tried, or from one side only, is named as such. What the seed itself did is shown beside the inputs. It says which input works the other way and how well that is known, and how large an effect could still be hidden in inputs that ran once. No round begins while it searches, and *Stop* is always heard.
 - **Fixed, Sweeps:** a study set to begin later, stopped or moved the moment it starts waiting, says that nothing ran.
+- **The one line over a recording finds almost every planted fault** (98 % in our measure, 31 % before; 83 % of faults it had never seen, 30 % before), also one that comes again and again, beside a command, or on a signal whose level changes.
+  It says how often it came, and *at least* when the count is not certain. An ordinary answer to a step, a start-up that rings or a press stroke is no longer taken for a fault. A swing is said where it swings.
+  When a level changed and stayed, also over minutes, the line opens with it instead of *Nothing stands out*. What it does not look for is said.
 - **More exact numbers,** found by measuring the app against known answers (`python tools/accuracy.py`):
   *Align time* finds the shift to the sample on fast signals (it could be far off), and says when there is no clear match. A check, a comparison or a report with `align auto` shifts to the sample too: a result that stood right at its limit can change.
   *Spectrum*: the strongest tone's frequency and amplitude are read between the bins (the amplitude could read up to 15 % low). *Step response* with no command signal: times are counted from where the response begins to move.
@@ -30,6 +35,7 @@
 - **Fixed, on a slow or busy computer:** a notice with a button no longer leaves while your pointer is on it or while the page is held; the runs you are working on stay in front when a round ends; *Insert* keeps your caret.
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
 - **Fixed:** a template chip that was pressed shows at once that it is working.
+- **Fixed, a requirement judged in several stretches (`during`):** the worst stretch decides the number that is said; it was the first that failed.
 - **Fixed, saving a file:** it goes to the folder that stands in the path box. When *Save* was pressed before the folder just typed had been read (a slow network drive), or without Enter after it, the file landed in the folder before it.
 - **Fixed, export to CSV:** every number is written in full. Only ten digits were written: a recording whose clock is the date in seconds (1767139200.005) came out with the same time on many rows, and large counters lost their last digits. Export such recordings again; Parquet, HDF5 and `.mat` were always right.
 - **Fixed:** a menu opens where it stays. It was drawn in a corner for a moment and then jumped to its place, so a quick click could miss.
@@ -38,6 +44,7 @@
   A portable copy you already have (1.58.0 and later) updates itself from the `.7z`, with or without 7-Zip; a `.zip` in an updates folder is still read.
 - **Fixed, Sweeps:** a study that begins later no longer gives up, and no longer begins too early, when its network drive is away as its time comes. A computer that wakes after its study was taken back starts no further run, and *Stop now* also ends a run that is just being started there.
 - **Sweeps, a program that could not be started** is said so: which one, why (there is no such program, it may not be run, its first line asks for something that is not there) and what to check - in place of an exit code.
+- **Fixed, Sweeps:** with a combination chosen, Results' headline no longer shows another one for a moment while the answer is worked out. *Escape* closes Settings also when an example's guide line appears while it is open.
 
 ## 1.65.1 – 2026-12-30
 

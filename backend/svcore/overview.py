@@ -5,19 +5,21 @@ worth a look, not faults. Conservative on purpose: a strip full of flags would b
               froze and stayed so to the recording's end, or repeats one short pattern (svcore/frozen.py);
   saturated   a signal sits flat at its own maximum or minimum (an actuator at its limit);
   gap         the recording has no samples for much longer than its usual step;
-  dip         the level drops or rises at once, stays there a while and comes back the same way (a pressure lost for a second);
-  spike       one or two samples jump far from both neighbours and come back (a glitch).
+  dip         it leaves its own local movement, stays away a while and comes back (a pressure lost for a second);
+  spike       the same, a glitch or a burst of a quarter of a second at most (both: svcore/stands_out.py).
 """
 import re
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from svcore import stands_out
 from svcore.frozen import frozen
-from svcore.holes import holes
+from svcore.holes import holes, usual_step
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
+FLAGS_ALIKE = 5             # of one thing that came again and again: marks enough, the count is said
 # A run's phases are a handful of stretches (takeoff, cruise, land). A text signal that changes value thousands of
 # times - a decoded message stream's "message" (a type per message), a status bit - is not a phase: as the strip's
 # automatic row it put one button per stretch on screen (50 000+), re-drawn on every zoom and cursor move (1.40).
@@ -80,29 +82,37 @@ def _runs(mask: np.ndarray) -> List[Tuple[int, int]]:
 def scan(name: str, t, y, discrete: bool) -> List[dict]:
     t, y = np.asarray(t, float), np.asarray(y, float)
     ok = np.isfinite(y)
+    every = bool(ok.all())                               # (a long recording is not held twice)
     if ok.sum() < 20:
         return []
     dur = float(t[-1] - t[0]) if len(t) > 1 else 0.0
-    yy = y[ok]
+    yy = y if every else y[ok]
     lo, hi = float(yy.min()), float(yy.max())
     if hi == lo or discrete:
         return []
     # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
     # not join into one stretch, and the time without samples is not counted
-    hole = np.isin(t, [g["b"] for g in gaps(t)])
+    hole = np.zeros(len(t), dtype=bool)
+    ends = [g["b"] for g in gaps(t)]
+    for a, b in zip(np.searchsorted(t, ends, "left"), np.searchsorted(t, ends, "right")):
+        hole[a:b] = True
+    tk, hk = (t, hole) if every else (t[ok], hole[ok])
     # NC-2: a sensor that froze (also a coarse one, that repeats its last reading often - and to the recording's very end)
     froze: List[dict] = [{"kind": "stuck", "signal": name, "a": g["a"], "b": g["b"], "value": g["value"], "score": g["b"] - g["a"],
-                          "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(t[ok], yy, hole[ok])]
+                          "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(tk, yy, hk)]
     # only signals that normally move from sample to sample (a sensor, an actuator output): a held set
     # point, a stick at centre or a counter holding a value is normal, not a frozen sensor
-    moving = np.diff(yy) != 0
+    moving = yy[1:] != yy[:-1]
     if moving.mean() < 0.8:
         return froze
     flags: List[dict] = list(froze)
     t0, t1 = float(t[0]), float(t[-1])
     inside = lambda a, b: a > t0 + 0.05 * dur and b < t1 - 0.05 * dur        # noqa: E731 - not the run's ends (ground, idle)
     # stuck: exactly the same value for max(2 s, 5% of the run), not at its limits (that is "saturated")
-    same = np.r_[False, np.diff(y) == 0] & ok & ~hole
+    same = np.zeros(len(y), dtype=bool)
+    same[1:] = y[1:] == y[:-1]
+    same &= ok
+    same[hole] = False
     for a, b in _runs(same):
         a0 = max(0, a - 1)
         # it holds until the sample that differs - or until its last sample before a hole
@@ -123,67 +133,57 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
-    # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
-    # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
-    # samples was in no list. Each width w looks w samples to each side; a burst is one flag, from its start to its end.
-    # FI 9: up to 32 samples (a quarter of a second at 128 Hz) - capped at 16, a 0.2 s burst at 100 Hz was missed.
-    d = np.diff(yy)
-    noise = float(np.median(np.abs(d - np.median(d)))) * 1.4826
-    # (a spike is `far` from both sides: where the whole signal spans no more than that - plain noise - there is
-    # none to find, and the passes over every width are not made; the answer is the same)
-    if noise > 0 and len(yy) > 4 and (hi - lo) > 8 * noise + 0.02 * (hi - lo):
-        idx = np.flatnonzero(ok)
-        ys = yy
-        tt = t[idx]
-        step = float(np.median(np.diff(tt))) if len(tt) > 1 else 0.0
-        widest = int(min(32, max(1, round(0.25 / step)))) if step > 0 else 1
-        far = 8 * noise + 0.02 * (hi - lo)
-        mark = np.zeros(len(ys), dtype=bool)
-        size = np.zeros(len(ys))
-        for w in sorted({x for x in (1, 2, 4, 8, 16, 32) if x <= widest} | {widest}):
-            if 2 * w >= len(ys):
+    del ok, hole, hk, moving, same                        # (the finder works on the signal: what was read above is not kept beside it)
+    return flags + _away(name, tk, yy, inside)
+
+
+def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
+    """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
+    burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. Of what came more
+    than once - whatever the size of each - every flag says how often (`times`), the farthest it went (`most`), when the first was
+    (`first`), and whether that is surely all of them (`sure`). At most five are flags. `between`: it goes between two levels it works at."""
+    if len(t) < 2 or np.count_nonzero(t[1:] > t[:-1]) < 0.5 * len(t):
+        return []                                            # a table of runs: its rows are no moments, and nothing jumps between them
+    step = usual_step(t)
+    far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
+    found = [{**e, "j": min(e["j"], len(y) - 1)} for e in stands_out.events(y, far)]                        # the strongest first
+    every: Dict[str, List[dict]] = {"spike": [], "dip": []}
+    works: List[dict] = []
+    for one in dict.fromkeys(e["of"] for e in found):
+        like = [e for e in found if e["of"] == one]
+        if not any(inside(float(t[e["i"]]), float(t[e["j"]])) for e in like):
+            continue
+        mid = sorted(like, key=lambda e: e["j"] - e["i"])[len(like) // 2]
+        brief = mid["j"] - mid["i"] < 32 and (mid["j"] == mid["i"] or float(t[mid["j"]] - t[mid["i"]]) <= 0.25)
+        for e in like:
+            i, j = e["i"], e["j"]
+            sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
+            w = max(8, (j - i) // 4)                         # (one that ramped in: its level is what it was before the way there)
+            before = y[max(0, i - 9):max(1, i - 1)] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
+            level = float(np.median(before)) if len(before) else float(y[0])
+            k = i + int(np.argmax(np.abs(y[i:j + 1] - level)))
+            if abs(y[j] - y[i]) > e["step"]:                 # it goes on moving inside: where it jumped to is what is said
+                k = i
+            end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
+            f = {"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"]}
+            if "works" in e:
+                works.append({**f, "kind": "between", "value": float(np.median(y[i:j + 1])), "times": e["times"]})
                 break
-            prev, nxt, mid = ys[:-2 * w], ys[2 * w:], ys[w:-w]
-            jump = np.minimum(np.abs(mid - prev), np.abs(mid - nxt))
-            h = (jump > far) & (np.abs(nxt - prev) < 4 * noise)
-            mark[w:-w] |= h
-            size[w:-w] = np.maximum(size[w:-w], np.where(h, jump, 0.0))
-            # US-1: "back" on a signal that itself moves between the two sides (a 0.5 Hz ripple under a 4-sample spike):
-            # the level w samples after is where the trend of the samples outside puts it - the step from before to
-            # after less the two steps just outside is within the noise. A flat signal with a pulse is judged as above.
-            if 4 * w < len(ys):
-                p2, p1, m0, n1, n2 = ys[:-4 * w], ys[w:-3 * w], ys[2 * w:-2 * w], ys[3 * w:-w], ys[4 * w:]
-                j2 = np.minimum(np.abs(m0 - p1), np.abs(m0 - n1))
-                h2 = (j2 > far) & (np.abs((n1 - p1) - ((p1 - p2) + (n2 - n1))) < 4 * noise) & (np.abs(n1 - p1) < 0.25 * j2)
-                mark[2 * w:-2 * w] |= h2
-                size[2 * w:-2 * w] = np.maximum(size[2 * w:-2 * w], np.where(h2, j2, 0.0))
-        # FI 9: the before / after test of one sample can fail by its noise alone (3 noise: one in ~300) and broke a
-        # burst into pieces none of which leaves in one sample - a hole of one or two samples inside a burst is closed
-        m = mark.copy()
-        m[1:-1] |= mark[:-2] & mark[2:]
-        m[1:-2] |= mark[:-3] & mark[3:]
-        m[2:-1] |= mark[:-3] & mark[3:]
-        mark = m
-        n_flags = 0
-        for a, b in _runs(mark):
-            if b - a > widest or n_flags >= 5:
-                continue
-            # it leaves and comes back in one sample each (a glitch, a burst); a quick manoeuvre - an attitude
-            # doublet - takes several samples to get there and is not one
-            if a < 1 or b >= len(ys) or abs(ys[a] - ys[a - 1]) < far / 2 or abs(ys[b - 1] - ys[b]) < far / 2:
-                continue
-            # FI 9: and the samples just outside are the signal's own level, not the rest of a longer event
-            if (abs(ys[a - 1] - np.median(ys[max(0, a - widest):a])) > far / 2
-                    or abs(ys[b] - np.median(ys[b:b + widest])) > far / 2):
-                continue
-            k = a + int(np.argmax(size[a:b]))
-            if not inside(float(tt[a]), float(tt[b - 1])):
-                continue
-            n_flags += 1
-            flags.append({"kind": "spike", "signal": name, "a": float(tt[a]), "b": float(tt[b - 1]), "value": float(ys[k]),
-                          "score": float(size[k] / noise)})
-        flags += _dips(name, tt, ys, noise, far, widest, dur, inside)
-    return flags
+            every[f["kind"]].append({**f, "_times": e["times"], "_of": one, "_step": e["step"], "_sure": e["sure"]})
+    out: List[dict] = []
+    for got in every.values():
+        got.sort(key=lambda f: f["a"])
+        times = max([len(got), *(f["_times"] for f in got)])      # what was found, or what the jumps of one size say where that is more
+        few = got[:FLAGS_ALIKE]
+        top = max(got, key=lambda f: f["_step"], default=None)
+        if top is not None and top["_step"] * stands_out.LIKE > max(f["_step"] for f in few):
+            few = [*few[:-1], top]                           # (the farthest is a flag, wherever it is)
+        if times > 1 and top is not None:
+            most = max(got, key=lambda f: abs(f["value"] - f["level"]))
+            more = {"times": times, "most": most["value"], "first": got[0]["a"], "sure": bool(times == len(got) and all(f["_sure"] for f in got))}
+            few = [{**f, **more} for f in few]
+        out += [{k: v for k, v in f.items() if not k.startswith("_")} for f in few]
+    return sorted(out + works, key=lambda f: f["a"])
 
 
 def still_running(t, y, at: float) -> Optional[bool]:
@@ -210,49 +210,12 @@ def turning(y: np.ndarray, a: int, b: int, edge: float, near: float = 0.0) -> bo
     return bool(len(side) and len(d) and float(np.max(np.abs(side - edge))) <= 10.0 * max(float(np.min(d)), near))
 
 
-def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, widest: int, dur: float, inside) -> List[dict]:
-    """WA-8: the level drops (or rises) in one or two samples, stays there longer than a spike, and comes back the same way
-    to where it was - a pressure lost for a second in a quarter of an hour. At most a fiftieth of the recording long, and
-    at most three of them: more is how the signal works (a pulse train), not an event. A manoeuvre takes its time to get
-    there and back, and is none."""
-    two = y[2:] - y[:-2]                                   # over two samples: an edge may catch one sample half way
-    e = np.r_[0.0, two, 0.0]
-    edge = np.flatnonzero(np.abs(e) > 1.3 * far)
-    if not len(edge) or len(edge) > 400:
-        return []
-    most = max(0.02 * dur, 0.0)
-    out: List[dict] = []
-    k = 8                                                  # samples of each side that say its level
-    i = 0
-    while i < len(edge):
-        a = int(edge[i])
-        j = next((q for q in range(i + 1, len(edge)) if edge[q] - a > max(widest, 3)
-                  and np.sign(e[edge[q]]) == -np.sign(e[a]) and t[edge[q]] - t[a] <= most), None)
-        i += 1
-        if j is None:
-            continue
-        b = int(edge[j])
-        before, after, mid = y[max(0, a - k - 1):a - 1], y[b + 2:b + 2 + k], y[a + 2:b - 1]
-        if len(before) < 4 or len(after) < 4 or len(mid) < 2 or not t[b] > t[a]:
-            continue
-        lb, la, lm = float(np.median(before)), float(np.median(after)), float(np.median(mid))
-        depth = abs(lm - lb)
-        # back where it was; away the whole time; each side quiet against the drop (not a stretch of a busy signal)
-        if (abs(la - lb) > max(4 * noise, 0.1 * depth) or depth < 1.3 * far or np.min(np.abs(mid - lb)) < 0.5 * depth
-                or max(np.ptp(before), np.ptp(after)) > 0.35 * depth or not inside(float(t[a]), float(t[b]))):
-            continue
-        w = y[a:b + 1]
-        out.append({"kind": "dip", "signal": name, "a": float(t[a]), "b": float(t[b]), "value": float(w[int(np.argmax(np.abs(w - lb)))]),
-                    "level": lb, "score": float(depth / noise)})
-        i = j + 1
-    return out if len(out) <= 3 else []
-
-
 def gaps(t, name: str = "") -> List[dict]:
     """The pictures' own holes (svcore/holes.py), those of half a second and more."""
     t = np.asarray(t, float)
-    step = float(np.median(np.diff(t))) if len(t) > 2 else 0.0
-    return [{"kind": "gap", "signal": name, "a": float(a), "b": float(b), "score": float((b - a) / step)} for a, b in holes(t) if b - a > 0.5]
+    found = [(a, b) for a, b in holes(t) if b - a > 0.5]
+    step = usual_step(t) if found and len(t) > 2 else 0.0
+    return [{"kind": "gap", "signal": name, "a": float(a), "b": float(b), "score": float((b - a) / step)} for a, b in found]
 
 
 def together(flags: List[dict]) -> List[dict]:

@@ -221,6 +221,7 @@ export const he: typeof en = {
   emptyMapCheck: "מפה ובדיקה מלאה",
   emptyCompare: "השוואה",
   emptyAlwaysView: "לפתוח קבצים תמיד עם תצוגה",
+  emptyPlotElse: "או לחצו על סיגנלים ברשימה, או התחילו מכאן:",
   emptyPlotStart: "לחצו על סיגנלים ברשימה כדי לשרטט אותם – או התחילו מתצוגה שמתאימה לקבצים האלה:",
   nextCompare: "הבא: להשוות את {n} הקבצים",
   nextCompareLink: "השוואה",

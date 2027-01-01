@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 640" role="img" aria-label="The Signal Viewer company" font-family="IBM Plex Sans Hebrew, Heebo, Arial, sans-serif">
+<rect width="1120" height="640" fill="#eef1f5"/>
+<text x="1080" y="58" direction="rtl" text-anchor="start" font-size="30" font-weight="700" fill="#0f1720">החברה של Signal Viewer</text>
+<text x="1080" y="88" direction="rtl" text-anchor="start" font-size="16" fill="#54606e">מהקובץ אל הסיבה, ועד להוכחה שהיא נעלמה</text>
+<rect x="835" y="120" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(917 142) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><circle cx="32" cy="32" r="17" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 25 L29 29 L25 39 L35 35 Z" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 11v4M32 49v4M11 32h4M49 32h4" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="957" y="258" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">נועם</text>
+<text x="957" y="282" text-anchor="middle" font-size="14" fill="#54606e">מנכ״ל</text>
+<text x="957" y="318" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">שום דבר לא נכנס בלי סיבה</text>
+<rect x="570" y="120" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(652 142) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M32 12 C40 23 46 30 46 38 a14 14 0 0 1 -28 0 C18 30 24 23 32 12 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 38 h6 l3 -7 l4 13 l3 -6 h6" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="692" y="258" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">טל</text>
+<text x="692" y="282" text-anchor="middle" font-size="14" fill="#54606e">בנייה בכירה</text>
+<text x="692" y="318" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">מספר שאפשר לסמוך עליו</text>
+<rect x="305" y="120" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(387 142) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M32 11 C45 22 47 37 32 53 C17 37 19 22 32 11 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 20 v24 M26.5 26 v13 M37.5 26 v13" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="427" y="258" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">שקד</text>
+<text x="427" y="282" text-anchor="middle" font-size="14" fill="#54606e">בנייה</text>
+<text x="427" y="318" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">מסך שמבינים במבט אחד</text>
+<rect x="40" y="120" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(122 142) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M21 15 h22 l9 12 l-20 24 l-20 -24 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 27 h40 M32 51 l-8 -24 l4 -12 M32 51 l8 -24 l-4 -12" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="162" y="258" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">עדי</text>
+<text x="162" y="282" text-anchor="middle" font-size="14" fill="#54606e">ביקורת בכירה</text>
+<text x="162" y="318" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">אם זה נשבר, זה נשבר כאן קודם</text>
+<rect x="835" y="370" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(917 392) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M10 36 c5 -12 11 -12 16 0 s11 12 16 0 s8 -11 12 -6" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 46 c5 -8 11 -8 16 0 s11 8 16 0 s8 -7 12 -4" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="18" r="4.5" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="957" y="508" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">גל</text>
+<text x="957" y="532" text-anchor="middle" font-size="14" fill="#54606e">ביקורת</text>
+<text x="957" y="568" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">עיניים טריות, בכל פעם</text>
+<rect x="570" y="370" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(652 392) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M32 53 V36 C32 28 20 27 18 13 M32 36 C32 27 45 28 46 13" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 36 V13" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="13" r="2.4" fill="#e0a030"/></g>
+<text x="692" y="508" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">יובל</text>
+<text x="692" y="532" text-anchor="middle" font-size="14" fill="#54606e">חיפוש</text>
+<text x="692" y="568" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">מוצאים, לא מנחשים</text>
+<rect x="305" y="370" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(387 392) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M14 51 V33 a18 18 0 0 1 36 0 V51 M10 51 h44" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 51 V35 a8 8 0 0 1 16 0 V51 M32 15 v6" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="427" y="508" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">רותם</text>
+<text x="427" y="532" text-anchor="middle" font-size="14" fill="#54606e">אדריכלות</text>
+<text x="427" y="568" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">החלטה אחת, עם הראיות</text>
+<rect x="40" y="370" width="245" height="226" rx="14" fill="#fff" stroke="#d6dce4"/>
+<g transform="translate(122 392) scale(1.28125)"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0f1720"/><path d="M20 43 a12 12 0 0 1 24 0 M10 43 h44 M16 51 h32" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 13 v9 M14 22 l6 6 M50 22 l-6 6" fill="none" stroke="#e0a030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="162" y="508" text-anchor="middle" font-size="22" font-weight="700" fill="#0f1720">אור</text>
+<text x="162" y="532" text-anchor="middle" font-size="14" fill="#54606e">ייעוץ חזון</text>
+<text x="162" y="568" text-anchor="middle" font-size="14.5" font-weight="600" fill="#8a5a00">מה שאנשים באמת רואים</text>
+</svg>
