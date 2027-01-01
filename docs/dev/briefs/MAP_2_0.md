@@ -60,8 +60,11 @@ Pictures a second: 5.1 -> 3.3 full, 13.6 -> 11.7 light (Tel Aviv).
 
 **Decided by the manager:** the limits stay, so it does not land as it is. It goes on, because the place is recognised at once and that is what the owner asked for; it lands only when all of these hold:
 1. The side view: the flight first also in Tel Aviv (what stands between the eye and the track, or behind it above the horizon, goes quieter or lower).
-2. The package: 15 MB or less for Israel (coarser corners, sheds left out, a tighter code); else Israel's towns only, and the rest as a pack (`make_basemap.py --pack`).
+2. **Any place in the world, none of them special** (the owner, 2027-01-01: *general, not for one area; an app anyone can use*; he has no heights to give). This replaces "15 MB for Israel": no country's buildings are in the package, only the examples' squares (under 1 MB).
+   An area comes as one small file, by one press on the map (*Buildings for this area*: round this recording, or the rectangle on the screen), from Overture, which covers the world.
+   It says before the press how big it is, that it comes from the internet, and that the server learns which area was asked for. Never by itself. Kept on this computer, works offline from then on; the same file can be carried to a computer without internet (*My maps*) or made there by the tool. A long way or a large area: cut to what lies near the track, with a limit that is said.
+   Measured in at least six unlike places (a dense European city, a North American suburb, an East Asian city, an African or South American town, farm land, a coast): what share has a height, the file's size, the time to fetch.
 3. An off switch, kept with the other choices of the map; the line says how many heights are not known.
-4. **No clearance to a building, in numbers or in words.** A site file with heights can already give one. Row 2 (masts, lines) waits for a source with heights: a mast drawn at a guessed height is the invented thing this plan refuses.
+4. **No clearance to a building, in numbers or in words,** unless the six places show somewhere that heights are really known; then only for a building whose own height is recorded, as a decision of its own. A site file with heights can already give one. Row 2 (masts, lines) waits for a source with heights: a mast drawn at a guessed height is the invented thing this plan refuses.
 5. A check with a graphics card (the owner's computer), and the whole suite.
 
