@@ -367,9 +367,11 @@ def readers(f, names, tm):
                 todo += [(g, x) for x in local]                                      # (g hands it on under its own name)
     if not read_by_any:
         return None
-    stems = cut | {stem_of(f)}
-    word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in said | cut))
-    return {f"tests/{tm['tests'][t]}" for t in out} | {t[8:] for t in test_files() if word.search(read(t)) or any(named_after(t, x) for x in stems)}
+    def saying(words):
+        word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in words) or "$^")
+        return {t[8:] for t in test_files() if word.search(read(t)) or any(named_after(t, x) for x in words)}
+    # for a list that was cut, the tests that say the reader's module - of those the file's own name would have brought, never more
+    return {f"tests/{tm['tests'][t]}" for t in out} | saying(said | {stem_of(f)}) | (saying(cut) & by_name(f))
 
 
 def by_name(f):
