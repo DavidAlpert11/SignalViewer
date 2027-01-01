@@ -1,0 +1,7 @@
+5:0 turn 0.0 aside -60 step 20 mode 1 marks 1 light false late 3 fail 0.15: asked 22+100 idle 0 top 23 hid 34/3118 bridge 55 {"half":0,"near":0,"high":0,"missing":1,"stand":1} []
+5:0 turn 0.0 aside -60 step 20 mode 1 marks 1 light false late 3 fail 0: asked 22+100 idle 0 top 23 hid 43/4387 bridge 55 {"half":0,"near":0,"high":0,"missing":1,"stand":1} []
+5:4 turn 0.0 aside 120 step 35 mode 2 marks 0 light true late 6 fail 0.15: asked 4+43 idle 0 top 13 hid 99/529 bridge 2 {"half":0,"near":0,"high":0,"missing":1,"stand":1} []
+5:4 turn 0.0 aside 120 step 35 mode 2 marks 0 light true late 6 fail 0: asked 4+44 idle 0 top 14 hid 147/617 bridge 15 {"half":0,"near":0,"high":0,"missing":0,"stand":1} []
+5:1 turn 0.0 aside -160 step 35 mode 3 marks 1 TWO light false late 1 fail 0.15: asked 26+213 idle 0 top 33 hid 79/6948 bridge 186 {"half":0,"near":0,"high":0,"missing":1,"stand":1} []
+5:1 turn 0.0 aside -160 step 35 mode 3 marks 1 TWO light false late 1 fail 0: asked 26+215 idle 0 top 33 hid 94/9024 bridge 213 {"half":0,"near":0,"high":0,"missing":0,"stand":1} []
+{"half":0,"near":0,"high":0,"asked":819,"frames":1161,"bridgeFrames":526,"hiddenTileFrames":496,"tileFrames":24623,"idle":0,"missing":4,"stand":6}

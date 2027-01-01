@@ -1,0 +1,41 @@
+import { it } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import * as nowS from "./scenery"; import * as nowW from "./sceneryWay"; import * as oldS from "./oldv/scenery"; import * as oldW from "./oldv/sceneryWay";
+const env = (globalThis as any).process.env, OLD = env.OLD === "1", PORT = env.PORT, S = (OLD ? oldS : nowS) as any, W = (OLD ? oldW : nowW) as any;
+const any: any = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => ({}) });
+it("flies", async () => {
+  const flights = JSON.parse(readFileSync(env.FLIGHTS, "utf8")).slice(+(env.FROM ?? 0), +(env.TO ?? 1e9)), lines: string[] = []; const sum: any = { half: 0, near: 0, high: 0, asked: 0, frames: 0, bridgeFrames: 0, hiddenTileFrames: 0, tileFrames: 0 };
+  (globalThis as any).window ??= globalThis;
+  for (const F of flights) {
+    let r = 12345; const rnd = () => ((r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
+    let seq = 0; const bodies = new Map<number, any>(); const held: { at: number; go: () => Promise<void> }[] = []; let now = 0;
+    const real = (globalThis as any).__f ??= globalThis.fetch;
+    globalThis.fetch = ((_u: string, o: any) => new Promise((ok, no) => {
+      const my = ++seq; bodies.set(my, JSON.parse(o.body)); const fail = rnd() < F.fail;
+      held.push({ at: now + Math.floor(rnd() * (F.late + 1)), go: async () => {
+        if (fail) { no(new Error("x")); return; }
+        const a = await real(`http://127.0.0.1:${PORT}/s`, { method: "POST", body: JSON.stringify({ seq: my, body: JSON.parse(o.body) }) }), b = await a.arrayBuffer();
+        ok({ ok: true, status: b.byteLength ? 200 : 204, arrayBuffer: async () => b });
+      } });
+    })) as any;
+    const pre: (() => void)[] = [], D = Math.PI / 180;
+    const w: any = { isDestroyed: () => false, canvas: { clientHeight: 800 }, camera: { positionCartographic: { latitude: F.mid[0] * D, longitude: F.mid[1] * D, height: 400 }, pitch: -1.56, heading: 0, positionWC: {} },
+      scene: { drawingBufferHeight: 800, drawingBufferWidth: 1200, globe: { getHeight: () => 0 }, primitives: { add: () => {}, remove: () => {} }, preRender: { addEventListener: (f: any) => { pre.push(f); return () => {}; } }, requestRender: () => {} } };
+    const cz: any = new Proxy({}, { get: (_t, k) => k === "Math" ? { toDegrees: (x: number) => x / D, toRadians: (x: number) => x * D } : k === "Model" ? { fromGltfAsync: async () => ({ show: true, ready: true, destroy() {}, readyEvent: { addEventListener() {} } }) } : k === "CustomShader" ? class { setUniform() {} } : any });
+    const view: any = { plot: { id: "p" }, scene3: { current: { models: new Map() } } };
+    let n = 12, mark = -1; const way = () => W.wayOf([{ tr: { t: F.lat.slice(0, n), lat: F.lat.slice(0, n), lon: F.lon.slice(0, n) }, height: (i: number) => F.h[i] }], mark >= 0 ? [F.marks[mark]] : []);
+    const ends = () => { const i = n - 1; return [{ id: "a", t: i, lat: F.lat[i], lon: F.lon[i], alt: F.g[i] + (F.h[i] - F.g[i]) / 2, h: F.h[i] }]; };
+    const s = new S.Scenery(view, w, cz, { light: F.light, dark: false, east: false }, way(), ends(), () => {});
+    const frames: any[] = [], hook = () => (globalThis as any).window.__svScenery.p; let bridgeFrames = 0, hid = 0, tf = 0;
+    const frame = () => { frames.push([hook().shown(), n, mark]); for (const q of s.stood.values()) { if (q.model) { tf++; if (!q.model.show) hid++; else if (q.is?.bridge) bridgeFrames++; } } };
+    const tick = () => new Promise((f) => setTimeout(f, 0));
+    const answer = async (all: boolean) => { for (;;) { const due = held.filter((h) => all || h.at <= now); if (!due.length) return; const h = due[Math.floor(rnd() * due.length)]; held.splice(held.indexOf(h), 1); await h.go(); await tick(); await tick(); await tick(); frame(); } };
+    frame(); await answer(true); const first = seq;
+    while (n < F.lat.length) { n++; now++; const m = F.marks[0]; if (m) mark = n >= m.at && n < m.at + m.off ? 0 : -1; s.follow(way(), ends()); frame(); await answer(false); }
+    await answer(true); const G = F.name.startsWith('3:3') ? '6204,11504' : '7640,12220', st = s.stood.get(G), sh = [...s.stood.entries()].map(([k, v]: any) => [k, v.seq, v.is?.things, v.is?.bridge ?? 0, v.told.stale, v.thin, v.left]); if (env.DBG) { const b = bodies.get(st?.seq); writeFileSync(env.DBG + F.name.slice(0, 3).replace(':', '') + '.json', JSON.stringify({ G, sh, body: b, seqs: [...bodies.entries()].filter(([, q]) => `${q.x},${q.y}` === G).map(([k]) => k), seq })); } s.close();
+    const c: any = await (await real(`http://127.0.0.1:${PORT}/check`, { method: "POST", body: JSON.stringify({ frames, flight: F }) })).json();
+    for (const k of ["half", "near", "high"]) sum[k] += c.bad[k]; sum.asked += seq; sum.frames += c.frames; sum.bridgeFrames += bridgeFrames; sum.hiddenTileFrames += hid; sum.tileFrames += tf;
+    lines.push(`${F.name} light ${F.light} late ${F.late} fail ${F.fail}: asked ${first}+${seq - first} hid ${hid}/${tf} bridge ${bridgeFrames} ${JSON.stringify(c.bad)} ${JSON.stringify(c.eg)}`);
+    writeFileSync(env.OUT, lines.join("\n") + "\n" + JSON.stringify(sum));
+  }
+}, 3_000_000);

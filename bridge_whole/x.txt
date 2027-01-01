@@ -1,0 +1,3 @@
+2:6 turn 0.0 aside 40 step 8 mode 1 marks 0 light true late 6 fail 0: asked 4+144 hid 48/2884 bridge 0 {"half":0,"near":0,"high":0} []
+3:3 turn 0.0 aside -100 step 8 mode 2 marks 0 light true late 6 fail 0: asked 7+134 hid 36/3877 bridge 0 {"half":0,"near":0,"high":0} []
+{"half":0,"near":0,"high":0,"asked":289,"frames":821,"bridgeFrames":0,"hiddenTileFrames":84,"tileFrames":6761}
