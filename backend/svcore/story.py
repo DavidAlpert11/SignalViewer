@@ -20,7 +20,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import reference as rf
 from svcore.holes import holes, inside
+from svcore.wild import cleaned
 
 MAX_MOMENTS = 12
 GAP_S = 3.0
@@ -104,8 +106,6 @@ LATE = {"en": " (its delay of {s} s taken out)", "he": " (אחרי הורדת ה
 
 def _gap(P: Dict, S: Dict, t: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> Optional[Tuple[float, float, float, float, float]]:
     """Where the solution went farthest from the reference: (when, m, m east, m north, its delay taken out, s). None: too few samples to say."""
-    from svcore import reference as rf
-    from svcore.wild import cleaned
     ts, sla, slo = (np.asarray(S[k], dtype=float) for k in ("t", "lat", "lon"))
     ok = np.isfinite(ts) & np.isfinite(sla) & np.isfinite(slo)
     found = {"reference": cleaned([t, lat, lon]), "solution": cleaned([ts[ok], sla[ok], slo[ok]])} if ok.sum() > 2 else {}

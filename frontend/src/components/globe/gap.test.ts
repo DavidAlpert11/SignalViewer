@@ -6,7 +6,7 @@ import { useApp } from "../../store";
 import { rowsOf } from "../../sky";
 import { gapHolds, gapLine, gapText } from "./gap";
 import { rowsIn } from "./lost";
-import { notesAt, type Note } from "./MapNotes";
+import { notesAt, type Note } from "./notes";
 
 const objects = Object.entries(KEPT.names).map(([id, name]) => ({ id, name })), plain = (s: string) => s.replace(/[\u2066-\u2069\u200e\u200f]/g, "");
 const say = (g: unknown, lang: Lang) => plain(gapText(gapLine(g as TrackGap[], objects, ((k, p) => translate(lang, k, p)) as TFn, lang)));

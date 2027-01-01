@@ -10,11 +10,13 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from app.departures import as_it_is, once
+from app.run_nav import reference_of
 from svcore import gaps, reportparts as rp
 from svcore.holes import silent
 from svcore.loop_usual import judge
 from svcore.objects import classify
 from svcore.plain_names import one_source
+from svcore.reference import own_reference, track
 
 # where a signal stands in the chain (its first word): what comes later is never asked to lead what comes before
 _ORDER = [(0, r"gps|gnss|imu|gyro|acc(el)?|baro|mag|airspeed|sensor|ubx|gga|rmc"), (1, r"xkf\d?"), (2, r"gdn|guid|guidance|tecs|wp|l1|path"),
@@ -248,8 +250,6 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     if ref is None:
         return []
     tracks = {ref["name"]: _track_of_obj(Placed, ref)}
-    from app.run_nav import reference_of
-    from svcore.reference import own_reference, track
     placed = [(o, tr) for o, tr in ((o, track(o, Placed.signal)) for o in objs if not o.get("aim")) if tr] if not reference_of(store, rid) else []
     of = own_reference(ref, placed)                      # (two vehicles in one recording: each against its own)
     main = ref

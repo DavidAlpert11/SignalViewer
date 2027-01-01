@@ -16,6 +16,7 @@ import numpy as np
 
 from svcore import against_noise as an
 from svcore import reportparts as rp
+from svcore.reference import own_reference, track
 from svcore.time_axis import is_clock, say_clocks
 from svcore.naming import without_unit
 from svcore.verdicts import fmt_row
@@ -198,7 +199,6 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
 def _vehicles(store, objs: List[dict], ref: dict, kind: str) -> List[Tuple[dict, List[dict]]]:
     """Two vehicles in one recording: each reference with what goes with it (svcore/reference.own_reference); one: all of them with `ref`. `kind`: as it was
     found, "" where a person chose it or there is none."""
-    from svcore.reference import own_reference, track
     placed = [(o, tr) for o, tr in ((o, track(o, lambda sid: _sig(store, sid))) for o in objs if not o.get("aim")) if tr] if kind in ("truth", "gnss", "precise") else []
     of = own_reference(ref, placed)
     heads = list({id(h): h for h in of.values()}.values())

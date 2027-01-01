@@ -4,9 +4,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from app.run_nav import reference_of
-from app.scene_geometry import one_vehicle
+from app.objecttrack import altitude
+from app.run_nav import alone, reference_of
+from app.scene_geometry import _whole, one_vehicle
 from svcore import reference as rf, track_gap
+from svcore.time_axis import CLOCK, say_moment
 
 MEASURED = ("truth", "receiver", "navigation")
 
@@ -40,7 +42,6 @@ def _zero(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 def seen(store, objects: List[Dict[str, Any]], reference: Optional[str] = None, compared: Optional[str] = None) -> List[Dict[str, Any]]:
     """`objects`: {id, run, lat, lon, alt, altRef, cls, aim}; `reference`, `compared`: the map's pair. The farthest first:
     [{id, of, d, t, lat, lon, h, lag, scatter, far, shift, shared, sparse, upright, height}]; `of`: what it is compared with, None: the other solutions."""
-    from app.objecttrack import altitude
     have = [q for q in (_read(store, o) for o in objects if not o.get("aim")) if q]
     by: Dict[str, List[Dict[str, Any]]] = {}
     for q in have:
@@ -137,9 +138,6 @@ W: Dict[str, Dict[str, str]] = {
 def parts(g: Dict[str, Any], name_of: Any, units: str = "metric", lang: str = "en") -> List[str]:
     """One solution's words: the lasting gap, then each fact it must not be read without (gap.ts gapParts)."""
     from app.departures import num
-    from app.run_nav import alone
-    from app.scene_geometry import _whole
-    from svcore.time_axis import CLOCK, say_moment
     lang = "he" if lang == "he" else "en"
     w, h = W[lang], g.get("height")
     iso = lambda s: "\u2068%s\u2069" % s                                                                 # noqa: E731

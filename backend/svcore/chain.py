@@ -36,6 +36,7 @@ import numpy as np
 
 from svcore import navcheck as nc
 from svcore import reportparts as rp
+from svcore import reference
 from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
@@ -1458,11 +1459,10 @@ def _late(ref: Sequence[Series], mine: Sequence[Series], least: float) -> Option
 
 def own_truths(p: Dict, read: Reader) -> Dict[str, Dict]:
     """Two vehicles in one recording: the truth each receiver and solution goes with (reference.own_reference). {}: there is one truth."""
-    from svcore import reference as rf
     if not p.get("truth") or len(p.get("truths") or []) < 2:
         return {}
-    placed = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in [*p["truths"], *p["navigation"], *p["receivers"]]) if tr]
-    return rf.own_reference(p["truth"], placed) if any(o is p["truth"] for o, _t in placed) else {}
+    placed = [(o, tr) for o, tr in ((o, reference.track(o, read)) for o in [*p["truths"], *p["navigation"], *p["receivers"]]) if tr]
+    return reference.own_reference(p["truth"], placed) if any(o is p["truth"] for o, _t in placed) else {}
 
 
 def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence[str] = ()) -> List[Dict]:

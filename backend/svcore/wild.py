@@ -6,10 +6,23 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 
 from svcore.nav_judge import WINDOW
+from svcore.navcheck import metres
 
 Track = List[np.ndarray]                                 # [t, lat, lon]
 FEW = 2                     # a place in so many samples only is wild, longer it is a gap - and where they are seconds apart too (nav_judge.WINDOW: a glitch)
 TIMES = 5.0                 # ... this many times what its neighbours do
+
+
+def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float:
+    """The step a position is written with, in metres (a latitude in degrees; `metres`: of one unit of it - 1 for a height):
+    nothing smaller than three of them is a gap."""
+    from svcore.divergence import resolution
+    y = np.asarray(y, dtype=np.float64)
+    y = y[np.isfinite(y)]
+    if not len(y):
+        return 0.0
+    _dec, steps, eps = resolution(y)
+    return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
 
 
 def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
@@ -63,7 +76,6 @@ def _new(tr: Track) -> np.ndarray:
 
 def wild_places(tr: Track) -> np.ndarray:
     """By sample: how far a place stands off the track alone, 0 for the others."""
-    from svcore.reference import step_of
     new, xy = _new(tr), metres_of(tr)
     return wild(tr[0][new], *(v[new] for v in xy), least=3 * step_of(tr[1]))[np.cumsum(new) - 1]
 
@@ -76,8 +88,8 @@ def strays(tr: Track, off: np.ndarray) -> List[Dict[str, Any]]:
 
 
 def metres_of(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
-    from svcore.chain import _local
-    return _local(float(np.median(tr[1])), float(np.median(tr[2])), tr[1], tr[2])
+    lat0, lon0 = float(np.median(tr[1])), float(np.median(tr[2]))
+    return metres(tr[1] - lat0, tr[2] - lon0, lat0)
 
 
 def cleaned(tr: Track) -> Tuple[Track, List[Dict[str, Any]]]:

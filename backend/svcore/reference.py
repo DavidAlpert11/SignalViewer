@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.objects import KNOWN_GROUPS, NAMES, base_of, class_of_segment
+from svcore.wild import cleaned, step_of
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -152,18 +153,6 @@ def _quiet(t: np.ndarray, d: np.ndarray, parts: int = 20) -> float:
     return float(np.percentile(p, 25)) if len(p) >= 4 else float(np.percentile(d, 95))
 
 
-def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float:
-    """The step a position is written with, in metres (a latitude in degrees; `metres`: of one unit of it - 1 for a height):
-    nothing smaller than three of them is a gap."""
-    from svcore.divergence import resolution
-    y = np.asarray(y, dtype=np.float64)
-    y = y[np.isfinite(y)]
-    if not len(y):
-        return 0.0
-    _dec, steps, eps = resolution(y)
-    return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
-
-
 def lost_fixes(ids: Sequence[str], read: Reader, receivers: Sequence[Dict] = (), labels: Optional[Callable[[str], Optional[Dict[int, str]]]] = None,
                t0: float = -np.inf, t1: float = np.inf) -> List[Tuple[float, float]]:
     """When the vehicle had no GNSS fix: from what each receiver's group says of itself (chain_names.json gnss_health:
@@ -274,7 +263,6 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
     its own track, t, n: samples}], where it is farther than the gap. `found`: wild.cleaned of each track by name, when known."""
     from svcore import nav_judge as nj
     from svcore.navcheck import stretches
-    from svcore.wild import cleaned
     out: Dict[str, Any] = {"nav": [], "gnss": None, "noise": None, "lost": [tuple(x) for x in lost]}
     a, truth = ref["track"], ref["kind"] == "truth"
     if a is None:
@@ -438,7 +426,6 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
         own = list(navs)
     if len(own) < 2:
         return None
-    from svcore.wild import cleaned
     found = {o["name"]: cleaned(tr) for o, tr in own}
     own = [(o, found[o["name"]][0]) for o, _tr in own]
     t0, t1 = max(tr[0][0] for _o, tr in own), min(tr[0][-1] for _o, tr in own)

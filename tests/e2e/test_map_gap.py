@@ -5,14 +5,13 @@
 import os
 import re
 import shutil
-import time
 
 import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import until  # noqa: E402
-from test_features import MAP_LABELS, S, camera_rests, env, open_files, pg, set_language  # noqa: E402,F401
+from test_features import MAP_LABELS, S, camera_rests, env, frames, open_files, pg, set_language  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
 GAP = ".ground-note .strong"
@@ -70,17 +69,25 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
 
     # another reference: what was said of the old pair is not said while the answer is on its way
     until(pg, 30000, back=f"{WORDS}.startsWith('Largest gap: ins 25.8')")
-    pg.route("**/api/track_gaps", lambda r: (time.sleep(1.5), r.continue_())[1])
+    held = []
+    pg.route("**/api/track_gaps", held.append)
     pg.evaluate("""(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('.ground-note .strong')?.textContent ?? '')).observe(document.querySelector('.globe3d'), { subtree: true, childList: true, characterData: true });
       const s = window.__sv.state(); s.commit((ws) => { const p = ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d'); p.objects = p.objects.filter((o) => o.name !== 'ins'); return ws; }); })()""")
+    until(pg, 30000, silent=f"!{WORDS}.includes('gap')")                              # (the answer is held: nothing is said)
+    for _ in range(200):
+        if held:
+            break
+        frames(pg)
+    for r in held:
+        r.continue_()
+    pg.unroute("**/api/track_gaps")
     until(pg, 30000, other=f"{WORDS}.startsWith('Largest gap: ekf 10.3 m from 6dof, at 117 s')")
     assert not [x for x in pg.evaluate("window.__said") if "ins" in x]
-    pg.unroute("**/api/track_gaps")
     # a picture for others has no distances; one track alone has no line
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d').clean = true; return ws; })")
     until(pg, 20000, clean=f"!{WORDS}.includes('gap')")
     pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d'); delete p.clean; p.objects = p.objects.filter((o) => o.name !== 'ekf'); return ws; })")
-    pg.wait_for_timeout(1500)
+    camera_rests(pg); frames(pg)
     assert "gap" not in pg.evaluate(WORDS)
 
 
