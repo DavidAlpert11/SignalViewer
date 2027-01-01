@@ -52,8 +52,12 @@ def _local(ll, o):
 
 
 def _to_segments(p, a, b):
-    """Metres from each point to the nearest of the segments a - b."""
+    """Metres from each point to the nearest of the segments a - b (those further off than 5 km from all of them are not looked at)."""
     out = np.full(len(p), np.inf)
+    near = ((np.maximum(a, b) >= p.min(0) - 5000) & (np.minimum(a, b) <= p.max(0) + 5000)).all(1)
+    a, b = a[near], b[near]
+    if not len(a):
+        return out
     e = b - a
     for i in range(0, len(p), 2000):
         q = p[i:i + 2000, None] - a[None]
@@ -77,6 +81,7 @@ def _inside(p, ring):
 
 
 def _lines(name, lat, lon, d=0.1):
+    basemap._load()                                  # (the first test of a process: with nothing read there are no roads to stand on)
     return basemap._visible(name, (lat - d, lon - d, lat + d, lon + d), 0)
 
 
@@ -162,7 +167,7 @@ def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
 
 def test_no_tree_above_its_line_in_a_desert_on_ice_or_on_a_road():
     for name in ("desert", "snow", "sea"):
-        assert sum(len(t) for t in _all(name, 2)) == 0, name
+        assert sum(len(t) for t in _all(name)) == 0, name
     # the Alps and the Himalaya: 850 m under the lasting snow (natural.SNOW) no tree, give or take the line's own raggedness (360 m)
     from app.natural import SNOW
     seen = 0
