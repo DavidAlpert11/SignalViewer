@@ -12,6 +12,7 @@ import math
 import os
 import re
 
+from svcore.closed import FileClosed
 from svcore.one_thread import load_numpy
 
 load_numpy()                      # before anything else brings numpy
@@ -178,6 +179,12 @@ async def _unexpected_error(request: Request, exc: Exception):
     return SafeJSONResponse({"detail": f"Unexpected error: {exc or exc.__class__.__name__}. "
                                        "Help > Copy error details has what is needed to report it."},
                             status_code=500)
+
+
+@app.exception_handler(FileClosed)
+async def _closed(request: Request, exc: FileClosed):
+    # an answer that came after its file was closed: no fault, and nothing in the error log (the page says nothing of a file it closed)
+    return SafeJSONResponse({"detail": f"This file was closed (run {exc.args[0]})."}, status_code=404)
 
 
 @app.exception_handler(OSError)

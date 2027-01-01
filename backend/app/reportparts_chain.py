@@ -22,6 +22,7 @@ from app import run_nav, thresholds
 from app.departures import as_it_is, once
 from app.sites import has_site, site_of
 from app.reportparts_base import over_text, Part, PartError, _name, secs, sig_line, table
+from svcore.closed import FileClosed
 
 log = logging.getLogger("signalviewer")
 
@@ -739,6 +740,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         q_["reference"] = reference.choose([o for o in [q_.get("truth"), *q_["receivers"], *q_["navigation"]] if o], read_, ids, run_nav.reference_of(store, rid))
         q_.update(labels=store.labels, own=ch.own_limit(ch.options(lim["values"]), "navErr"))
         q_["navAnswer"] = p["navAnswer"] = chain_answer.navigation(q_, read_, ids)
+    except FileClosed:
+        raise
     except Exception:                                    # the stages stand without it
         log.warning("the navigation's reference could not be found", exc_info=True)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
@@ -752,6 +755,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         from app.sites import heights_drawn, heights_of_local
         flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
         r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else heights_of_local(store, rid, flown) if flown else None
+    except FileClosed:
+        raise
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None
@@ -1672,6 +1677,8 @@ def _difference(p, measured: str, command: str):
     try:
         tm, ym = p.store.signal(measured)
         tc, yc = p.store.signal(command)
+    except FileClosed:
+        raise
     except Exception:
         return None
     tm, ym, tc, yc = (np.asarray(a, dtype=np.float64) for a in (tm, ym, tc, yc))

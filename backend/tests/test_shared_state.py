@@ -277,3 +277,36 @@ def test_a_comparison_kept_is_not_said_of_data_that_changed(tmp_path):
         store.transforms.clear()
         for rid in ids:
             store.remove(rid)
+
+
+def test_a_file_closed_while_its_answer_is_worked_out_is_no_fault(tmp_path, monkeypatch, caplog):
+    import numpy as np
+    import pandas as pd
+    from fastapi.testclient import TestClient
+
+    from app import history
+    from app.main import app
+    from app.store import store
+    from svcore import autocheck
+    from svcore.closed import FileClosed
+    t = np.arange(200) / 10.
+    pd.DataFrame({"time": t, "speed": np.sin(t)}).to_csv(tmp_path / "a.csv", index=False)
+    client = TestClient(app, raise_server_exceptions=False)
+    rid = client.post("/api/files/open", json={"paths": [str(tmp_path / "a.csv")]}).json()["opened"][0]["id"]
+    try:
+        def closed_meanwhile(s, run_id):
+            store.remove(run_id)
+            store.get(run_id)
+        monkeypatch.setattr(history, "since_last", closed_meanwhile)
+        got = client.get(f"/api/runs/{rid}/history")
+        assert got.status_code == 404 and got.json()["detail"] == f"This file was closed (run {rid})."
+        assert "unexpected error" not in caplog.text
+        # a part that may fail alone does not keep a closed file's work going
+        with pytest.raises(FileClosed):
+            autocheck._judge([], ["x"], lambda: store.signal(f"{rid}/speed"))
+        assert autocheck._judge([], ["x"], lambda: {}["x"]) is None                    # another KeyError: that check's alone, as before
+        monkeypatch.setattr(history, "since_last", lambda s, r: {}["x"])
+        rid = client.post("/api/files/open", json={"paths": [str(tmp_path / "a.csv")]}).json()["opened"][0]["id"]
+        assert client.get(f"/api/runs/{rid}/history").status_code == 500
+    finally:
+        store.remove(rid)

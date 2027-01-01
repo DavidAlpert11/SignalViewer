@@ -16,6 +16,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from svcore.closed import FileClosed
 from svcore.moving import vehicle_of
 from svcore import shape as sh
 from svcore.naming import SignalNameError, resolve_signal_name
@@ -991,7 +992,7 @@ class Store:
     def get(self, run_id: str) -> LoadedRun:
         lr = self.runs.get(run_id)
         if lr is None:
-            raise KeyError(run_id)
+            raise FileClosed(run_id)
         return lr
 
     def folders_of(self, run_id: Optional[str]) -> Tuple[Optional[str], ...]:
