@@ -676,6 +676,10 @@ def nearest(area: Area, t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Op
     a, b = p[i], p[j]
     long_ = np.hypot(*(b - a).T)
     best: Dict[str, Tuple[float, float, int]] = {w: (NEAR_M, math.nan, -1) for w in ("all", "unknown", "space")}
+
+    def sooner(d: float, when: float, was: Tuple[float, float, int]) -> bool:
+        """Nearer; or as near, and before it: of several times over one roof the first is told."""
+        return d < was[0] - 1e-6 or (was[2] >= 0 and d <= was[0] + 1e-6 and when < was[1])
     for s in range(0, len(i), 512):                                 # the nearest it can be to each: what cannot beat the best so far is not walked
         m = (a[s:s + 512] + b[s:s + 512]) / 2
         low = np.hypot(m[:, None, 0] - mid[None, :, 0], m[:, None, 1] - mid[None, :, 1]) - far[None] - long_[s:s + 512, None] / 2
@@ -694,14 +698,14 @@ def nearest(area: Area, t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Op
             tt = t[i[u]] + (t[j[u]] - t[i[u]]) * w
             e = int(np.argmin(side))
             for name in ("all", "unknown") if blind else ("all",):
-                if side[e] < best[name][0]:
+                if sooner(side[e], tt[e], best[name]):
                     best[name] = (float(side[e]), float(tt[e]), n)
             if not blind:
                 up = np.maximum(0.0, z[i[u]] + (z[j[u]] - z[i[u]]) * w - top[n])
                 d = np.hypot(side, up)
                 if np.isfinite(d).any():
                     e = int(np.nanargmin(d))
-                    if d[e] < best["space"][0]:
+                    if sooner(d[e], tt[e], best["space"]):
                         best["space"] = (float(d[e]), float(tt[e]), n)
     if best["all"][2] < 0:
         return None

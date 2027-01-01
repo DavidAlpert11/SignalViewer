@@ -168,6 +168,11 @@ def test_the_time_is_of_the_nearest_moment_and_a_hole_in_the_recording_is_not_br
     assert hole["d"] == pytest.approx(math.hypot(90, 5), abs=TOL)      # only the samples on either side
 
 
+def test_of_several_times_over_one_building_the_first_is_told():
+    got = nearest([(-100, 5, 3), (5, 5, 3), (300, 5, 3), (5, 5, 3), (-100, 5, 3)], area_of([box(0, 0)]))
+    assert got["d"] == got["beside"] == 0 and got["t"] == pytest.approx(100 / 105, abs=0.01) and got["beside_t"] == got["t"]
+
+
 def test_a_mast_of_unknown_height_gives_the_distance_beside_it_and_says_what_is_not_known():
     m = [{"lon": at(0, 0)[0], "lat": at(0, 0)[1], "h": None, "kind": "power_tower"}]
     got = nearest([(30, 40, 90)], area_of([], m))
