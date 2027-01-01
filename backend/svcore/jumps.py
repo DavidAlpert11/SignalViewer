@@ -401,7 +401,7 @@ def _spike(f: Jumps, k: int) -> Optional[Jump]:
     usual = K * 1.4826 * float(np.median(near)) if len(near) >= 30 else 0.0
     # (one that stands three times clear of even that, and of its noise and its last digit, is no throw of a noise, however many there are: what is kicked at each command leaps at each)
     clear = high > 3 * max(usual, K * 1.4826 * max(f.noise, digit_of(f.y[a:b])))
-    if high < usual / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4] and not (clear and len(near) >= 30):
+    if high < usual / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4] and not (clear and len(near) >= 30) or _shakes(f, i, j, high):
         return None
     # (the sample it stands the highest at need not be its first: it may have been on its way)
     first = i
@@ -490,6 +490,25 @@ def digit_of(y: np.ndarray) -> float:
         if np.max(np.abs(z - np.round(z))) < 1e-4 + 1e-12 * top / q:
             return q
     return 0.0
+
+
+PARTS = (.5, .25, .2, .125, .0625)
+
+
+def least_step(y: np.ndarray) -> float:
+    """The least step these values are written in: their last digit, or a half, a quarter ... of one, as a sensor's scale is often made; 0: none."""
+    q = digit_of(y)
+    for part in (p * d for d in (1.0, .1, .01) for p in PARTS) if 0 < q < .5 else ():
+        if part > 1.01 * q and np.max(np.abs(y / part - np.round(y / part))) < 1e-4:
+            return float(part)
+    return q
+
+
+def _shakes(f: Jumps, i: int, j: int, high: float) -> bool:
+    """A move that is lost in what goes on just beside it: a burst, in which the noise itself is many times what it is elsewhere. Which of its samples passed a line first says nothing."""
+    beside = [v for v in (f.y[max(0, i - 24):i], f.y[j:j + 24]) if len(v) > FEW]
+    r = max((float(np.median(np.abs(np.diff(v, 2)))) * 1.4826 / np.sqrt(6) for v in beside), default=0.0)
+    return r > 2.5 * f.noise and abs(high) < K * r
 
 
 def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[Tuple[int, float, float]]:
@@ -845,9 +864,12 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     why = "gap" if own_step > 5 * f.dt and hi - lo <= 2 * own_step else "sample" if hi - lo <= 2.5 * max(f.dt, own_step) else "noise"
     rise = end + lines.t0 - at if ramp else 0.0
     climb = float(np.polyfit(t[i:j + 1] - t[i], y[i:j + 1], 1)[0]) if ramp and line > 1.5 * f.widest and j - i > 2 else 0.0
-    digit = digit_of(y[max(0, i - 50):j + 50])
-    if digit and abs(size) < 1.5 * digit and len(np.unique(y[max(0, i - 2000):j + 2000])) > 3:
+    levels = np.unique(y[max(0, i - 2000):j + 2000])
+    digit = least_step(levels) if 3 < len(levels) < 400 else digit_of(y[max(0, i - 50):j + 50])
+    if digit and abs(size) < 1.5 * digit and len(levels) > 3:
         return None                                                       # its last digit turned
+    if f.noise and _shakes(f, i, max(j, i), size):
+        return None
     return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i), fitted=not was,
                 slow=bool(ramp and not was and line > 1.5 * f.widest and abs(climb) * f.widest < 4 * f.noise))
 
