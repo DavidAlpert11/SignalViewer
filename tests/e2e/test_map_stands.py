@@ -52,5 +52,8 @@ def test_the_flight_never_waits_for_it(env, gl_browser):
     for r in held:
         r.continue_()
     _stands(pg)
+    # the landscape has houses drawn by rule: the real ones are not put among them
+    pg.evaluate("window.__sv.setState({ geoBase: 'land' })")
+    pg.wait_for_function(f"!({STANDS})", timeout=30000)
     assert not errors, errors
     ctx.close()

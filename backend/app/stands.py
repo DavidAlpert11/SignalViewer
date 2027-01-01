@@ -16,7 +16,7 @@ import os
 import struct
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -164,7 +164,7 @@ def read(path: str, box: Optional[Tuple[float, float, float, float]] = None) -> 
         return decode(f.read(), box)
 
 
-def near(lat: Sequence[float], lon: Sequence[float], within: float = NEAR_M) -> Area:
+def near(lat: Any, lon: Any, within: float = NEAR_M) -> Area:
     """Everything the bundled files know round these places (their box)."""
     la, lo = _places(lat, lon)
     if not len(la) or not os.path.isdir(DATA):
@@ -211,7 +211,7 @@ def _places(lat: Any, lon: Any) -> Tuple[np.ndarray, np.ndarray]:
     return la[ok], lo[ok]
 
 
-def _along(lat: Sequence[float], lon: Sequence[float], step: float) -> np.ndarray:
+def _along(lat: Any, lon: Any, step: float) -> np.ndarray:
     """The track's places, lon and lat, no further apart than `step` metres; nothing between two samples that have none between them (a hole)."""
     la, lo = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
     if len(la) < 2:
@@ -280,7 +280,7 @@ def _trees(woods: List[Thing], track: np.ndarray, most: int) -> np.ndarray:
         apart *= max(1.1, math.sqrt(len(got) / most))
 
 
-def choose(area: Area, lat: Sequence[float], lon: Sequence[float], light: bool = False, most: int = MAX_THINGS) -> Pick:
+def choose(area: Area, lat: Any, lon: Any, light: bool = False, most: int = MAX_THINGS) -> Pick:
     """What is drawn round a track. What a flight can hit first; then the buildings, the nearest first; what is left of the budget to the woods.
     `light` (no graphics card): what can be hit, and the nearest buildings."""
     track = _along(lat, lon, 50.0)
