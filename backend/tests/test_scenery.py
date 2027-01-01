@@ -471,3 +471,27 @@ def test_its_colours_are_no_tracks_hue():
         for c in scenery.inks(dark):
             h, s, v = colorsys.rgb_to_hsv(*(np.array(c) / 255))
             assert s < (0.5 if 60 <= h * 360 <= 170 else 0.36), c               # (a tree may be green)
+
+
+@pytest.mark.parametrize("light", [False, True])
+def test_each_shape_is_whole_and_turned_outwards(light):
+    """A face that looks inwards is not drawn: what is over the ground under the faces that look up, less what is under those that look down, is the
+    thing's own volume (half of it was missing under a pitched roof)."""
+    def volume(t):
+        data, _ = scenery.glb(t, False, light=light)
+        n = int.from_bytes(data[12:16], "little")
+        doc = json.loads(data[20:20 + n])
+        a, v = doc["accessors"], doc["bufferViews"]
+        q = np.frombuffer(data[28 + n:], "<u2", a[0]["count"] * 4).reshape(-1, 4)[:, :3]
+        m = np.array(doc["nodes"][0]["matrix"]).reshape(4, 4).T
+        p = q @ m[:3, :3].T + m[:3, 3]
+        f = np.frombuffer(data[28 + n:], "<u2" if a[2]["componentType"] == 5123 else "<u4", a[2]["count"], v[2]["byteOffset"]).reshape(-1, 3)
+        A, B, C = (p[f[:, i]] for i in range(3))
+        return float((((B - A)[:, 0] * (C - A)[:, 1] - (B - A)[:, 1] * (C - A)[:, 0]) / 2 * (A[:, 2] + B[:, 2] + C[:, 2]) / 3).sum())
+    one = lambda kind, size, h, **k: volume(scenery.Things.of(kind, [10.0], [20.0], [size], [h], [0.0], turn=0.7, **k))       # noqa: E731
+    assert one("block", (20, 10), 9.0) == pytest.approx(20 * 10 * 9, rel=0.02)
+    for size in ((12, 8), (8, 12)):
+        assert one("house", size, 8.0, roof=3.0) == pytest.approx(12 * 8 * (5 + 1.5), rel=0.25)
+    for kind, share in (("tree", 0.15), ("conifer", 0.1)):
+        assert one(kind, (6, 6), 10.0) > share * 360, kind
+    assert one("bridge", (16, 16), 6.0, ends=[(6.0, 6.0, 0)]) == pytest.approx(16 * 16 * 6, rel=0.05)

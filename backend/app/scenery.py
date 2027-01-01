@@ -696,10 +696,10 @@ def _boxes(t: Things, c: np.ndarray, g: np.ndarray, ink: np.ndarray, top_ink: np
         m1, m2, r, z = (q[:, 3] + q[:, 0]) / 2, (q[:, 1] + q[:, 2]) / 2, (g + t.h)[f], eave[f]
         along = (q[:, 0] - q[:, 1]) / np.maximum(np.hypot(*(q[:, 0] - q[:, 1]).T), 1e-6)[:, None] * 0.5
         side = (q[:, 0] - q[:, 3]) / np.maximum(np.hypot(*(q[:, 0] - q[:, 3]).T), 1e-6)[:, None] * 0.5
-        for p0, p1, s in ((q[:, 0], q[:, 1], side), (q[:, 3], q[:, 2], -side)):
-            no = side / 0.5 * np.sign((s * side).sum(1))[:, None]
+        for p0, p1, r0, r1, s, x in ((q[:, 0], q[:, 1], m1, m2, side, along), (q[:, 2], q[:, 3], m2, m1, -side, -along)):
+            no = s / 0.5
             shade = 0.94 + 0.16 * ((0.8 if east else -0.8) * no[:, 0] + 0.6 * no[:, 1])
-            face = np.stack([np.column_stack([p0 + s + along, z - 0.25]), np.column_stack([p1 + s - along, z - 0.25]), np.column_stack([m2 - along, r]), np.column_stack([m1 + along, r])], axis=1)
+            face = np.stack([np.column_stack([p0 + s + x, z - 0.25]), np.column_stack([p1 + s - x, z - 0.25]), np.column_stack([r1 - x, r]), np.column_stack([r0 + x, r])], axis=1)
             k = np.arange(len(f))[:, None] * 4
             out.append((face.reshape(-1, 3), np.repeat(top_ink[f] * shade[:, None], 4, axis=0), np.concatenate([k + (0, 1, 2), k + (0, 2, 3)])))
         for p0, p1, m in ((q[:, 3], q[:, 0], m1), (q[:, 1], q[:, 2], m2)):
