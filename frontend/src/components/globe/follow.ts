@@ -63,11 +63,11 @@ export function placeCamera(v: GlobeView, cz: C, w: Widget, states: Map<string, 
 }
 
 /** where the mode puts the camera now, reached from where it was when the mode changed */
-function blend({ live, plot, updateRef }: GlobeView, cz: C, cam: import("cesium").Camera, fs: ObjState | undefined, fly: NonNullable<Live["fly"]>, from: { pos: Cart; dir: Cart; up: Cart }) {
+function blend({ live, updateRef }: GlobeView, cz: C, cam: import("cesium").Camera, fs: ObjState | undefined, fly: NonNullable<Live["fly"]>, from: { pos: Cart; dir: Cart; up: Cart }) {
   fly.fresh = false;
   const f = Math.min(1, (performance.now() - fly.t0) / FLY_MS), e = 1 - (1 - f) ** 3;
   if (fly.start === null) fly.start = from;
-  if (f < 1 && (fs || !plot.followObject)) {
+  if (f < 1 && fs) {
     const to = { pos: cam.positionWC.clone(), dir: cam.directionWC.clone(), up: cam.upWC.clone() };
     const s0 = fly.start;
     const mix = (a: Cart, b: Cart, norm: boolean) => {
@@ -76,11 +76,9 @@ function blend({ live, plot, updateRef }: GlobeView, cz: C, cam: import("cesium"
     };
     cam.lookAtTransform(cz.Matrix4.IDENTITY);
     cam.setView({ destination: mix(s0.pos, to.pos, false), orientation: { direction: mix(s0.dir, to.dir, true), up: mix(s0.up, to.up, true) } });
-    if (fs) {
-      // back on the object for the next frame (its own transform: turning goes around it)
-      const at = aimPoint(cz, live, fs), r = cz.Cartesian3.distance(cam.positionWC, at);
-      cam.lookAt(at, new cz.HeadingPitchRange(cam.heading, Math.max(-1.569, cam.pitch), r));
-    }
+    // back on the object for the next frame (its own transform: turning goes around it)
+    const at = aimPoint(cz, live, fs), r = cz.Cartesian3.distance(cam.positionWC, at);
+    cam.lookAt(at, new cz.HeadingPitchRange(cam.heading, Math.max(-1.569, cam.pitch), r));
     if (!fly.raf) fly.raf = requestAnimationFrame(() => { fly.raf = 0; updateRef.current(); });
   } else live.fly = null;
 }
@@ -102,13 +100,18 @@ export function hideNear({ live, plot, scene3 }: GlobeView, cz: C, w: Widget, st
   if (w.scene.shadowMap.enabled !== nearCam) w.scene.shadowMap.enabled = nearCam;
 }
 
-/** N6: another object, or none: the camera flies there. Asked while rendering, so the first drawing after it already knows. */
+/** N6: another object: the camera flies there. None: it stays where it is, free at once (a flight that led nowhere took a person's next move back).
+ *  Asked while rendering, so the first drawing after it already knows. */
 export function useChangeOfCamera(live: Live, followObject: string | null | undefined) {
   const camKey = followObject ?? "", was = useRef(camKey);
   if (was.current === camKey) return;
   was.current = camKey;
   if (live.ownFlight) { live.ownFlight = false; live.fly = null; }
-  else if (!reducedMotion()) { if (live.fly?.raf) cancelAnimationFrame(live.fly.raf); live.fly = { t0: performance.now(), fresh: true, raf: 0, start: null }; }
+  else {
+    live.flight?.stop();          // (one flight at a time: Fit everything may be on its way still)
+    if (live.fly?.raf) cancelAnimationFrame(live.fly.raf);
+    live.fly = followObject && !reducedMotion() ? { t0: performance.now(), fresh: true, raf: 0, start: null } : null;
+  }
 }
 
 export function useFollow(v: GlobeView, { hostRef, above }: { hostRef: RefObject<HTMLDivElement | null>; above: boolean }) {

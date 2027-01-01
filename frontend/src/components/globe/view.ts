@@ -54,6 +54,7 @@ export interface Live {
   /** dragged off the object the camera is on: this far from it (m), until Back to following */ offBy: { e: number; n: number } | null;
   /** Track up was just chosen: from straight above to begin with */ upFresh: boolean;
   /** N6: a change of camera mode or of the object it is on flies there (FLY_MS) instead of jumping */ fly: { t0: number; fresh: boolean; raf: number; start: { pos: Cart; dir: Cart; up: Cart } | null } | null;
+  /** a flight of Cesium's is on (flight.ts): the camera to its end at once, or left where it is */ flight: { land: () => void; stop: () => void } | null;
   /** P7: a flight set the camera free itself - no blend from the old mode */ ownFlight: boolean;
   sunMs: number;
   /** MAP-1 (ease.ts): when the time or the camera moved last (performance.now), whether the effects are lighter for it now, and the scene drawn again */ movedAt: number; lighter: boolean; redraw: () => void;
@@ -65,7 +66,7 @@ export interface Live {
 }
 export const newLive = (seen: Seen): Live => ({ terrainV: 0, pointerT: null, own: null, measuring: false, places: [], scene: { size: 0, near: () => true }, states: new Map(), from: null, moving: new Map(),
   ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, oneVehicle: new Set(), down: [], aimHeights: new Map(), distanceAt: new Map(),
-  linkMats: new Map(), offBy: null, upFresh: false, fly: null, ownFlight: false, sunMs: NaN, movedAt: -1e9, lighter: false, redraw: () => {}, shownT: null, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
+  linkMats: new Map(), offBy: null, upFresh: false, fly: null, flight: null, ownFlight: false, sunMs: NaN, movedAt: -1e9, lighter: false, redraw: () => {}, shownT: null, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
 
 export interface GlobeView {
   /** CesiumJS, once it is loaded */ cz: C | null;

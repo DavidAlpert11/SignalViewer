@@ -19,6 +19,8 @@
 - **Fixed: *Alt* on the map is the number on the plot,** and says what it is above: the sea, the start or the ground. A recording whose heights are above its start showed another number on the map (-174.5 m, where the plot had 41 m).
   A flight whose heights begin at 0, beside the Kinneret or the Dead Sea, was drawn 210 m or more above the ground when its file was opened by itself; now it begins on the ground, and the map says that this is a guess and where to change it.
   Each object of a recording has its own zero, and an altitude in feet is read as feet.
+- **Fixed: a key pressed while the map's camera is moving counts.** *0* (Fit everything) and at once an arrow or *+*: the map stood still, as if nothing was pressed; the same with *F* and then an arrow. Now the camera is at its end at once, and the step is from there.
+- **Fixed:** the first 3D map of the day stayed in the computer's memory after it was closed.
 - **Fixed:** changing the language while a map with waypoints was on the screen took the map away, with an error in its place.
 - **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.
   What it could not look at is said as *not evaluated*, never as passed. When the shape is so plain that chance finds it too, the app says so. It replaces *Find similar*.

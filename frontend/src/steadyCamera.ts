@@ -16,10 +16,13 @@ export function looks(c: Pick<Camera, "directionWC" | "upWC" | "rightWC" | "posi
     roll: upright ? 0 : (Math.atan2(-above(c.rightWC), above(c.upWC)) + turn) % turn };
 }
 
-/** The camera's three angles read without turning it (a globe in 3D: the only one the app has). */
+/** The camera's three angles read without turning it (a globe in 3D: the only one the app has). The reading says `this`, never the camera it was made
+ *  for: the browser keeps one description of all cameras, and the readings written in it held the first map of the day, closed, in memory. */
 export function steady(c: Camera): void {
   for (const k of ["heading", "pitch", "roll"] as const) {
     const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(c), k)?.get;
-    if (own) Object.defineProperty(c, k, { configurable: true, get: () => (c.positionCartographic ? looks(c)[k] : own.call(c)) });
+    if (own) Object.defineProperty(c, k, reading(k, own));
   }
 }
+const reading = (k: "heading" | "pitch" | "roll", own: () => number): PropertyDescriptor & ThisType<Camera> =>
+  ({ configurable: true, get() { return this.positionCartographic ? looks(this)[k] : own.call(this); } });
