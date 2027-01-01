@@ -97,14 +97,28 @@ def over_words(lang: str) -> Dict[str, str]:
     return dict(mapimage.PAGE_STRINGS["he" if lang == "he" else "en"]["over"])          # type: ignore[arg-type]
 
 
+def _whole(m: float, units: str, lang: str) -> str:
+    """A height in whole metres or feet, as the app's map has it: a tenth is not known."""
+    ft = units == "imperial"
+    return _said(f"{m / 0.3048:.0f} ft" if ft else f"{m:.0f} m", lang) if abs(m) < (1852 if ft else 1000) else fmt_dist(m, units, lang)
+
+
+def under_said(low: Dict[str, Dict], names: List[str], units: str, lang: str) -> str:
+    """The one line of a track that does not fit the ground, as the app's map writes it (globe/hidden.ts underSaid)."""
+    W, of = mapimage.PAGE_STRINGS["he" if lang == "he" else "en"], sorted((n for n in names if n in low), key=lambda n: -low[n]["by"])
+    if not of:
+        return ""
+    u, p = low[of[0]], round(100 * low[of[0]]["share"])
+    text = str(W["underSaid"]).format(p=p if p >= 1 else "< 1", name=of[0], by=_whole(u["by"], units, lang), d=basemap.step_words(u["step"], lang))
+    return text + (" " + str(W["underMore"]).format(n=len(of) - 1) if len(of) > 1 else "")
+
+
 def heights_said(said: Dict, objs: List[Dict], lat0: float, lon0: float, plain: bool, units: str, lang: str) -> List[Dict]:
     """The highest point and the crossings in words, as the app's map writes them (globe/heights.ts), in the scene's metres."""
     W, color = mapimage.PAGE_STRINGS["he" if lang == "he" else "en"], {o["name"]: o["color"] for o in objs}
 
-    def far(m: float, step: Optional[float]) -> str:             # (whole metres or feet, as the app's map: a tenth is not known)
-        ft = units == "imperial"
-        near = _said(f"{m / 0.3048:.0f} ft" if ft else f"{m:.0f} m", lang) if abs(m) < (1852 if ft else 1000) else fmt_dist(m, units, lang)
-        return ("≈ " if (step or 0) > basemap.COARSE_M else "") + near
+    def far(m: float, step: Optional[float]) -> str:
+        return ("≈ " if (step or 0) > basemap.COARSE_M else "") + _whole(m, units, lang)
     out: List[Dict] = []
 
     def put(kind: str, lat: float, lon: float, h: float, text: List[str], who: str) -> None:

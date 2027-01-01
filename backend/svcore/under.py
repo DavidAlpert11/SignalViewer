@@ -2,7 +2,7 @@
 
 The ground is known at the points of a grid and between them it bends unseen: as much as it bends from one point to the next is what it may be
 off by. The longer the way, the more such places it passes and the further off one of them is by chance. So nothing here is a number of metres
-made for a recording: a depth is counted in what is not known there, and it has to last for a spacing of the grid (one hollow between two of its
+made for a recording: a depth is counted in what is not known there, and it has to be so over half a spacing of the grid (one hollow between two of its
 points is not a track that does not fit). How often it is said falsely and how often found, and how the numbers below were set:
 docs/dev/reviews/2_0/map_under_ground.md. Known answers: tests/test_under.py."""
 import math
