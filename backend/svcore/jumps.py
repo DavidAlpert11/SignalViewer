@@ -403,7 +403,12 @@ def _spike(f: Jumps, k: int) -> Optional[Jump]:
     clear = high > 3 * max(usual, K * 1.4826 * max(f.noise, digit_of(f.y[a:b])))
     if high < usual / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4] and not (clear and len(near) >= 30):
         return None
-    lo, hi = float(t[i - 1]), float(t[i])
+    # (the sample it stands the highest at need not be its first: it may have been on its way)
+    rest = float(np.median(np.abs(f.y[max(0, i - 7):i - 1] - got[0]))) * 1.4826 if i > 4 else 0.0
+    first = i
+    while first > 1 and i - first < SPIKE and (f.y[first - 1] - got[0]) * (got[1] - got[0]) > max(.1 * high, NEED * max(f.noise, rest)) * high:
+        first -= 1
+    lo, hi, i = float(t[first - 1]), float(t[first]), first
     return Jump(hi, lo, hi, "spike", got[1] - got[0], got[0], got[1], 0.0, "gap" if hi - lo > 5 * f.dt else "sample", samples=j - i, i=i, j=j)
 
 
@@ -470,7 +475,7 @@ SHAPES = (lambda x, _s: (x > 0).astype(float), lambda x, _s: x, lambda x, _s: x 
           *((lambda x, s, c=c: _soft(np.minimum(c * x / s, 1))) for c in (.3, .45, .7, 1, 1.6)))
 COURSE = 12.0           # times the noise a steadier course must leave before another is believed
 NEAR_BASE = 24          # samples before it that say what it did by itself
-SURE_BEGIN = 11.0       # a beginning is ruled out when it fits worse by this
+SURE_BEGIN = 16.0       # a beginning is ruled out when it fits worse by this
 KEPT = 2.5              # bands so many times the narrowest have a say
 PAIRS = ((1, 2), (2, 3))
 NEED = 4.5              # standard errors off its level: by now it surely has begun
@@ -512,7 +517,7 @@ def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: flo
             d, was = e, float(y[e - 1])
         far = np.flatnonzero(np.abs(y[d:b + 2] - was) > 1.5 * q)
         hidden = float(t[min(len(t) - 1, d + int(far[0]))] - t[d]) if len(far) else float(t[min(len(t) - 1, b)] - t[d])
-        return d, hidden, hidden if not len(far) or far[0] > 1 else 0.0
+        return d, hidden, hidden if not len(far) or far[0] > 1 or abs(y[min(len(y) - 1, d + 1)] - was) > 20 * q else 0.0
     return d, 0.0, 0.0
 
 
@@ -635,6 +640,22 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
     best_ = int(np.argmin(wide))
     kept = [x for x, w in zip(bands, wide) if w <= KEPT * wide[best_]]
     return bands[best_][0], min(x[1] for x in kept), max(x[2] for x in kept)
+
+
+def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[int]:
+    """The first sample of a move that sets off at once, out of a course that was slow beside it: a signal that still settles, or creeps, and then is moved. None: it has no such."""
+    d = np.diff(y[a:b + 1]) * (1.0 if size > 0 else -1.0)
+    if len(d) < 6:
+        return None
+    top = float(d.max())
+    if 40 * noise > top:
+        return None                                                       # (a soft start of a few samples looks the same in a noise)
+    for q in np.flatnonzero(d > .3 * top):
+        before = np.abs(d[max(0, q - 5):q])
+        if len(before) >= 4 and before.max() <= .1 * top:
+            return a + int(q) + 1
+        return None
+    return None
 
 
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
@@ -767,6 +788,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     before, after_ = y[s0:i], y[j:s1]
     far = max(50, 3 * m, 2 * (j - i))
     line, formed = end - start, False
+    # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
+    before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
     was = _still(t, y, max(left, s0 - far), max(i, min(j, n - 1)), size, f.noise)
     if was:
         i, hidden, later = was
@@ -780,8 +803,6 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         stood = y[max(left, i - far):max(left, int(np.searchsorted(t, start - .3 * line + lines.t0)))][-2 * NEAR_BASE:]
         own_ = None if _course(np.linspace(-1, 0, len(stood)), stood, own * wander) else _forms(t[a_:b_], y[a_:b_], start + lines.t0, end + lines.t0, size, own, wander)
         formed = own_ is not None
-        # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
-        before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
         # (where hardly any noise hides it, the samples of its beginning are asked too: what comes after need not be a form at all)
         near = None if formed and own > (CLEAR * size) ** 2 else _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
         if near and own_:
@@ -792,6 +813,10 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
         lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))
+        d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, f.noise)
+        if d and not lo - 1e-9 <= float(t[d]) - lines.t0 <= hi + 1e-9:
+            i, start = d, float(t[d]) - lines.t0
+            lo, hi = float(t[d - 1]) - lines.t0, start
         # with hardly anything of the recording before it, its level is not known, and so not when it left it either
         if left == 0 and int(np.searchsorted(t, lo + lines.t0)) < max(FEW, (j - i) // 2):
             lo = min(lo, float(t[0]) - lines.t0)
