@@ -54,6 +54,8 @@ Not in it, because it cannot be told from the values alone (said before the run;
 
 ### Row 16, the wider case
 
+**How row 16 came to pass, said plainly.** It passed on its **fourth** scored run, not on its first. After the builder's own worlds alone (commit 6b350db30) the reviewer's worlds were added, and that was scored on four sets of seeds: from 100,000 it missed five limits, from 200,000 none, from 300,000 one, from 400,000 none; the work was changed between each two, and every run stands below as it was measured. So "no limit missed" is the last of four throws and not one throw. Two things stood at the limit with no margin: over all the runs and the reviewer's own, *more often than chance* was false in 88 of 10,000 manoeuvres of 1 s, and a smoothed copy was taken for a signal that moved before in 70 of 10,000. The judge also let a soft beginning pass by a tenth of the rise, without saying how often. What follows was set after that.
+
 Written 2027-01-01, after the second reading of the work (by another than its builder) and before any mend it asked for. The limit stays 1 % in every kind.
 
 - **Event logs** (a mode, an error code: one entry for each change, nothing between). One written in the very sample in which the signal first differs is *with* it, or cannot be told: *before* or *after* is false, and so in the other direction, asked about the log itself. Written at the sample, a part of a sample before it, or some microseconds after it. An entry with no jump near that is not counted (*never without one*) is false. Asked about the log: any of its changes, from its second entry on, has an answer (95 % right).

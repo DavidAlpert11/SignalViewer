@@ -430,20 +430,19 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         c = cover(f.at, w, *known)
         if c < BUSY:                                                      # (one that always moves says nothing here either)
             chances.append(c)
-        near = [q for q in in_stretch(f, s.t - w, looked["to"]) if f.fit(q).hi >= s.lo - w]        # type: ignore[union-attr]
+        near = {q: x for q in in_stretch(f, s.t - w, looked["to"]) if (x := f.fit(q)) and x.hi >= s.lo - w}
         if not near:
             continue
         if c >= BUSY and len(f) >= 8:
             busy.append({"id": i, "name": names[i], "n": len(f), "seconds": known[1] - known[0]})
             continue
-        told = {q: order(f.fit(q), s, f.step, g.step) for q in near}                                  # type: ignore[arg-type]
+        told = {q: order(x, s, f.step, g.step) for q, x in near.items()}
         # the one that speaks for it: of its large ones (a spike counts half), the one in its very moment, else the last before it, else one that cannot be told; else the first after
-        weight = {q: abs(f.fit(q).size) * (.5 if f.fit(q).kind == "spike" else 1) for q in near}    # type: ignore[union-attr]
+        weight = {q: abs(x.size) * (.5 if x.kind == "spike" else 1) for q, x in near.items()}
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
         lead = next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("with", "before", "cannotTell")) if x), [])
         q = lead[-1] if lead else large[0]
-        p = f.fit(q)
-        assert p is not None
+        p = near[q]
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
         copy = ""
         if not other_clock and told[q][0] == "before":
@@ -462,7 +461,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
                            "times": len(near), "count": n, "together": [],
                            # its other large changes beside the jump (the way back after a rise): not hidden behind the one it stands by
                            "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
-                                    for z, e in sorted(((z, f.fit(z)) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})        # type: ignore[union-attr,arg-type,return-value]
+                                    for z, e in sorted(((z, near[z]) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})
     for group in GROUPS:
         out[group].sort(key=lambda x: (x["change"]["t"], x["change"]["hi"]))
         for x in out[group]:
