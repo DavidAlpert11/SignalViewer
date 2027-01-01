@@ -661,9 +661,8 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
-LIKE = .06              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
+LIKE = .08              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
 LIKE_MOST = .25
-CLEAR = .025            # noise under this share of the rise: its first samples can be read one by one
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
 
@@ -803,20 +802,28 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         before = y[max(left, i - STILL):i]
         level, size = float(y[i - 1]), level + size - float(y[i - 1])
     elif ramp and j - i >= 2:
-        w_ = int(np.searchsorted(t, start - 2 * line + lines.t0)), int(np.searchsorted(t, end + line + lines.t0))
-        a_, b_ = max(left, min(w_[0], i - 8)), min(right, max(w_[1], j + 8))
+        # of the whole rise, if it is one of the forms - with what came after it, or if that is no level, without -, else of its first samples
         stood = y[max(left, i - far):max(left, int(np.searchsorted(t, start - .3 * line + lines.t0)))][-2 * NEAR_BASE:]
-        own_ = None if _course(np.linspace(-1, 0, len(stood)), stood, own * wander) else _forms(t[a_:b_], y[a_:b_], start + lines.t0, end + lines.t0, size, own, wander)
+        own_, a_ = None, max(left, min(int(np.searchsorted(t, start - 2 * line + lines.t0)), i - 8))
+        moving = _course(np.linspace(-1, 0, len(stood)), stood, own * wander) > 0
+        for more in () if moving else (1.0, .3):
+            b_ = min(right, max(int(np.searchsorted(t, end + more * line + lines.t0)), j + round(8 * more)))
+            own_ = own_ or _forms(t[a_:b_], y[a_:b_], start + lines.t0, end + lines.t0, size, own, wander)
         formed = own_ is not None
-        # (where hardly any noise hides it, the samples of its beginning are asked too: what comes after need not be a form at all)
-        near = None if formed and own > (CLEAR * size) ** 2 else _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
-        if near and own_:
-            own_ = (near[0], min(near[1], own_[1]), max(near[2], own_[2]))
-        own_ = own_ or near
+        # (what it did is like one of these forms, and no more: in a small noise that is what the band misses by)
+        like = min(LIKE * line, LIKE_MOST) if formed and .001 * abs(size) < rough and own < (HIDES * size) ** 2 else 0.0
+        own_ = own_ or _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
-            if .001 * abs(size) < rough and own < (HIDES * size) ** 2:                   # (what it did is like one of these forms, and no more: in so small a noise that is what the band misses by)
-                lo, hi = lo - min(LIKE * line, LIKE_MOST), hi + min(LIKE * line, LIKE_MOST)
+            lo, hi = lo - like, hi + like
+            if not formed and .001 * abs(size) < rough:
+                lo -= f.dt                                                # (its first sample is as good as hidden in any noise)
+                if moving:
+                    # it was on its way before: that it left that course is sure only when a tenth of what it was to move is behind it
+                    q_ = int(np.searchsorted(x, lo, "right")) + s0
+                    far_ = np.flatnonzero(np.abs(y[q_:j + 1] - y[max(0, q_ - 1)]) > .1 * abs(size))
+                    hi = max(hi, float(t[q_ + int(far_[0])]) - lines.t0) if len(far_) else hi
+            start = min(float(x[min(len(x) - 1, int(np.searchsorted(x, start + .01 * f.dt, "right")))]), hi)        # (the first sample that has moved, as a step's)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
         lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))
