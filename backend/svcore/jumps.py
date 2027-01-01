@@ -404,9 +404,8 @@ def _spike(f: Jumps, k: int) -> Optional[Jump]:
     if high < usual / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4] and not (clear and len(near) >= 30):
         return None
     # (the sample it stands the highest at need not be its first: it may have been on its way)
-    rest = float(np.median(np.abs(f.y[max(0, i - 7):i - 1] - got[0]))) * 1.4826 if i > 4 else 0.0
     first = i
-    while first > 1 and i - first < SPIKE and (f.y[first - 1] - got[0]) * (got[1] - got[0]) > max(.1 * high, NEED * max(f.noise, rest)) * high:
+    while first > 1 and i - first < SPIKE and (f.y[first - 1] - got[0]) * (got[1] - got[0]) > max(.1 * high, NEED * f.noise) * high:
         first -= 1
     lo, hi, i = float(t[first - 1]), float(t[first]), first
     return Jump(hi, lo, hi, "spike", got[1] - got[0], got[0], got[1], 0.0, "gap" if hi - lo > 5 * f.dt else "sample", samples=j - i, i=i, j=j)
@@ -661,7 +660,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
-LIKE = .08              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
+LIKE = .1              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
 LIKE_MOST = .25
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
@@ -803,8 +802,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         level, size = float(y[i - 1]), level + size - float(y[i - 1])
     elif ramp and j - i >= 2:
         # of the whole rise, if it is one of the forms - with what came after it, or if that is no level, without -, else of its first samples
-        stood = y[max(left, i - far):max(left, int(np.searchsorted(t, start - .3 * line + lines.t0)))][-2 * NEAR_BASE:]
         own_, a_ = None, max(left, min(int(np.searchsorted(t, start - 2 * line + lines.t0)), i - 8))
+        stood = y[max(left, min(a_, i - NEAR_BASE)):max(left, int(np.searchsorted(t, start - .3 * line + lines.t0)))]
         moving = _course(np.linspace(-1, 0, len(stood)), stood, own * wander) > 0
         for more in () if moving else (1.0, .3):
             b_ = min(right, max(int(np.searchsorted(t, end + more * line + lines.t0)), j + round(8 * more)))
