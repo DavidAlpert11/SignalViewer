@@ -20,7 +20,7 @@ export function rowsIn(t: ArrayLike<number>, spans: number[][]): [number, number
   });
 }
 
-export function drawLost(cz: C, S: GlobeParts, o: MapObject, tr: Track3, d: Drawn, spans: number[][] | undefined, width: number, t: TFn, lang: Lang) {
+export function drawLost(cz: C, S: GlobeParts, o: MapObject, tr: Track3, d: Drawn, spans: number[][] | undefined, width: number, t: TFn | null, lang: Lang) {
   if (!spans?.length || o.trail === false) return;
   d.lost = [];
   for (const [i, j] of rowsIn(tr.t, spans)) {
@@ -30,6 +30,7 @@ export function drawLost(cz: C, S: GlobeParts, o: MapObject, tr: Track3, d: Draw
     const pos = keep.map((k) => cz.Cartesian3.fromDegrees(tr.lon[at(k)], tr.lat[at(k)], hs[k]));
     d.lost.push({ t: keep.map((k) => tr.t[at(k)]), pos, line: S.lines!.add({ positions: pos, width: width + WIDER, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(o.color).withAlpha(0.32) }) }) });
   }
+  if (!t) return;                                      // (a picture for others has no words)
   // (two solutions of one recording lost the same receiver: the words once)
   if ([...S.drawn.values()].some((q) => q.lostWord && Math.abs(q.lost![0].t[0] - d.lost![0]?.t[0]) < 1)) return;
   const long = [...d.lost].sort((a, b) => b.t[b.t.length - 1] - b.t[0] - (a.t[a.t.length - 1] - a.t[0]))[0];

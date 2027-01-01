@@ -61,12 +61,13 @@ export function gapParts(g: TrackGap, nameOf: (id: string) => string, t: TFn, la
     g.lag ? t("gapLag", { s: secs(g.lag) }) : ""].filter(Boolean);
 }
 
-/** The line: the largest with its facts, the second where there are two; more are counted. */
+/** The line: the largest with its facts, the second where there are two - its size alone where nothing more has to be said of it; more are counted. */
 export function gapLine(gaps: TrackGap[], objects: Pick<MapObject, "id" | "name">[], t: TFn, lang: Lang): { g: TrackGap; parts: string[] }[] {
-  const nameOf = (id: string) => objects.find((o) => o.id === id)?.name ?? id, [a] = gaps;
+  const nameOf = (id: string) => objects.find((o) => o.id === id)?.name ?? id, [a, b] = gaps;
   if (!a) return [];
-  const out = gaps.slice(0, gaps.length === 2 ? 2 : 1).map((g) => ({ g, parts: gapParts(g, nameOf, t, lang) }));
+  const one = (g: TrackGap) => ({ g, parts: gapParts(g, nameOf, t, lang) }), out = [one(a)];
   if (!a.height || a.height.all === null) out[0].parts[0] = t("gapLargest", { x: out[0].parts[0] });      // (what stands all along is not where it was largest)
+  if (gaps.length === 2) { const q = one(b), plain = q.parts.length === 1 && !b.height && b.of === a.of && b.upright === a.upright; out.push(plain ? { g: b, parts: [t("gapSecond", { name: nameOf(b.id), d: gapSize(b.d, lang) })] } : q); }
   if (gaps.length > 2) out[0].parts.push(t("gapMore", { n: String(gaps.length - 1) }));
   return out;
 }

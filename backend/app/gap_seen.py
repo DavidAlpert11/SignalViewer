@@ -135,13 +135,17 @@ W: Dict[str, Dict[str, str]] = {
            "sparse": "היכן שהדגימות של {ref} צפופות מספיק: {p}% מהזמן", "scatter": "±{d} מזה הם של {ref} עצמו", "lag": "אחרי הורדת האיחור שלו, {s} שנ׳", "m": "{v} מ׳", "s": "{v} שנ׳", "lost": "בלי GNSS, {s} שנ׳"}}
 
 
+def _size(v: float, units: str, lang: str) -> str:
+    from app.departures import num
+    return _whole(abs(v), units, lang) if units == "imperial" or abs(v) >= 1000 else W["he" if lang == "he" else "en"]["m"].format(v=num(abs(v)))
+
+
 def parts(g: Dict[str, Any], name_of: Any, units: str = "metric", lang: str = "en") -> List[str]:
     """One solution's words: the lasting gap, then each fact it must not be read without (gap.ts gapParts)."""
-    from app.departures import num
     lang = "he" if lang == "he" else "en"
     w, h = W[lang], g.get("height")
     iso = lambda s: "\u2068%s\u2069" % s                                                                 # noqa: E731
-    size = lambda v: _whole(abs(v), units, lang) if units == "imperial" or abs(v) >= 1000 else w["m"].format(v=num(abs(v)))        # noqa: E731
+    size = lambda v: _size(v, units, lang)                                                               # noqa: E731
     at = lambda t: say_moment(t) if CLOCK[0] <= t < CLOCK[1] else w["s"].format(v=f"{t:.6g}")                # noqa: E731
     secs = lambda s: f"{abs(s):.2g}"                                                                     # noqa: E731
     k = {"name": iso(name_of(g["id"])), "ref": iso(name_of(g["of"])) if g["of"] else "", "d": size(g["d"]), "t": at(g["t"]), "side": size(g["d"])}
@@ -169,7 +173,10 @@ def line(gaps: List[Dict[str, Any]], name_of: Any, units: str = "metric", lang: 
     if not gaps:
         return ""
     w, g = W["he" if lang == "he" else "en"], gaps[0]
-    of = ["; ".join(parts(q, name_of, units, lang)) for q in gaps[:2 if len(gaps) == 2 else 1]]
+    said = [parts(q, name_of, units, lang) for q in gaps[:2 if len(gaps) == 2 else 1]]
+    if len(said) == 2 and len(said[1]) == 1 and not gaps[1]["height"] and (gaps[1]["of"], gaps[1]["upright"]) == (g["of"], g["upright"]):      # nothing more has to be said of the second: its size alone
+        said[1] = [said[1][0].split("\u2069", 1)[0] + "\u2069 " + _size(gaps[1]["d"], units, lang)]
+    of = ["; ".join(x) for x in said]
     if not (g["height"] and g["height"]["all"] is not None):     # (what stands all along is not where it was largest)
         of[0] = w["largest"].format(x=of[0])
     return " · ".join(of) + ("; " + w["more"].format(n=len(gaps) - 1) if len(gaps) > 2 else "")

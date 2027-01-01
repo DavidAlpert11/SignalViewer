@@ -128,8 +128,8 @@
      "height": null
     }
    ],
-   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s · ekf 2 10.3 m from 6dof, at 117 s",
-   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳ · ekf 2 10.3 מ׳ מ־6dof, ב־117 שנ׳"
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s · ekf 2 10.3 m",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳ · ekf 2 10.3 מ׳"
   },
   "three": {
    "gaps": [

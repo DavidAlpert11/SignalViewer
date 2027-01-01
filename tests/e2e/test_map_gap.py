@@ -34,7 +34,7 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
     shutil.copy(EX, os.path.join(pg.env["data"], "flown.csv"))
     _drawn(pg, "full")
     open_files(pg, "flown.csv", clear=False)
-    until(pg, 120000, said=f"{WORDS}.startsWith('Largest gap: ins 25.8 m from 6dof, at 199.9 s')", other=f"{WORDS}.includes('ekf 10.3 m from 6dof, at 117 s')")
+    until(pg, 120000, said=f"{WORDS}.startsWith('Largest gap: ins 25.8 m from 6dof, at 199.9 s')", other=f"{WORDS}.includes('at 199.9 s · ekf 10.3 m')")
     # the number of the run's own line, which is the report's
     until(pg, 60000, run="Object.values(window.__sv.state().chainOf)[0]?.res.answer?.nav.length === 2")
     n = S(pg, "Object.values(s.chainOf)[0].res.answer.nav[0]")

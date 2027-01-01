@@ -23,7 +23,7 @@ import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
 import { useGround, useGroundLook } from "./globe/ground";
 import { curtainByItself, useHeights, useHeightWords } from "./globe/heights";
-import { gapLine, gapText, useGaps } from "./globe/gap";
+import { gapLine, gapParts, gapText, useGaps } from "./globe/gap";
 import { underSaid } from "./globe/hidden";
 import { useTrackLines } from "./globe/lines";
 import { MeasureBox, RingTipBox } from "./globe/MapBoxes";
@@ -201,7 +201,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useModels(view, { kindOf, setpoints });
   const heights = useHeights(view, refId);
   const gaps = useGaps(view, arrived);
-  useTrackLines(view, { colors: objColors, refId, under: heights.under, lost: gaps.lost });
+  useTrackLines(view, { colors: objColors, refId, under: heights.under, lost: gaps.lost, clean });
   useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors, placesKey });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
      attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
@@ -224,7 +224,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     flyTo({ lat: g.lat, lon: g.lon, alt: o && tr ? heightAt(o, tr, i) : undefined, range: Math.max(150, Math.min(3000, 8 * Math.max(g.d, Math.abs(g.height?.max ?? 0)))), pitch: -50 });
   };
   // the gap first, then where a track does not fit the ground, then what the ground itself is
-  const notes: Note[] = [...apart.flatMap((x) => x.parts.map((text, i) => ({ key: `gap ${x.g.id} ${i}`, text, title: t("gapHint"), go: () => toGap(x), more: i > 0, strong: i === 0 }))),
+  const notes: Note[] = [...apart.flatMap((x) => x.parts.map((text, i) => ({ key: `gap ${x.g.id} ${i}`, text, more: i > 0, strong: i === 0, ...(x === apart[0] && !i ? { title: t("gapHint"), go: () => toGap(x) } : x !== apart[0] && !i ? { title: gapParts(x.g, (id) => objects.find((o) => o.id === id)?.name ?? id, t, lang)[0] } : {}) }))),
     ...(low ? [{ key: "low", text: low.text, title: t("underHint", { k: fmtDistance(low.u.doubt, lang) }), go: () => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 }) }] : []), ...useNote(view, look, notToScale)];
   usePicture(view, [gapText(apart), ...notes.filter((n) => !n.key.startsWith("gap ")).map((n) => n.text)].filter(Boolean).join(" · "));
   const { errPrim, errInfo } = useErrorSurface(view);
