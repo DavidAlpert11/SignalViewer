@@ -10,7 +10,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
-from svcore.holes import longest_step
+from svcore.holes import STEPS, longest_step
 
 HEIGHT = 10.0                         # m: a track's own height, 1 in 20 further off (a receiver without corrections)
 PARTS = 4                             # the way is looked at by quarters of a spacing
@@ -81,6 +81,12 @@ def going_on(t: np.ndarray) -> np.ndarray:
     return np.cumsum(step) if step.any() else np.arange(len(step), dtype=np.float64)
 
 
+def _beside(dt: np.ndarray) -> np.ndarray:
+    """The usual one of the three steps before each step and the three after it: where a recording goes on slower, its steps are long and no holes."""
+    near = np.lib.stride_tricks.sliding_window_view(np.pad(dt, 3, constant_values=np.nan), 7)[:, [0, 1, 2, 4, 5, 6]]
+    return np.nanmedian(near, axis=1) if len(dt) > 1 else dt
+
+
 def share(t: np.ndarray, rows: np.ndarray, there: np.ndarray) -> float:
     """How much of the track's time it is under the ground: `rows` of all its rows, `there`: where it has a place. Of the whole track, also of what nothing
     is known of (no height, the sea): what is said of it stays true. A hole in the recording is no track, neither under nor over; the time, not the
@@ -89,6 +95,6 @@ def share(t: np.ndarray, rows: np.ndarray, there: np.ndarray) -> float:
     long = np.zeros(len(t))
     long[ok] = going_on(np.asarray(t, dtype=np.float64)[ok])
     dt = np.diff(long)                                                       # (from each row to the next of the recording itself)
-    on = ok[1:] & ok[:-1] & (dt <= longest_step(long[ok]))
+    on = ok[1:] & ok[:-1] & ((dt <= longest_step(long[ok])) | (dt <= STEPS * _beside(dt)))
     whole = float(dt[on].sum())
     return float(dt[on & rows[1:] & rows[:-1]].sum()) / whole if whole > 0 else 0.0

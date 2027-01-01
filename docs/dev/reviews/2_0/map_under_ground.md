@@ -133,6 +133,8 @@ shape tells, at a few places; nothing in a recording shows it. A higher threshol
   **Known limit: the shore a lake has left** is still judged by the old level.
 - **The counts moved by that, and only by that** (with the lakes taken out again they are the old ones to the last track): at 139 m F 790 -> 777 of 810 (95.9 %, holds): 13 dives
   that were all over the Dead Sea; B 0 -> 1. Falsely 46 of 2700, 1.70 %; at 139 m 38 of 1350, 2.81 %. Nothing else changed.
+- **Known, from the last reading (Adi):** a dive across a lake's shore is cut there, so the line says less than is true (1 km over the lake and 0.5 km on land: 13.4 % real, 4.3 % said). The lakes' outlines are rough (some 48 km2 of the
+  northern Dead Sea's is land in our grid): a dive there is not said. Where most of a track could not be judged, the sentence is true as written, but does not say so.
 
 **Falsely, by how steep the way is** (flat: under 60 m from its lowest to its highest, hilly: under 300, steep: more; set c)
 

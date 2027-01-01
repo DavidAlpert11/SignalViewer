@@ -220,3 +220,11 @@ def test_the_reports_scene_says_it_and_marks_where(tmp_path):
     assert "מתחת לקרקע" in scene3d.scene_data(st, {**spec, "lang": "he"})["under"]
     fine = scene3d.scene_data(st, {**spec, "scene": {"objects": [{**spec["scene"]["objects"][0], "altRef": "agl"}]}})
     assert fine["under"] == "" and not fine["objects"][0]["low"].any() and '"low"' not in scene3d.build_html(fine, fallback_png=b"\x89PNG")
+
+
+def test_a_recording_that_goes_on_slower_has_no_holes_there():
+    t = np.r_[np.arange(0, 600, 0.1), np.arange(600, 1200, 30.0), 1200.0]
+    rows, there = (t >= 900) & (t <= 1140), np.ones(len(t), dtype=bool)
+    assert U.share(t, rows, there) == pytest.approx(0.2, abs=0.001)
+    hole = np.r_[np.arange(0, 100, 0.1), 5000.0, np.arange(9000, 9100, 0.1)]          # two holes with one sample between them: no track
+    assert U.share(hole, hole < 50, np.ones(len(hole), dtype=bool)) == pytest.approx(0.25, abs=0.002)
