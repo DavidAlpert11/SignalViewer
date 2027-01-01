@@ -17,6 +17,7 @@ import math
 import os
 import threading
 import time
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -283,7 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m6"
-LOOK_LAND = "t4"                                    # the landscape's own (app/natural.py)
+LOOK_LAND = "t5"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]
@@ -438,13 +439,45 @@ def _winding(xy: np.ndarray) -> np.ndarray:
 _WIDE = {1: 26.0, 2: 14.0, 3: 9.0, 4: 6.0}
 
 
-def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = False) -> bytes:
-    """A tile of the landscape (app/natural.py) at `size` pixels: the ground, the water by its depth, and what the data really has on
-    it - towns, rivers and roads - at the width they have on the ground."""
+def _seen(p: List[tuple], n: int, wide: float) -> List[List[tuple]]:
+    """The parts of a line that are in a picture of n x n pixels, or beside it: a river of a whole country took a second to draw."""
+    if len(p) < 2:
+        return []
+    a = np.array(p)
+    lo, hi = np.minimum(a[:-1], a[1:]), np.maximum(a[:-1], a[1:])
+    i = np.flatnonzero(((hi >= -2 * wide - 4) & (lo <= n + 2 * wide + 4)).all(axis=1))
+    return [p[j[0]:j[-1] + 2] for j in np.split(i, np.flatnonzero(np.diff(i) > 1) + 1)] if len(i) else []
+
+
+def river_wide(rank: int) -> float:
+    """A river's width on the ground as it is drawn, metres."""
+    return max(28.0, 420.0 / max(1, rank) ** 0.9)
+
+
+@dataclass
+class LandFacts:
+    """What the data has of a tile (and `P` pixels round it), before anything is drawn: app/scenery.py stands its things on the same."""
+    b: Tuple[float, float, float, float]
+    lat: np.ndarray
+    lon: np.ndarray
+    m: float                          # metres on the ground to a pixel
+    H: np.ndarray
+    known: np.ndarray                 # 1 where the heights are fine
+    whole: np.ndarray                 # land (False: the sea or a lake)
+    dry_land: np.ndarray              # land or a lake
+    lake: np.ndarray
+    to_sea: Optional[np.ndarray]      # metres from the water; None: there is none
+    town: Optional[np.ndarray]
+    outline: Optional[np.ndarray]     # inside a known outline of a town; None: none here
+    cover: Dict[str, np.ndarray]
+    stream: Optional[np.ndarray]      # how much of a pixel is a river, 0..1
+
+
+def land_facts(z: int, x: int, y: int, S: int, P: int) -> LandFacts:
     from PIL import Image, ImageDraw
     from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
     from app import natural
-    S, P = size, 56 if z < 19 else 120                                  # P: round the tile, so that nothing shows where two meet
+    _load()
     n2 = 2 ** z
     b = _tile_bounds(z, x, y)
     cols = (np.arange(-P, S + P) + 0.5) / S
@@ -480,10 +513,11 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
         whole = away + (natural.rough(gx_, gy_, 900, 501, px, 6) - 0.5) * 2.6 * bend * by_line > 0
         dry_land, lake = np.where(lake & ~whole, dry_land, whole), lake & ~whole
     to_sea = distance_transform_edt(whole) * m if not whole.all() else None
-    town = _streets(b, z, x, y, S, P)
+    town, outline = _streets(b, z, x, y, S, P), None
     if m < 2500:
         polys = _filled("ne_towns", b, z, x, y, S + 2 * P, P)
         if polys.any():
+            outline = polys
             soft = _soft(polys.astype(np.float32), min(18.0, 250.0 / m))
             town = soft if town is None else np.maximum(town, soft * (G == 0))
     X8, Y8 = np.meshgrid((x + c8) / n2 * natural.EARTH, (y + c8) / n2 * natural.EARTH)
@@ -496,6 +530,28 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
         far = 2 * min(22.0, 450.0 / m)
         cover["ice"] = np.maximum(cover.get("ice", np.zeros(H.shape, np.float32)), map_coordinates(soft, (
             r_ + (natural.rough(gx_, gy_, 1300, 511, px, 6) - 0.5) * far, c_ + (natural.rough(gx_, gy_, 1300, 521, px, 6) - 0.5) * far), order=1, mode="nearest"))
+    pad, big = (b[3] - b[1]) * 0.2, 2 * full
+    streams = Image.new("L", (big, big), 0)                        # the rivers: water, where there is land for them to run in
+    r = ImageDraw.Draw(streams)
+    for xy, _k, rank in _visible("ne_rivers", b, pad, lambda kk, rr, bx: rr <= z + 1):
+        p = [tuple(v) for v in _to_px(_winding(xy) if m < 400 else xy, z, x, y, S * 2) + 2 * P]
+        w = 2 * river_wide(rank) / m
+        for q in _seen(p, big, w):
+            r.line(q, fill=int(255 * min(1.0, 0.25 + 0.75 * w / 2.2)), width=max(1, int(round(w))), joint="curve")
+    stream = np.asarray(streams.resize((full, full), Image.Resampling.BOX), dtype=np.float32) / 255 * whole if streams.getbbox() else None
+    return LandFacts(b, lat, lon, m, H, known, whole, dry_land, lake, to_sea, town, outline, cover, stream)
+
+
+def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = False) -> bytes:
+    """A tile of the landscape (app/natural.py) at `size` pixels: the ground, the water by its depth, and what the data really has on
+    it - towns, rivers and roads - at the width they have on the ground."""
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from app import natural
+    S, P = size, 56 if z < 19 else 120                                  # P: round the tile, so that nothing shows where two meet
+    f = land_facts(z, x, y, S, P)
+    b, m, H, known, whole, dry_land, lake, to_sea, town, cover, stream = f.b, f.m, f.H, f.known, f.whole, f.dry_land, f.lake, f.to_sea, f.town, f.cover, f.stream
+    full = S + 2 * P
     # lines on a layer of their own, at twice the size: smooth, and as faint as a pixel's share of them
     big = 2 * full                                                 # (with the margin: a road beside the tile keeps its roofs off too)
     layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
@@ -512,14 +568,6 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
                     d.line(p, fill=tone(edge) + (a,), width=int(round(max(w * 1.35, w + 2.4))), joint="curve")
                 d.line(p, fill=tone(colour) + (a,), width=max(1, int(round(w))), joint="curve")
     pad = (b[3] - b[1]) * 0.2
-    streams = Image.new("L", (big, big), 0)                        # the rivers: water, where there is land for them to run in
-    r = ImageDraw.Draw(streams)
-    for xy, _k, rank in _visible("ne_rivers", b, pad, lambda kk, rr, bx: rr <= z + 1):
-        p = [tuple(v) for v in _to_px(_winding(xy) if m < 400 else xy, z, x, y, S * 2) + 2 * P]
-        w = 2 * max(28.0, 420.0 / max(1, rank) ** 0.9) / m
-        if len(p) > 1:
-            r.line(p, fill=int(255 * min(1.0, 0.25 + 0.75 * w / 2.2)), width=max(1, int(round(w))), joint="curve")
-    stream = np.asarray(streams.resize((full, full), Image.Resampling.BOX), dtype=np.float32) / 255 * whole if streams.getbbox() else None
 
     def outside(kk, rr, bx):
         cx, cy = (bx[:, 0] + bx[:, 2]) / 2, (bx[:, 1] + bx[:, 3]) / 2
@@ -689,7 +737,7 @@ def _sea_level(H: np.ndarray, lat, lon) -> np.ndarray:
     return np.where((H < 0) & ~rift, 0, H)
 
 
-def terrain_tile(z: int, x: int, y: int) -> Optional[bytes]:
+def terrain_tile(z: int, x: int, y: int, fetch: bool = True) -> Optional[bytes]:
     """Heights for the 3D view: a 65 x 65 grid (north to south, west to east, edges included) for
     tile (x, y) of level z in the geographic tiling scheme (2 x 1 tiles at level 0), float32."""
     # (any level up to 30, tiles of centimetres: beyond the grids' detail it is interpolated - the 3D view must get an
@@ -710,7 +758,7 @@ def terrain_tile(z: int, x: int, y: int) -> Optional[bytes]:
     if step_m < 5_000 and (G == 0).any():                # P5: where only the world grid had it, finer sources
         LA, LO = np.meshgrid(lat, lon, indexing="ij")
         m = G == 0
-        v = _extra_heights(LA[m].astype(np.float64), LO[m].astype(np.float64), step_m)
+        v = _extra_heights(LA[m].astype(np.float64), LO[m].astype(np.float64), step_m, fetch)
         H[m] = np.where(np.isfinite(v), v, H[m])
     return _sea_level(H, lat, lon).astype(np.float32).tobytes()
 

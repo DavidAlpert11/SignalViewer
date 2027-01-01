@@ -52,6 +52,33 @@ def terrain(z: int, x: int, y: int):
 
 
 
+class SceneryBody(BaseModel):
+    """A tile of the landscape's things, and the tracks' places near it (one every 8 m or so; null: a hole, or between two tracks)."""
+    x: int = Field(description="the tile, of the web-Mercator plane at level 15")
+    y: int
+    lat: List[Optional[float]]
+    lon: List[Optional[float]]
+    alt: List[Optional[float]] = Field(description="metres above the sea as drawn; null: not known, as if on the ground")
+    apart: float = Field(0.0, ge=0, description="metres: no place of a track is further than this from one that is sent")
+    light: bool = Field(False, description="no graphics card: fewer, and only near the track")
+    thin: float = Field(1.0, gt=0, le=1, description="a share of them: more would stand at once than the page may hold")
+    dark: bool = False
+    east: bool = Field(False, description="the sun is in the east")
+
+
+@router.post("/api/scenery", response_class=Response)
+def what_stands_there(req: SceneryBody):
+    """The made-up houses, trees and bridges of one tile of the landscape, as a binary glTF (app/scenery.py): never near a track, and never read by
+    anything that gives an answer. 204: nothing stands there. Its `extras` say where its frame is, and how many of each."""
+    from app import scenery
+    if not len(req.lat) == len(req.lon) == len(req.alt):
+        fail(400, "As many longitudes and heights as latitudes.")
+    t = scenery.around(req.x, req.y, req.lat, req.lon, req.alt, req.light, req.apart, req.thin)
+    if not len(t):
+        return Response(status_code=204)
+    return Response(content=scenery.glb(t, req.dark, req.east, req.light)[0], media_type="model/gltf-binary")
+
+
 class MapName(BaseModel):
     """A place or an airport the offline map names."""
     x: float = Field(description="longitude")
