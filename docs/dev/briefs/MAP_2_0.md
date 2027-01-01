@@ -68,3 +68,26 @@ Pictures a second: 5.1 -> 3.3 full, 13.6 -> 11.7 light (Tel Aviv).
 4. **No clearance to a building, in numbers or in words,** unless the six places show somewhere that heights are really known; then only for a building whose own height is recorded, as a decision of its own. A site file with heights can already give one. Row 2 (masts, lines) waits for a source with heights: a mast drawn at a guessed height is the invented thing this plan refuses.
 5. A check with a graphics card (the owner's computer), and the whole suite.
 
+## M7. A world by rules, wholly offline (the owner, 2027-01-01: *support an app that is entirely offline, and propose generic rules*)
+This comes BEFORE M6 and does not need it. M6's press for an area is an addition for who has the internet. "Nothing invented" of M6 is replaced by: **what is invented is drawn as a landscape, says so, keeps off the track, and is never measured.**
+
+**No data is added.** What is known everywhere already (in the package): heights, shore, lakes, rivers, main roads, outlines of towns, trees / dryness / ice / red desert every 5 km. The rules read only these, by the place's own coordinates: the same place looks the same every time, on every computer.
+
+| What | The rule |
+|---|---|
+| Bridges | a known road over a known river or inlet: a deck and piers. The crossing is real, its shape is not |
+| Towns | only inside a known outline; denser and taller to the middle, by the town's size; blocks along the known roads, then the quarter's own grid (the one `natural.py` draws, so that roofs stand on their blocks); no house on water, on a road or on a steep slope |
+| Roofs | flat where dry, pitched where wet or snowy; pale local tones, never a track's or a finding's hue |
+| Trees | as many as the cover says; palm / broad leaf / conifer by latitude, height and dryness; none above their line, in a desert, on a road; rows at fields and rivers |
+| Ground | rock on steep slopes, sand, snow above its line, fields on flat wet land, wet sand at a shore |
+| Far away | plain colour, as now: nothing stands beyond some 2 km |
+
+**What keeps it honest and the flight first:**
+1. It is the *Landscape* choice (*Map*), one press, remembered; the calm ground stays what opens. The line *Illustrated ground: houses, trees are not real* is always on the picture, also a saved one and a report's.
+2. Nothing invented stands within 30 m sideways of a track, and nothing within 150 m is higher than half the track's height above the ground there; over a takeoff, a landing and a drive the ground is clear. So no picture can show a hit or a near miss that did not happen.
+3. No number, finding, height above the ground or report reads an invented thing.
+4. Where real buildings are on this computer (M6), they replace the invented ones of that place, and the line says which is which.
+
+**The budget, before the build:** 0 MB more in the package; 60 MB in the page; 20,000 things; the calm map not touched at all (first picture, memory); in the landscape the first picture as today and the things within 2 s after it; pictures a second in the light mode at least 80 % of today's there; nothing asked of the network.
+**What can stop it:** in the pictures of eight unlike places (a dense city, a small town, a desert, a wet forest, high mountains, farm land, a coast, snow) it looks like a toy or hides the flight: then only the bridges, the trees and the ground stay.
+

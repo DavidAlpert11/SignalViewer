@@ -45,6 +45,7 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 - Everything the development needs is in GitHub, so that any AI agent can go on at any time and knows the company; everything is always backed up (2027-01-01: `AGENTS.md`, `tools/backup_work.py`).
 - **A more realistic offline map** (2027-01-01): textures, geometry, buildings, trees, bridges by rules, as in games, if it is not heavy on memory; "if you have an idea: decide, and develop" (`briefs/MAP_2_0.md`, M6).
 - **The map is general, not for one area** (2027-01-01): "an app anyone can use". No feature, and no data in the package, made for one country; he has no building heights to give.
+- **The realistic map works entirely offline, by generic rules** (2027-01-01), anywhere in the world: a download may add to it, never be needed for it (`briefs/MAP_2_0.md`, M7).
 - Windows is released as `.7z` and the Setup `.exe`; no `.zip`. (2026-12-31)
 - "Frustrating that every small change drags so many tests": the fewest checks while building, the thorough ones at the end.
 
