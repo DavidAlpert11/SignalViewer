@@ -808,6 +808,86 @@ def _widened(f: Jumps, lo: float, hi: float, line: float, size: float, asked: bo
     return lo - (soft if soft > .5 * f.dt else 0.0), max(hi, float(t[min(h, n - 1)]))
 
 
+BETTER = 2.0            # a growth must fit better by so many of its noises than every rise with a beginning: in a few samples the two are told apart by the dice
+UNSEEN = .0002          # of a growth: under this share of it nobody can say that it had not begun
+FOURTH = 1 / (4 ** .25 - 1)     # a start by the fourth power was so many times as long ago at one unit as it then takes to four of them
+
+
+def _crept(t: np.ndarray, y: np.ndarray, a: int, i: int, size: float, noise: float) -> Optional[float]:
+    """A rise whose samples before sample i were on their way to it already, faster and faster: it has no moment at which it began, and could have begun as far back as
+    it goes unseen - that moment. None: before it they stood, or held a steady course, or settled."""
+    v = y[a:max(a, i + 1)] * (1.0 if size > 0 else -1.0)
+    if len(v) < 4:
+        return None
+    unit = max(noise, .3 * digit_of(y[a:i + 1]), 1e-7 * abs(size))
+    m = 1
+    while len(v) >= 4 * m:
+        # the means of m samples each, the last one at i
+        k = len(v) // m
+        s = v[len(v) - k * m:].reshape(k, m).mean(1)
+        g, hair = np.diff(s), 4 * unit * np.sqrt(2 / m)
+        if len(g) >= 2 and g[-2] > hair and g[-1] - g[-2] > max(hair * np.sqrt(3), .15 * g[-2]):
+            still = np.flatnonzero(g <= .625 * hair)
+            first = int(still[-1]) + 1 if len(still) else 0                # the last of these means that was not on its way
+            if k - 1 - first >= 3:
+                up, u = s[first:] - s[first], hair
+                t_ = t[a + len(v) - k * m:i + 1].reshape(k, m).mean(1)[first:]
+                one, four = (int(np.argmax(up > x * u)) for x in (1, 4))
+                back = FOURTH * float(t_[four] - t_[one]) if up[-1] > 4 * u else 0.0
+                return float(min(t_[0], t_[one] - back))
+        m *= 2
+    return None
+
+
+def _turned(t: np.ndarray, y: np.ndarray, left: int, i: int, size: float, noise: float) -> Optional[float]:
+    """A rise that follows upon a fall, with no stand between them: it began where the fall ended, as early as the noise lets that be. None: it fell not, or stood in between."""
+    v = y[left:max(left, i + 1)] * (1.0 if size > 0 else -1.0)
+    m = 3 if noise > 1e-7 * abs(size) else 1
+    if len(v) < m + 2:
+        return None
+    s = np.convolve(v, np.ones(m) / m, "valid")
+    e, hair = int(np.argmin(s)), 3 * noise / np.sqrt(m)
+    falls = np.flatnonzero(s[:e] > s[e] + max(hair, 1e-7 * abs(size)))
+    if not len(falls) or s[:e].max() - s[e] < 2 * hair or i - left - int(falls[-1]) > FEW + m:
+        return None
+    return float(t[left + int(falls[-1]) + 1])
+
+
+def _grew(t: np.ndarray, y: np.ndarray, start: float, end: float, size: float, own: float, well: bool = False) -> Optional[float]:
+    """The same asked of the rise itself, where noise hides what came before it: a growth (a logistic, whose beginning is an exponential) tells it better than any rise that
+    has a beginning. The moment at which `UNSEEN` of it was behind. well: and it is a growth, to its noise."""
+    n = int(np.searchsorted(t, start + .75 * (end - start), "right"))
+    x, v = t[:n], y[:n] * (1.0 if size > 0 else -1.0)
+    k = max(1, n // 120)
+    if k > 1:
+        r = n // k * k
+        x, v = x[n - r:].reshape(-1, k).mean(1), v[n - r:].reshape(-1, k).mean(1)
+    if len(x) < 8:
+        return None
+    line, v0 = max(end - start, float(x[1] - x[0])), v - v.mean()
+    total = float(v0 @ v0)
+
+    def best(w: np.ndarray) -> Tuple[float, int, np.ndarray]:
+        ww, wv = (w * w).sum(1) - w.sum(1) ** 2 / len(x), w @ v0
+        with np.errstate(all="ignore"):
+            high = np.where((ww > 1e-12) & (wv > 0), wv / ww, 0.0)
+        err = total - high * wv
+        q = int(np.argmin(err))
+        return float(err[q]), q, high
+    a = np.linspace(start - 1.3 * line, start + .6 * line, 60)
+    on = np.maximum(x[None, :] - a[:, None], 0) / line
+    starts = min(best(on ** p)[0] for p in (1, 2, 3))
+    A, R = (z.ravel() for z in np.meshgrid(a, line * np.linspace(.6, 3, 16), indexing="ij"))
+    starts = min(starts, best(_soft(np.clip((x[None, :] - A[:, None]) / R[:, None], 0, 1)))[0])
+    C, tau = (z.ravel() for z in np.meshgrid(np.linspace(start + .2 * line, end + line, 24), line * np.geomspace(.06, .8, 24), indexing="ij"))
+    w = 1 / (1 + np.exp(np.clip(-(x[None, :] - C[:, None]) / tau[:, None], -500, 500)))
+    grown, q, high = best(w)
+    free = max(1, len(x) - 4)
+    if starts - grown < BETTER * own / k or well and grown > own / k * (free + 3 * np.sqrt(2 * free) + 3):
+        return None
+    return float(C[q] - tau[q] * np.log(max(1.5, high[q] / (UNSEEN * abs(size)))))
+
+
 @dataclass
 class _Rise:
     """What is known of a rise before its beginning is asked for: its samples lie between `left` and `right`; x: the times of the window looked at, from sample s0 and from t0 on."""
@@ -862,6 +942,23 @@ def _asked(f: Jumps, r: _Rise, start: float, lo: float, hi: float, i: int):
     return own_ is not None, moving, start, lo, hi, i
 
 
+def _unseen(f: Jumps, r: _Rise, i: int, start: float, lo: float, level: float) -> float:
+    """What has no clear start could have begun as far back as it goes unseen: the earliest it may have been, `lo` if nothing says so."""
+    t, y, j, end, k = f.t, f.y, r.j, r.end + r.t0, r.k
+    near, a = int(np.searchsorted(t, lo, "right")) - 1, max(r.before_it, i - r.far)
+    b = max(a, i - 4 * (j - i))
+    got = [_crept(t, y, a, near, r.size, f.noise), _grew(t[b:r.right], y[b:r.right], start, end, r.size, r.own), _turned(t, y, r.left, near, r.size, f.noise)]
+    # (noise may have let it be seen in pieces: then all of them together are asked too)
+    q = k
+    while q and k - q < 6 and f.up[q - 1] == f.up[k] and not f.up_for[q - 1] and f.first[q] - f.last[q - 1] <= 4 * max(f.win[q], f.win[q - 1]):
+        q -= 1
+    if q < k:
+        c = max(0, int(f.first[q] - f.win[q]))
+        b = max(int(f.last[q - 1]) if q else 0, c - 4 * (j - c))
+        got.append(_grew(t[b:r.right], y[b:r.right], float(t[c]), end, level + r.size - float(y[c]), r.own, True))
+    return min([lo, *(x for x in got if x is not None)])
+
+
 def _seen(f: Jumps, r: _Rise, asked: bool, moving: bool, level: float, start: float, lo: float, hi: float, i: int) -> Tuple[float, float, float, int]:
     """(when it began, surely not before, surely by then, its first sample) held against the samples themselves."""
     t, y, n = f.t, f.y, len(f.t)
@@ -884,6 +981,8 @@ def _seen(f: Jumps, r: _Rise, asked: bool, moving: bool, level: float, start: fl
     if d and not lo - 1e-9 <= float(t[d]) - t0 <= hi + 1e-9:
         i, start = d, float(t[d]) - t0
         lo, hi = float(t[d - 1]) - t0, start
+    elif not d:
+        lo = min(lo, _unseen(f, r, i, start + t0, lo + t0, level) - t0)
     # with hardly anything of the recording before it, its level is not known, and so not when it left it either
     if left == 0 and int(np.searchsorted(t, lo + t0)) < max(FEW, (j - i) // 2):
         lo = min(lo, float(t[0]) - t0)

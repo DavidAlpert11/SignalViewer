@@ -27,7 +27,7 @@ def stands(r):
     return {x["name"]: (g, x) for g in H.GROUPS for x in r[g]}
 
 
-def fit_at(y, k=K, near=3):
+def fit_at(y, k=K):
     """The jump seen nearest to sample k."""
     f = J.find(T, y)
     return f.fit(min((q for q in range(len(f)) if f.fit(q)), key=lambda q: abs(f.fit(q).t - T[k])))
@@ -234,3 +234,33 @@ def test_a_change_that_may_be_in_the_jumps_moment_does_not_hide_the_one_that_was
         assert min([x["rel"], *(a["rel"] for a in x["also"])]) < -.1        # (its slow move may truly begin before the jump as well, and then the nearer one leads)
         both += "cannotTell" in [a["group"] for a in x["also"]]
     assert both >= 6                                                       # both are told (0.27 s before, the two are often seen as one rise)
+
+
+@pytest.mark.parametrize("name", [n for n in W.MORE if "growth" in n])
+def test_a_growth_with_no_clear_start_could_have_begun_before_it_is_seen(name):
+    """(a third of a logistic was behind the early edge of its band, and what stepped at a tenth of it was told as before it)"""
+    wrong = [(seed, bad) for seed in range(40) if (bad := W.judge(*asked(W.MORE[name][0], seed))[0])]
+    assert len(wrong) <= 1, wrong
+
+
+@pytest.mark.parametrize("noise", (0, .01))
+def test_a_growth_of_another_form_too(noise):
+    """(what is fitted is a logistic; what is seen, that it goes faster and faster, is asked of any)"""
+    r, z = np.random.default_rng(2), (T - 60) / 1.5
+    for y in (np.exp(-np.exp(-np.clip(z, -6, 99))), np.tanh(z) / 2 + .5, 1 / np.sqrt(1 + np.exp(-2 * np.clip(z, -99, 99)))):
+        x = fit_at(np.round(100 * y + 100 * noise * r.normal(size=len(T)), 3))
+        assert np.interp(x.lo, T, y) < .01
+
+
+def test_a_rise_that_follows_upon_a_fall_began_where_the_fall_ended():
+    """(a roll that swings back: the bottom at 206.9, and the band of its way up from 207.09)"""
+    n, out = np.arange(len(T)), 0
+    for seed in range(20):
+        fall, up = np.clip((n - K + 12) / 12, 0, 1), np.clip((n - K) / 30, 0, 1)
+        y = -4 * fall + 8 * up ** 2 + np.random.default_rng(seed).normal(0, .15, len(T))
+        x = fit_at(y, K + 8)
+        out += not (x.size < 0 or x.lo <= 60 <= x.hi)
+    assert out <= 1
+    # ... and one that stood in between began when it left
+    y = -4.0 * (n >= K - 40) + 8 * np.clip((n - K) / 30, 0, 1) + np.random.default_rng(1).normal(0, .15, len(T))
+    assert fit_at(y, K + 2).lo > 59

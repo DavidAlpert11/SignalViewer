@@ -120,8 +120,9 @@ def test_what_is_offered_is_never_inside_what_was_asked():
 def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
     """The roll's ten jumps of one kind, and the mode's entries as written: with it (within a sample of 0.04 s) at 34.372, before it (inside the 1 s looked
     back) once more. At 177.412 the roll's start is known only to 177.3 .. 177.412, where an entry stands: it cannot be told, and neither tally takes it."""
-    # (the first sample that has moved, read raw: 60.732 is -5.08, -4.47, -4.76, -4.32, -4.08, -3.62 from 60.77 on, a climb that began long before the 60.972 that was told; 152.172 is
-    # 1.08 as its two before it and 152.212 is 6.68; at 207.092 it is the sample before the first that is off: -2.22, then -1.57)
+    # (the first sample that has moved, read raw: 152.172 is 1.08 as its two before it and 152.212 is 6.68. At 207.092 it is the sample before the first that is off, -2.22, then -1.57;
+    # but the roll had just swung down to -2.46 at 206.93, in the sample in which its command turns, and so its band has to begin there or before. The climb near 60.7 has no
+    # moment to be told by, -5.53 at 60.57 and then up with a noise of 0.25: that it is there is asked, not when)
     jumps = [34.372, 44.412, 60.732, 80.972, 103.372, 129.252, 152.212, 177.412, 202.972, 207.092]
     st, rid = opened(COPTER)
     entries = [float(t) for t in st._source().signal(f"{rid}/MODE.Mode")[0]][1:]
@@ -129,7 +130,10 @@ def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
     assert [t for t in jumps if any(abs(e - t) <= .05 for e in entries)] == [34.372, 177.412]       # (raw: -1.36 at 177.372, 0.18 at 177.412)
     assert [t for t in jumps if any(t - 1 <= e < t - .05 for e in entries)] == [60.732]
     r = ask(COPTER, "ATT.Roll [deg]", 34, 35)
-    assert [x["t"] for x in r["others"]["jumps"]] == pytest.approx(jumps)
+    told = r["others"]["jumps"]
+    assert [x["t"] for x in told if abs(x["t"] - 60.7) > 1] == pytest.approx([t for t in jumps if t != 60.732]) and len(told) == len(jumps)
+    assert told[2]["lo"] < 61 and told[2]["hi"] > 60.5
+    assert told[-1]["lo"] <= 206.932 and told[-1]["hi"] >= 207.132
     c = next(x for x in r["with"] if x["name"] == "MODE.Mode")["count"]
     assert (c["n"], c["k"], c["same"], c["either"]) == (10, 1, 1, 2)
     assert (r["short"]["said"], r["short"]["none"]) == ("withFew", 8)
