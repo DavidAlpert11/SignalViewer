@@ -277,10 +277,13 @@ def frames(pg, n=2):
 
 
 def camera_rests(pg, timeout=60000):
-    """The 3D map's camera is where it was a quarter of a second ago: a flight to an object, a side or "everything" has ended."""
-    pg.evaluate("window.__camWas = null")
-    pg.wait_for_function("""() => { const c = window.__svGlobe.widget.camera, at = [c.positionWC.x, c.positionWC.y, c.positionWC.z, c.heading, c.pitch].map((v) => v.toFixed(3)).join();
-        const was = window.__camWas; window.__camWas = at; return was === at; }""", polling=250, timeout=timeout)
+    """The 3D map's camera is where it was a quarter of a second and two pictures ago, and no flight is on: a flight to an object, a side or
+    "everything" has ended. (By the clock alone two looks fell between two pictures of a busy computer, in the middle of a flight.)"""
+    pg.evaluate("""() => { const r = window.__camRest = { n: 0, was: null, at: -9, on: true }; const f = () => { if (r.on) { r.n++; requestAnimationFrame(f); } }; requestAnimationFrame(f); }""")
+    pg.wait_for_function("""() => { const r = window.__camRest, { scene, camera: c } = window.__svGlobe.widget;
+        if (r.n < r.at + 2) return false;
+        const at = [c.positionWC.x, c.positionWC.y, c.positionWC.z, c.heading, c.pitch].map((v) => v.toFixed(3)).join(), same = r.was === at && scene.tweens.length === 0;
+        r.was = at; r.at = r.n; if (same) r.on = false; return same; }""", polling=250, timeout=timeout)
 
 
 def until(pg, js, arg=None, timeout=10000, every=200):

@@ -11,6 +11,7 @@ import { depthOf, sideOf, sideRange } from "../../relief";
 import { actions, useApp, type MapObject } from "../../store";
 import { pathThin } from "../../thin";
 import { fitRange, heightAt, reducedMotion, terrainAt, type Track3 } from "../globe3dParts";
+import { arrive, fly } from "./flight";
 import { sitAt } from "./follow";
 import type { GlobeView, Seen } from "./view";
 
@@ -29,12 +30,14 @@ export function useFlights({ cz, widgetRef, live, plot }: GlobeView) {
     const rad = cz.Math.toRadians;
     if (to.range === 0 && to.heading !== undefined) {
       // a saved view: the camera where it was, looking where it looked
-      w.camera.flyTo({ destination: cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation: { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 }, duration });
+      const destination = cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation = { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 };
+      fly(live, w.camera, duration, (f) => w.camera.flyTo({ ...f, destination, orientation }));
     } else {
       const h = to.alt ?? terrainAt(cz, w, to.lat, to.lon) ?? 0;
       const s = live.scene, around = s.size > 0 && s.near(to) ? Math.min(1500, Math.max(20, 1.2 * s.size)) : 1500;      // INS-L: a small site's place from near by
-      w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1), { duration,
-        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around) });
+      const at = new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1);
+      const offset = new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around);
+      fly(live, w.camera, duration, (f) => w.camera.flyToBoundingSphere(at, { ...f, offset }));
     }
     (window as unknown as { __svFly?: FlyTarget }).__svFly = to;          // for tests
     w.scene.requestRender();
@@ -85,9 +88,9 @@ export function useFit(v: GlobeView, placesKey: string) {
     const paper = plot.ground === "grid" && !plot.relief;
     if (paper && !live.fitFlies) live.seen = "above";
     const above = live.seen === "above";
-    w.camera.flyToBoundingSphere(bs, { duration: live.fitFlies && !reducedMotion() ? 1.2 : 0,
-      offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
-        above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
+    const offset = new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
+      above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side)));
+    fly(live, w.camera, live.fitFlies && !reducedMotion() ? 1.2 : 0, (f) => w.camera.flyToBoundingSphere(bs, { ...f, offset }));
     scene3.current.fitted = live.framed = true;
     fitView.current = cz.Matrix4.clone(w.camera.viewMatrix);
     live.fitFlies = true;                              // P9: every later Fit flies there
@@ -160,6 +163,7 @@ export function useCameraKeys(v: GlobeView, { above, level, refit, setChosen }: 
   const zoom3d = (dir: 1 | -1) => {
     const w = widgetRef.current, cz0 = cz;
     if (!w || !cz0) return;
+    arrive(v);
     const fs = plot.followObject ? scene3.current.drawn.get(plot.followObject) : undefined;
     const c = w.camera, h = c.positionCartographic?.height ?? 1000;
     const d = fs && fs.label ? cz0.Cartesian3.distance(c.positionWC, fs.label.position) : h;
@@ -175,6 +179,7 @@ export function useCameraKeys(v: GlobeView, { above, level, refit, setChosen }: 
     const w = widgetRef.current, k = keyOf(e), kl = k, cur = pairOf(plot);          // KB-1: the same keys on a Hebrew layout
     const arrow = !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown");
     if (arrow && w && cz) {
+      arrive(v);
       const c = w.camera;
       if (plot.followObject) {
         // orbiting the object: the camera going right turns the look left; going down turns it up
