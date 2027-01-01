@@ -13,8 +13,8 @@ import type { GlobeView } from "./view";
 
 const NONE: GapsAnswer = { gaps: [], lost: {} };
 
-/** Asked beside the map: nothing of it waits for the answer. What was said of another pair, or of tracks read anew, is not said while the answer is on its way. */
-export function useGaps({ plot, objects, tracks }: Pick<GlobeView, "plot" | "objects" | "tracks">): GapsAnswer {
+/** Asked once the first picture is there (`arrived`): over a million samples the work of it held the picture back by half a second. What was said of another pair, or of tracks read anew, is not said while the answer is on its way. */
+export function useGaps({ plot, objects, tracks }: Pick<GlobeView, "plot" | "objects" | "tracks">, arrived: boolean): GapsAnswer {
   const runs = useApp((s) => s.runs), streaming = useApp((s) => s.streaming), [got, setGot] = useState({ r: NONE, of: "" });
   const pair = pairOf(plot), paper = plot.ground === "grid" && !plot.relief, compared = plot.relPlace ? null : pair.secondary;
   const ask = objects.filter((o) => tracks[o.id] && !o.aim).map((o) => ({ id: o.id, run: recordingOf(o.lat, runs) ?? "", name: o.name, lat: o.lat, lon: o.lon, alt: o.alt ?? null, altRef: o.altRef ?? null, cls: o.cls ?? null }));
@@ -23,13 +23,13 @@ export function useGaps({ plot, objects, tracks }: Pick<GlobeView, "plot" | "obj
   if (now.length !== was.current.of.length || now.some((t, i) => t !== was.current.of[i])) was.current = { of: now, n: was.current.n + 1 };
   const same = JSON.stringify([ask, pair.primary, compared, paper, chosen]), key = `${was.current.n} ${same}`, any = ask.length > 1 || ask.some((o) => o.cls === "navigation");
   useEffect(() => {
-    if (!any) return;
+    if (!any || !arrived) return;
     let alive = true;
     const go = () => void api.trackGaps({ objects: ask, reference: pair.primary, compared, paper }).then((r) => { if (alive) setGot({ r: r.gaps.length || Object.keys(r.lost).length ? r : NONE, of: key }); }).catch(() => {});      // (none: the map as it was)
     const later = window.setTimeout(go, streaming ? 1500 : 0);          // (a recording that comes in: when it rests, not with every sample)
     return () => { alive = false; window.clearTimeout(later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, any, streaming]);
+  }, [key, any, arrived, streaming]);
   return any && gapHolds(got.of, key, streaming) ? got.r : NONE;
 }
 

@@ -83,3 +83,40 @@ Two tracks of 3,000 samples: at most 50 ms. A million samples: at most 1 s. Aske
 - **Changed after seed 1:** at the ends of a track a gap seconds wide was called wild; a lap later explained a shift as well; a wild sample outside the shared time was not said.
   A first start on seed 2 was stopped before it had written anything: a test had found one wild sample counted as two.
 - **Not made:** heights with a receiver as the reference, noise that grows, a clock that runs at another rate.
+
+---
+# Stage 2 (2027-01-01)
+**One rule for all:** the wild samples are taken out in `reference.compare` itself (`svcore/wild.py`), so the run's line, the list, the report and the map say one number and the same clause beside it.
+`tools/measure_track_gap.py made --seed 2` after the move, only to see whether a count moved: none did. `same`: 26 solutions, 0 differ.
+
+**Numbers that changed** (every example with a position, its run line, list and Story, before and after; raw = as recorded):
+| | Was | Is | Raw |
+|---|---|---|---|
+| Story, `bridge_inspection/field_test`, gps | 24.5 m north-east, 323.1 s (inside a hole) | 3.4 m east, 370.6 s | 3.37 |
+| Story, `bridge_inspection/sim_run`, gps | 1.6 m south, 405.5 s (inside a hole) | 1.6 m east, 276.1 s | 1.58 |
+| Story, `report_demo/mission_gust`, gps | 6.0 m east, 154.3 s (inside a hole) | 4.8 m west, 96.5 s | 4.75 |
+| Story, `gnc_end_to_end/mission_run`, gps | 11.2 m south-west | 6.2 m south-west (its delay taken out, and that is said) | 11.2 |
+| Story, last digit: `mc_01` ins 7.9 -> 8.0, `mission_run` ekf 10.4 -> 10.3, `mission_ref` gps 4.7 -> 4.8 | | the app's own metres | 7.95, 10.3, 4.75 |
+| Two vehicles in one recording (made) | wing.nav 2223 m off lead.truth | 4.99 m off wing.truth | 4.99 |
+No run line, list or navigation number of an example changed.
+
+**Two vehicles:** by their names (`wing.nav`, `wing.truth`), else the nearest of the references that are 100 m and more apart most of the time; a receiver the same way where there is no truth; what a person
+chose holds for all. Not done: the report's plots of *the sensors against the navigation* still draw every receiver beside the first solution.
+
+**Too sparse a reference:** the line says *where {ref} has samples close enough: 10 % of the time*. It is said also under a quarter: the number is true where it was read, the run's line says it too, and whoever
+reads *10 %* looks for himself; no line at all would look like no gap. The miss in the table stays.
+
+**`reference._own_delay`, not changed here:** it takes out the delay (0 - 1 s, steps of 0.05) that makes the median distance a fifth smaller or more. On the 600 tracks of row A, none of them late, it found one in
+3 (0.05, 0.05 and 0.35 s), and the number moved by -2.3, -2.0 and +2.4 m. It is said each time (*its delay of 0.05 s taken out*).
+
+**The first picture** (software drawing, a loaded machine; the two sides in turn; median, s):
+| | main | this |
+|---|---|---|
+| one track, 3,000 samples, 6 runs each | 4.79 | 4.58 |
+| two tracks, 3,000, 6 each | 5.16 | 5.22 |
+| two tracks, a million, 6 and 12 each | 4.68, 4.63 | **5.03, 5.19** |
+| the same, the question asked only once the picture is there: 12 each | 5.39 | **6.25** |
+| ... and 10 each, with a third side that never asks (6.01) | 5.76 | 5.50 |
+Single runs differ by 2 s and more, so half a second cannot be told here. The question is sent after the first picture, so its work (1.5 s over a million samples) is not in it. One track that is no navigation asks nothing.
+
+**Later:** the filter's own sigma as a soft band (*the filter's own 1 sigma*), where the recording has it.

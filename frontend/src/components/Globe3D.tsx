@@ -199,7 +199,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
   const heights = useHeights(view, refId);
-  const gaps = useGaps(view);
+  const gaps = useGaps(view, arrived);
   useTrackLines(view, { colors: objColors, refId, under: heights.under, lost: gaps.lost });
   useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors, placesKey });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
