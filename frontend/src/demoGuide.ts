@@ -4,6 +4,7 @@
    user". A demo is a short list of steps: each says what is on screen and what to do next, its button does that one
    thing, and the line moves to the next step; *Show the result* does every step left at once.
    UI only: the line is not saved; it goes when closed, when its files close or when another demo opens. */
+import { readReport } from "./reportLook";
 import { api, type ExampleId } from "./api";
 import { actions, rangeKey, useApp, type AppState } from "./store";
 import { translate, type TKey } from "./i18n";
@@ -45,7 +46,7 @@ interface Demo {
   area?: "sweeps";
 }
 
-const panel = (p: "compare" | "log" | "report") => () => useApp.setState({ panel: p });
+const panel = (p: "compare" | "log" | "report") => () => { if (p === "report") readReport(); useApp.setState({ panel: p }); };   // (an example is read)
 const isOpen = (p: AppState["panel"]) => (s: AppState) => s.panel === p;
 /** the steps that open a panel: the button opens it; opened from the rail, the line moves on as well */
 const open = (text: TKey, act: TKey, p: "compare" | "log"): Step => ({ text, act, go: panel(p), done: isOpen(p) });
@@ -119,7 +120,7 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   bridgeInspection: { steps: [
     { text: "demoBridge1", act: "demoBridgeSiteAct", go: showTheSite, done: (s) => (s.ws.places ?? []).some((p) => !!p.model) },
     { text: "demoBridge2", ...play },
-    { text: "demoBridge3", act: "demoReportAct", go: () => { if (useApp.getState().playing) actions.togglePlay(); useApp.setState({ panel: "report" }); }, done: isOpen("report") },
+    { text: "demoBridge3", act: "demoReportAct", go: () => { if (useApp.getState().playing) actions.togglePlay(); panel("report")(); }, done: isOpen("report") },
   ], done: "demoBridgeDone" },
   // the lecture: play the flight on the map, then the report
   ballistics: { steps: [
@@ -132,7 +133,7 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoInvestigate1", act: "demoInvestigate1Act", go: () => { showTab(1); cursorsOnFirstBump(); openWhatChanged({ a: 38.4, b: 39.3 }); }, done: (s) => !!s.whatChanged },
     { text: "demoInvestigate2", act: "demoInvestigate2Act", go: () => useApp.setState({ panel: "investigate", matrixOpen: true }), done: (s) => s.matrixOpen },
     // the matrix is a dialog over the line: the report comes with it closed
-    { text: "demoInvestigate3", act: "demoReportAct", go: () => useApp.setState({ matrixOpen: false, panel: "report" }), done: isOpen("report") },
+    { text: "demoInvestigate3", act: "demoReportAct", go: () => { useApp.setState({ matrixOpen: false }); panel("report")(); }, done: isOpen("report") },
   ], done: "demoInvestigateDone" },
   // IV5: two runs, one parameter changed - where did they part (What changed's second mode), then the first on the plots
   paramChange: { steps: [
@@ -181,11 +182,11 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   ], done: "demoReportDone" },
   sweepTable: { area: "sweeps", steps: [
     { text: "demoSweep1", act: "demoSweep1Act", go: () => sweepView({ step: "results", center: "across" }), sweepsDone: (s) => s.studies[s.active]?.view.center === "across" },
-    { text: "demoSweep2", act: "demoSweepReportAct", go: async () => (await import("./sweeps/reportPart")).putInReport() },
+    { text: "demoSweep2", act: "demoSweepReportAct", go: async () => { readReport(); await (await import("./sweeps/reportPart")).putInReport(); } },
   ], done: "demoSweepDone" },
   sweepAssumptions: { area: "sweeps", steps: [
     { text: "demoAssume1", act: "demoAssume1Act", go: () => sweepView({ step: "raw", mode: "sets" }), sweepsDone: (s) => s.studies[s.active]?.view.step === "raw" },
-    { text: "demoAssume2", act: "demoSweepReportAct", go: async () => { await sweepView({ step: "results", center: "across" }); await (await import("./sweeps/reportPart")).putAcrossInReport(); } },
+    { text: "demoAssume2", act: "demoSweepReportAct", go: async () => { await sweepView({ step: "results", center: "across" }); readReport(); await (await import("./sweeps/reportPart")).putAcrossInReport(); } },
   ], done: "demoAssumeDone" },
   // FR5: a folder of flights as a table, its worst flight opened as a recording, then a Monte-Carlo folder the same way
   folderOfFlights: { area: "sweeps", steps: [

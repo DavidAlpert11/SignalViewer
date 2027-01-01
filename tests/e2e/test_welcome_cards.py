@@ -13,7 +13,7 @@ import json
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, pg, open_example  # noqa: E402,F401
+from test_features import edit_report, S, env, pg, open_example  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 
@@ -575,7 +575,7 @@ def test_the_report_is_read_kept_as_a_template_and_takes_a_sweeps_table(pg):
     assert "[[sweep" not in doc
     _next(pg, "Open the report")
     pg.wait_for_selector(".rd .demo-guide[data-step='2'] .demo-next")
-    pg.wait_for_selector(".rd .rd-text")
+    edit_report(pg)                                                     # read first; the library is beside the editor
     preview_has(pg, "The mission and its verdict", "What changed between the runs", 'class="plot"')
     _next(pg, "Keep as my template…")
     pg.locator(".dialog input").fill("My mission")

@@ -7,15 +7,7 @@ standing words: `OWNER.md`. The task IDs and the open tasks: `ROADMAP.md`. What 
 1.65's start, the full log): `git show 087c21c:docs/dev/TASKS.md`. Older: `git show bd6f0535:docs/dev/TASKS.md` (before 2026-12-27),
 `1b2888ef` (before 2026-12-11; also `docs/dev/SPEC_1_38.md`), `4f514f27` (1.29.1 - 1.32.0), `7b16eef` (up to 1.29.0; also removed planning files), `6477fd8` (up to 1.28.0).
 
-**Starting a new session** - paste this, with the task in the last line:
-
-> You are working on Signal Viewer (repo davidalpert11/signalviewer, branch main). Read CLAUDE.md and follow it,
-> then `docs/dev/TASKS.md` (Current state, Open specs). The owner writes in Hebrew - answer him in Hebrew. Do not
-> change the version unless he asks for a release. Work one task at a time; after each, run the checks and the
-> relevant e2e, update CHANGELOG (user-facing), ROADMAP and TASKS, and commit small. With push access, push each
-> finished task to main at once, then verify and fix forward (CLAUDE.md "Publishing"); without it, one patch
-> (skill `sv-patch`). End with a short summary in Hebrew of what changed and why, and how to see it.
-> Task: …
+**Starting a new session:** `/AGENTS.md` is the way in for any agent or developer. To go on as the manager of the company: `/sv-company`, or the line *המשך כמנכ"ל Signal Viewer לפי sv-company*. For one task alone: *read AGENTS.md and CLAUDE.md, then do: ...*.
 
 **Keep this file short**: "Current state", the open lines, a Log line. A finished item leaves (git keeps it).
 

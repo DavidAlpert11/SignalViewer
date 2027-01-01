@@ -1,6 +1,7 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
    out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - a gallery filtered by area
    takes the main column (FD-1: the ways into Sweeps are one line under it); where you left off is a compact list beside it. */
+import { forgetEditing } from "../reportLook";
 import { marked } from "../i18n/drawn";
 import { unfold } from "../fewer";
 import { useEffect, useState } from "react";
@@ -178,7 +179,7 @@ export default function Welcome() {
     useApp.setState({ startOpen: false });
     if (x.kind === "file") openPaths([x.path]);
     else {
-      try { const r = await api.loadSession(x.path); await applyState(r.state, { announce: true }); useApp.setState({ sessionPath: x.path }); }
+      try { const r = await api.loadSession(x.path); await applyState(r.state, { announce: true }); forgetEditing(); useApp.setState({ sessionPath: x.path }); }
       catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
     }
   };

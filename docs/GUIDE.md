@@ -1130,7 +1130,8 @@ each with its shortcut.
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
-the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
+the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview (a written report - from an example, a session, a ready report - opens
+in *Preview*, to be read; *Write* or *Both* is its editor, and stays as you left it), one save control: *Save as HTML*, every other format in
 *PDF, Word… ▾* beside it, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
@@ -1142,8 +1143,8 @@ step by step, each with *Do it* (the same tasks are rows in Ctrl+K), *What's new
 version (it opens by itself once after an update; *Updated to X* links to it), and the user guide (F1) has a search
 box. With two lines or more selected (Ctrl+click the legend chips or the signal list) the plot bar shows
 *N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
-used says why next to it. Short tips appear once the first time you do something that has a next step (select two
-lines, measure a span, open a second file); *Settings → Show the tips again* brings them back.
+used says why next to it. A note is said once when something you knew has moved, and before the map fetches a real
+photo; *Settings → Show the tips again* brings them back.
 
 **The menus.** Every right-click menu is a few groups with headings and at most a dozen rows; the rest is one hover
 away (a row with › opens its own list). A **line's chip**: *Find ▸* (above / below a value, rises, changes, missing
