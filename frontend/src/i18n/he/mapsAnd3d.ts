@@ -29,7 +29,6 @@ export const he: typeof en = {
   mapReadoutGround: "קרקע", terrainCoarse: "קרקע גסה, {d}", terrainOver: "מעל קרקע גסה ({d}), בקירוב",
   nearTown: "ליד {town} ({d})",
   notToScale: "הכלים לא בקנה מידה",
-  standsNone: "בניינים, שום גובה אינו ידוע", standsSome: "בניינים, {n} מתוך {all} בלי גובה ידוע", standsNear: "הבניינים הקרובים, שום גובה אינו ידוע", standsNearSome: "הבניינים הקרובים, {n} מתוך {all} בלי גובה ידוע",
   drawnGround: "קרקע מאוירת: הבתים, הרחובות, השדות והעצים אינם אמיתיים",
   mapReadoutFrom: "מ-{name}",
   g3CamFreeHint: "להזיז את התצוגה בעצמכם",

@@ -38,7 +38,7 @@ import { usePlacesDrawn } from "./globe/places";
 import { usePointer } from "./globe/pointer";
 import { useRelief } from "./globe/relief";
 import { useRunMark } from "./globe/runMark";
-import { type Stands, useStands } from "./globe/stands";
+import { useScenery } from "./globe/scenery";
 import { referenceOf, useKinds, useTrackColors, useTracks } from "./globe/tracks";
 import { useVectorArrows } from "./globe/vectors";
 import { type GlobeParts, type GlobeView, type Live, newLive, noParts } from "./globe/view";
@@ -110,7 +110,7 @@ function useModes({ plot, objects }: Pick<GlobeView, "plot" | "objects">, refId:
 }
 
 /** What must be said on the picture itself: a drawn ground, vehicles larger than they are, the town it is near when none is in it. */
-function useNote({ objects, tracks, lightMode }: GlobeView, look: ReturnType<typeof useGroundLook>, notToScale: boolean, stands: Stands | null): string {
+function useNote({ objects, tracks }: GlobeView, look: ReturnType<typeof useGroundLook>, notToScale: boolean): string {
   const t = useT(), lang = useApp((s) => s.lang), { plain, unnamed, mapPlaces, drawnGround } = look;
   const near = useMemo(() => {
     const tr = plain || !unnamed || !mapPlaces ? undefined : objects.map((o) => tracks[o.id]).find((x) => x?.t.length);
@@ -119,10 +119,7 @@ function useNote({ objects, tracks, lightMode }: GlobeView, look: ReturnType<typ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracks, unnamed, mapPlaces, lang, plain]);
   const guessed = objects.some((o) => o.altGuess && !o.aim);
-  const usual = stands ? stands.buildings - stands.known : 0;
-  const few = lightMode || !!stands?.left, none = usual === stands?.buildings;
-  const houses = usual ? t(none ? (few ? "standsNear" : "standsNone") : few ? "standsNearSome" : "standsSome", { n: usual.toLocaleString("en"), all: stands!.buildings.toLocaleString("en") }) : "";
-  return [near, houses, guessed ? t("hGuessNote") : "", drawnGround ? t("drawnGround") : "", notToScale ? t("notToScale") : ""].filter(Boolean).join(" · ");
+  return [near, guessed ? t("hGuessNote") : "", drawnGround ? t("drawnGround") : "", notToScale ? t("notToScale") : ""].filter(Boolean).join(" · ");
 }
 
 /** N7: an object made the primary (or the secondary) - shared with the tab's map. */
@@ -198,7 +195,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
   useTrackLines(view, { colors: objColors, refId });
-  const stands = useStands(view, { base: look.base, arrived, colors: objColors });
+  useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
      attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
   const heights = useHeights(view, refId), curtainAuto = !!refObj && curtainByItself(kindOf(refObj), !!heights.aloft[refObj.id], level ? "side" : above ? "above" : "angle", !!plot.followObject);
@@ -213,7 +210,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   usePlacesDrawn(view, { placesKey, meshVer, pole, near: scene.near });
   const mark = useRunMark(view), flyTo = useFlights(view);
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
-  const note = useNote(view, look, notToScale, stands);
+  const note = useNote(view, look, notToScale);
   usePicture(view, note);
   const { errPrim, errInfo } = useErrorSurface(view);
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its

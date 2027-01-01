@@ -52,26 +52,30 @@ def terrain(z: int, x: int, y: int):
 
 
 
-class StandsBody(BaseModel):
-    """A track's places (one every 25 m or so; null: a hole in it)."""
+class SceneryBody(BaseModel):
+    """A tile of the landscape's things, and the tracks' places near it (one every 8 m or so; null: a hole, or between two tracks)."""
+    x: int = Field(description="the tile, of the web-Mercator plane at level 15")
+    y: int
     lat: List[Optional[float]]
     lon: List[Optional[float]]
-    light: bool = Field(False, description="no graphics card: what a flight can hit, and the nearest buildings")
+    alt: List[Optional[float]] = Field(description="metres above the sea as drawn; null: not known, as if on the ground")
+    apart: float = Field(0.0, ge=0, description="metres: no place of a track is further than this from one that is sent")
+    light: bool = Field(False, description="no graphics card: fewer, and only near the track")
     dark: bool = False
+    east: bool = Field(False, description="the sun is in the east")
 
 
-@router.post("/api/stands", response_class=Response)
-def what_stands_there(req: StandsBody):
-    """The buildings, masts, woods and bridges round a track as one binary glTF (app/stands.py; from the bundled data, nothing is fetched).
-    204: nothing is known there. Its `extras` say where its frame is, and how many of each."""
-    from app import basemap, stands
-    la, lo = (np.array([np.nan if v is None else v for v in a], dtype=np.float64) for a in (req.lat, req.lon))
-    if len(la) != len(lo):
-        fail(400, "As many longitudes as latitudes.")
-    pick = stands.choose(stands.near(la, lo), la, lo, req.light)
-    if not pick.things:
+@router.post("/api/scenery", response_class=Response)
+def what_stands_there(req: SceneryBody):
+    """The made-up houses, trees and bridges of one tile of the landscape, as a binary glTF (app/scenery.py): never near a track, and never read by
+    anything that gives an answer. 204: nothing stands there. Its `extras` say where its frame is, and how many of each."""
+    from app import scenery
+    if not len(req.lat) == len(req.lon) == len(req.alt):
+        fail(400, "As many longitudes and heights as latitudes.")
+    t = scenery.around(req.x, req.y, req.lat, req.lon, req.alt, req.light, req.apart)
+    if not len(t):
         return Response(status_code=204)
-    return Response(content=stands.glb(pick, req.dark, lambda a, b: basemap.ground_at(a, b, fetch=False))[0], media_type="model/gltf-binary")
+    return Response(content=scenery.glb(t, req.dark, req.east)[0], media_type="model/gltf-binary")
 
 
 class MapName(BaseModel):

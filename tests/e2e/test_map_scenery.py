@@ -28,10 +28,10 @@ def _flight(path, lat, lon, high=60.0, n=600, r=350.0, t0=0.0):
 def _open(pg, path, base="land"):
     """The recording on a map of its own."""
     pg.evaluate("(b) => window.__sv.setState({ geoBase: b })", base)
-    pg.evaluate("""async (p) => { const r = await (await fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [p] }) })).json();
+    pg.evaluate("""async (p) => { const r = await (await fetch('/api/files/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [p] }) })).json();
       await window.__sv.setState({ runs: await (await fetch('/api/runs')).json() });
       const id = (await (await fetch('/api/runs')).json()).at(-1).id, ws = structuredClone(window.__sv.state().ws), p0 = ws.tabs.find((t) => t.id === ws.activeTab)?.plots[0] ?? ws.tabs[0].plots[0];
-      Object.assign(p0, { mode: 'globe3d', signals: [], objects: [{ id: 'o1', name: 'UAV', kind: 'drone', kindSet: true, color: '#d9480f', lat: id + '/Lat', lon: id + '/Lon', alt: id + '/RelAlt', altRef: 'home', trail: true }] });
+      Object.assign(p0, { mode: '3d', signals: [], objects: [{ id: 'o1', name: 'UAV', kind: 'drone', kindSet: true, color: '#d9480f', lat: id + '/Lat', lon: id + '/Lon', alt: id + '/RelAlt', altRef: 'home', trail: true }] });
       window.__sv.setState({ ws }); }""", path)
     pg.wait_for_function("() => { const g = window.__svGlobe; return !!g && !g.widget.isDestroyed() && g.widget.scene.globe.tilesLoaded && document.querySelector('.globe3d-host:not(.arriving)'); }",
                          timeout=DRAW_BUDGET_S * 1000, polling=200)

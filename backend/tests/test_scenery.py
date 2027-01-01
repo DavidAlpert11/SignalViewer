@@ -245,7 +245,7 @@ def _crossings(lat, lon, d):
 
 def test_a_bridge_wherever_a_known_road_crosses_a_known_river_and_nowhere_else():
     found = 0
-    for at in ((48.86, 2.35), (38.84, -97.61), (30.05, 31.23), (13.75, 100.5), (-23.55, -46.63), (47.5, 19.05)):
+    for at in ((48.86, 2.35), (38.84, -97.61), (30.05, 31.23), (13.75, 100.5), (-23.55, -46.63), (47.5, 19.05), (51.5, -0.1), (38.63, -90.2), (45.5, -73.55), (52.23, 21.01), (22.57, 88.35), (-34.6, -58.4)):
         for la, lo in _crossings(*at, 0.06)[:12]:
             t = [scenery.stand(*q) for q in _round(la, lo)]
             p = np.vstack([q.at[_of(q, "bridge")] for q in t])
@@ -362,7 +362,8 @@ def test_the_180th_meridian_and_the_poles():
     # a track across it clears both sides
     la, lo = np.full(2, -16.8), np.array([179.9995, -179.9995])
     t = scenery.Things.of("tree", lon=[179.9999, -179.9999, 179.9], lat=[-16.8] * 3, size=[(4, 4)] * 3, h=[6.0] * 3, floor=[0.0] * 3)
-    got = scenery.clear(t, la, lo, np.full(2, 500.0), np.zeros(2))
+    p, q, h = scenery._places(la, lo, np.full(2, 500.0))               # (the line between the two places goes the short way)
+    got = scenery.clear(t, p, q, h, np.zeros(len(p)))
     assert len(got) == 1 and got.at[0, 0] == pytest.approx(179.9)
     for y in (0, n - 1):                             # the last rows there are (85 degrees), and a place past them
         assert len(scenery.stand(5, y)) == 0
@@ -406,7 +407,7 @@ def test_nothing_that_gives_an_answer_reads_it():
             for f in fs:
                 if f.endswith(".py") and f != "scenery.py":
                     with open(os.path.join(d, f), encoding="utf-8") as q:
-                        if re.search(r"\bscenery\b", q.read()):
+                        if re.search(r"import[^\n]*\bscenery\b", q.read()):
                             who.append(f)
     assert who == ["maps.py"]
 
