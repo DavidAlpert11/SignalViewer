@@ -156,6 +156,66 @@ describe("what is asked for again", () => {
     }
   });
 
+  it("the room given to a live vehicle is told so that what stands keeps 30 m from any place in it, and from a line between two", () => {
+    // THE KNOWN ANSWER, before the code. Places inside LEAD_M count as clear (`given`), and so the line between any two of them, which is inside too: all that
+    // is within 30 m of any of it is within 30 m of a place that is told, or of a line that is (the server fills a line every 8 m and allows for the
+    // steps: scenery.around, `off`). The same with 150 m, where a thing is at most half as high as the room's height
+    const l = { lat: A[0] + 100 * M, lon: A[1], alt: 40 }, t = tileOf(Math.floor(((A[1] + 180) / 360) * N), tilesNear(made(round(2)), { lat: A[0], lon: A[1], up: 10 }, REACH, 300)[0].y), { part } = tell(wayOf([]), t, [l], REACH);
+    const pts = part.lat.map((a, i) => (a === null ? null : [((part.lon[i]! - l.lon) * k) / M, (a - l.lat) / M]));
+    const away = (x: number, y: number) => Math.min(...pts.map((q, i) => {
+      if (!q) return Infinity;
+      const p = (i && pts[i - 1]) || q, e = [q[0] - p[0], q[1] - p[1]], f = Math.max(0, Math.min(1, ((x - p[0]) * e[0] + (y - p[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1)));
+      return Math.hypot(x - p[0] - f * e[0], y - p[1] - f * e[1]);
+    }));
+    for (const near of [30, 150]) {
+      let worst = 0;
+      for (let b = 0; b < 360; b += 0.5) for (let r = 0; r <= 100 + near; r += 2) worst = Math.max(worst, away(r * Math.cos((b * Math.PI) / 180), r * Math.sin((b * Math.PI) / 180)));
+      expect(worst, `a thing ${near} m from a place in the room`).toBeLessThanOrEqual(near + 1e-3);
+    }
+    expect(part.alt.filter((h) => h !== null).every((h) => h === 40)).toBe(true);
+  });
+
+  const east = (t: { lat: number; lon: number; half: number }, d: number) => ({ lat: t.lat, lon: t.lon + ((t.half + d) * M) / Math.cos((t.lat * Math.PI) / 180) });      // so many m out of a tile
+  const LIGHT = 700, OUT = 690;                         // (the light mode's reach, where these matter; a bridge that goes as far out of its tile as one may)
+  const one = tileOf(Math.floor(((A[1] + 180) / 360) * N), tilesNear(made(round(2)), { lat: A[0], lon: A[1], up: 10 }, REACH, 300)[0].y);
+
+  it("a tile is told of the track beside the far end of its bridge: that end stands or not by it", () => {
+    const p = east(one, OUT + LIGHT), { part } = tell(wayOf([track([p.lat], [p.lon])]), one, [], LIGHT);
+    expect(part.lat.filter((v) => v !== null)).toHaveLength(1);
+  });
+  it("... and of the room of a vehicle there, which is counted as clear", () => {
+    const p = east(one, OUT + 200 + 90), from = east(one, 1500), put = (q: { lat: number; lon: number }[]) => wayOf([track(q.map((v) => v.lat), q.map((v) => v.lon))]);
+    const { told, part } = tell(put([from]), one, [{ ...p, alt: 40 }], 2000);
+    answered(told, [[one.lat, east(one, OUT / 2).lon, 10, OUT / 2]]);
+    follow([told], put([from]), wayOf([track([from.lat], [from.lon]), track([p.lat], [p.lon])]), [], 2000);
+    expect(told.open).toBe(false);                      // (the vehicle is where it was given room)
+    expect(part.lat.some((a, i) => a !== null && metres(a, part.lon[i]!, p.lat, p.lon) < 1)).toBe(true);
+  });
+  it("... and is asked again when a place beside that end is gone", () => {
+    const was = made(round(2), [east(one, OUT + 190)]), now = made(round(2));
+    const { told } = tell(was, one, [], LIGHT);
+    answered(told, []);
+    follow([told], was, now, [], LIGHT);
+    expect([told.stale, told.open]).toEqual([true, false]);
+  });
+
+  it("a bridge that is away is asked for once more when the live vehicle is well past, and no tile without one is", () => {
+    const way = made(round(2)), here: Lead = { lat: one.lat, lon: one.lon, alt: 5, h: 10 }, past = east(one, 1010), near = east(one, 900);
+    for (const [end, away, again] of [[past, true, true], [past, false, false], [near, true, false]] as const) {
+      const { told } = tell(way, one, [here], REACH);
+      answered(told, []);
+      told.away = away;
+      follow([told], way, made(round(2), []), [{ ...end, alt: 5, h: 10 }], REACH);
+      expect([away, told.stale, told.open]).toEqual([away, again, false]);
+      if (!again) continue;
+      const next = tell(way, one, [{ ...end, alt: 5, h: 10 }], REACH).told;            // still away (the track itself is too near): it rests
+      answered(next, []);
+      next.away = true;
+      follow([next], way, made(round(2)), [{ ...east(one, 1100), alt: 5, h: 10 }], REACH);
+      expect(next.stale).toBe(false);
+    }
+  });
+
   it("a live flight: few tiles at a time, and never one that shows what its answer did not keep clear", () => {
     // straight on over the town at 20 m a step, down from 120 m to 20 and up again; each answer comes two steps after it was asked for
     const path = round(200), step = (i: number) => [A[0], A[1] + (20 * i * M) / k, 70 + 50 * Math.cos(i / 20)];

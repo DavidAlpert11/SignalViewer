@@ -681,6 +681,11 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     return _join([_bridges_left(whole, la, lo, z, near, off), _beside_it(t[t.kind != BRIDGE], la, lo, z, near, full, light, off, thin)])
 
 
+def bridges_away(x: int, y: int, t: Things) -> bool:
+    """Is a bridge that this tile gives not among the things that stand there now (around)?"""
+    return len(np.unique(_stand(x, y)[1].span, axis=0)) > len(np.unique(t.span[t.kind == BRIDGE], axis=0))
+
+
 def _beside_it(t: Things, la: np.ndarray, lo: np.ndarray, z: np.ndarray, near: float, full: float, light: bool, off: float, thin: float) -> Things:
     """The houses and trees of around()."""
     if not len(t):

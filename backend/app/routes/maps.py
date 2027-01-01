@@ -70,14 +70,16 @@ class SceneryBody(BaseModel):
 def what_stands_there(req: SceneryBody):
     """The made-up houses, trees and bridges of one tile of the landscape, as a binary glTF (app/scenery.py): never near a track, and never read by
     anything that gives an answer. 204: nothing stands there. Its `extras` say where its frame is, how many of
-    each, and where its bridges are: a bridge comes whole, from the one tile its middle is on."""
+    each, and where its bridges are: a bridge comes whole, from the one tile its middle is on. The header X-Bridge-Away: 1 (also with 204) says
+    that such a bridge does not stand now, by the track it was told of."""
     from app import scenery
     if not len(req.lat) == len(req.lon) == len(req.alt):
         fail(400, "As many longitudes and heights as latitudes.")
     t = scenery.around(req.x, req.y, req.lat, req.lon, req.alt, req.light, req.apart, req.thin)
+    away = {"X-Bridge-Away": "1"} if scenery.bridges_away(req.x, req.y, t) else None
     if not len(t):
-        return Response(status_code=204)
-    return Response(content=scenery.glb(t, req.dark, req.east, req.light)[0], media_type="model/gltf-binary")
+        return Response(status_code=204, headers=away)
+    return Response(content=scenery.glb(t, req.dark, req.east, req.light)[0], media_type="model/gltf-binary", headers=away)
 
 
 class MapName(BaseModel):

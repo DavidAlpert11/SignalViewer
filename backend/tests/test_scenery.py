@@ -394,6 +394,22 @@ def test_a_bridge_is_whole_whatever_each_tile_was_told(at, light):
         assert seen == {True, False}
 
 
+def test_an_answer_says_that_a_bridge_of_its_own_is_away():
+    """In the header, so that a tile with nothing else on it says it too, and its bytes are as they were: only the tile that gives the bridge, only while
+    it does not stand."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    la, lo = 38.640684, -90.200215
+    ground, far, seen = float(basemap.ground_at([la], [lo], fetch=False)[0]), _xy(*PLACES["desert"]), []
+    with TestClient(app) as c:
+        for agl in (500.0, 8.0):
+            ask = lambda x, y, at, h: c.post("/api/scenery", json={"x": x, "y": y, "lat": [at[0]], "lon": [at[1]], "alt": [h]})      # noqa: E731
+            got = [ask(x, 12565, (la, lo + 0.0007), ground + agl) for x in (8173, 8174)]
+            seen.append([r.headers.get("X-Bridge-Away") for r in got])
+            assert ask(*far, PLACES["desert"], agl).headers.get("X-Bridge-Away") is None
+    assert seen == [[None, None], ["1", None]]
+
+
 def test_an_answer_says_where_its_bridges_are():
     """The page hides a bridge when a flight comes beside it, also out of its tile: each one's box (its middle, half its height and width, m) holds all of
     it, and no more than a metre past it. With no bridge nothing is said of one (the same bytes as before there were boxes)."""

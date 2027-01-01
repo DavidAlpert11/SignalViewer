@@ -142,7 +142,7 @@ class Scenery {
   }
 
   private async one(key: string, told: Told, body: SceneryBody, seq: number) {
-    const got = await this.ask(JSON.stringify(body)), thin = body.thin ?? 1;
+    const got = await this.ask(JSON.stringify(body), told), thin = body.thin ?? 1;
     this.asked.delete(key);
     if (this.stop.signal.aborted || this.w.isDestroyed()) { got?.model.destroy(); return; }
     const old = this.stood.get(key), room = !got || this.count() - (old?.is?.things ?? 0) + got.is.things <= this.far.most;
@@ -167,10 +167,11 @@ class Scenery {
   }
   private count() { let n = 0; for (const s of this.stood.values()) n += s.is?.things ?? 0; return n; }
 
-  private async ask(body: string): Promise<{ model: import("cesium").Model; is: Extras; bytes: number } | null> {
+  private async ask(body: string, told: Told): Promise<{ model: import("cesium").Model; is: Extras; bytes: number } | null> {
     const { cz } = this;
     try {
       const r = await fetch("/api/scenery", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: this.stop.signal });
+      told.away = r.headers.get("X-Bridge-Away") === "1";
       if (!r.ok || r.status === 204) return null;         // nothing stands there
       const glb = new Uint8Array(await r.arrayBuffer());
       const is = (JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + new DataView(glb.buffer).getUint32(12, true)))) as { extras: Extras }).extras;
