@@ -10,7 +10,7 @@ import { useEscape } from "./Overlays";
 import { fileAt, openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
 import { homePlace } from "../homePlace";
-import { freeName } from "../fileNames";
+import { freeName, startsSomewhere, typedOnList } from "../fileNames";
 import { safeFileName } from "../fileName";
 
 const LAST_DIR = "sv3.lastDir";        // opening data files (the key since 1.0 - kept)
@@ -107,6 +107,7 @@ export default function FileBrowser() {
   const navigated = useRef(false);   // the user moved on: the initial load must not apply
   const userTyped = useRef(false);   // the user typed in the path box: the initial load must not overwrite it
   const dialogRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<HTMLInputElement>(null);
   const anchor = useRef<string | null>(null);     // F21: where a Shift+click range starts
   const listed = useRef<string | null>(null);     // the folder listed now
   const going = useRef<Promise<unknown> | null>(null);   // the folder being listed: a save waits for it
@@ -280,7 +281,8 @@ export default function FileBrowser() {
       setPicked((cur) => cur.filter((x) => x !== e.path));
       setNote({ kind: "info", text: t("fsDeleted", { n: e.name }) });
     } catch (err) { fail(err); }
-    dialogRef.current?.focus();
+    // (the row and its question are gone, and the keys with them - unless the person went on meanwhile)
+    if (document.activeElement === document.body) dialogRef.current?.focus();
   };
   /** F2 renames, Delete asks to delete - the one row picked (as in Explorer). */
   const editKey = (ev: React.KeyboardEvent) => {
@@ -302,7 +304,9 @@ export default function FileBrowser() {
   /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes
    *  around it. true: the folder is listed. The folder is asked for at once; only what does not list is looked for as a file (a slow drive's completion holds nothing). */
   const enter = async (text: string): Promise<boolean> => {
-    const clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    let clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    // a path that does not start somewhere goes from the folder listed, as its completion does
+    if (clean && path && !startsSomewhere(clean)) clean = `${path.replace(/[\\/]$/, "")}${sep}${clean}`;
     const failed = await go(clean, false, true);
     if (!failed) return true;
     const my = seq.current;
@@ -340,7 +344,8 @@ export default function FileBrowser() {
       else void enter(typed);
     }
   };
-  /** type-to-filter: letters typed while the dialog (not a text box) has focus filter the folder. */
+  /** type-to-filter: letters typed while the dialog (not a text box) has focus filter the folder - letters that make
+   *  a path go on in the path box, where Enter opens it. */
   const filterKey = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
@@ -353,7 +358,16 @@ export default function FileBrowser() {
     const keep = () => dialogRef.current?.focus();
     if (e.key === "Backspace" && filter) { e.preventDefault(); setFilter(filter.slice(0, -1)); keep(); }
     else if (e.key === "Escape" && filter) { e.stopPropagation(); setFilter(""); keep(); }
-    else if (e.key.length === 1 && e.key !== " ") { e.preventDefault(); setFilter(filter + e.key); keep(); }
+    else if (e.key === "Enter" && filter === "~") { e.preventDefault(); setFilter(""); void enter(filter); }
+    else {
+      const typedKey = typedOnList(filter, e.key);
+      if (!typedKey) return;
+      e.preventDefault();
+      if ("filter" in typedKey) { setFilter(typedKey.filter); keep(); return; }
+      userTyped.current = true; edited.current = true;
+      setFilter(""); setTyped(typedKey.path);
+      pathRef.current?.focus();                          // (the caret goes to the end with the new text)
+    }
   };
   // T24: favourite folders - pin the folder shown (star in the path bar), unpin, drag to reorder
   const favs = places?.favourites ?? [];
@@ -440,7 +454,7 @@ export default function FileBrowser() {
           <button className={`iconbtn fs-pin${pinned ? " on" : ""}`} disabled={!path} onClick={togglePin} aria-pressed={pinned}
             title={pinned ? t("unpinFolder") : t("pinFolder")} aria-label={pinned ? t("unpinFolder") : t("pinFolder")}><Icon.Star /></button>
           <span className="fs-path">
-            <input value={typed} onChange={(e) => { userTyped.current = true; edited.current = true; setTyped(e.target.value); }} onKeyDown={pathKey} aria-label={t("folder")}
+            <input ref={pathRef} value={typed} onChange={(e) => { userTyped.current = true; edited.current = true; setTyped(e.target.value); }} onKeyDown={pathKey} aria-label={t("folder")}
               title={t("pathHint")} spellCheck={false} autoComplete="off" role="combobox" aria-expanded={sugg.length > 0}
               aria-controls="fs-complete" aria-activedescendant={suggAt >= 0 ? `fs-sugg-${suggAt}` : undefined}
               onBlur={() => window.setTimeout(() => setSugg([]), 150)} />

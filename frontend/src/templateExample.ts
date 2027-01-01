@@ -10,6 +10,7 @@ import { openPaths } from "./files";
 import { actions, useApp } from "./store";
 import { translate } from "./i18n";
 import { saveMyReport } from "./reportReady";
+import { readReport } from "./reportLook";
 import { appendToDoc, docText, metaOf } from "./reportDoc";
 import { prompt } from "./components/Overlays";
 import { announceOpened, applyTemplate } from "./templates";
@@ -67,6 +68,7 @@ export async function addSweepSection(): Promise<void> {
   // by the table's name (TR8): another table chosen in Sweeps later does not change the report
   if (!/\[\[\s*sweep\b/i.test(docText(st.ws, st.lang)))
     st.commit((w) => appendToDoc(w, st.lang, `## ${translate(lang, "rpHTuning")}\n\n[[sweep ${base(svsweep)}]]`));
+  readReport();
   actions.openReport();
 }
 

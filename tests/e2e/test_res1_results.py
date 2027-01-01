@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from test_features import env, goto_folder, pg  # noqa: E402,F401
+from test_features import edit_report, env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _to_sweeps  # noqa: E402
 
 PROGRAM = '''import csv, os, sys
@@ -225,7 +225,7 @@ def test_what_the_engine_knows_and_the_small_things(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     assert pg.locator(".tp-boss-page h2").inner_text() == "One-page summary"
     pg.locator(".tp-boss-page .tp-boss-report").click()
-    pg.wait_for_selector(".rd-lib")
+    edit_report(pg)                                                # read first; the library is beside the editor
     assert pg.evaluate("window.__sv.state().ws.report.doc.text").startswith("# know\n")
     assert pg.locator(".rd-lib details.rd-cat").first.get_attribute("class").split()[1] == "rd-cat-sweep"
     _shot(pg, "b_report")

@@ -52,6 +52,9 @@ export function overlayOpen(target?: unknown): boolean {
   if (el?.closest?.(OVERLAY)) return true;
   return overlayCount() > 0;
 }
+/** The keyboard is somebody's: a dialog or a menu is open, or a field is being typed in. What takes the focus by itself
+ *  (after an await, when something arrives) asks this first. */
+export const handsBusy = (at: Element | null): boolean => overlayOpen(at) || isTyping(at);
 /** How many of them are on screen (the command palette alone is a launcher: the file chords act from it). */
 export function overlayCount(): number {
   if (typeof document === "undefined" || !document.querySelectorAll) return 0;

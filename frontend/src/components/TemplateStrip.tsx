@@ -9,6 +9,7 @@ import { fits as templateFits, tx } from "../templates";
 import { openTemplates } from "../templateMenu";
 import { openSuggested, openTemplateNow, openView } from "../smartStart";
 import { askNow } from "../held";
+import { focusWhereNext } from "../focusNext";
 import { findIn, markFound, runFind, type FindId } from "../found";
 
 /** Every template and how much of it the open files have (null until worked out, after the panel is drawn). One
@@ -151,7 +152,7 @@ export function EmptyPlotSuggestions() {
           <TemplateChips picks={compare} strong={strong} />
           {chain && (
             <button className={`chipbtn empty-map${compare.length || failed ? "" : " strong"}`} title={t("fndGncHint")}
-              onClick={() => { askNow(); markFound(run.id, "gnc"); void runFind("gnc", run); }}>
+              onClick={() => { askNow(); markFound(run.id, "gnc"); focusWhereNext(); void runFind("gnc", run); }}>
               {t("emptyMapCheck")}
             </button>
           )}

@@ -8,6 +8,7 @@ import { api, type ReportScan, type RunInfo } from "./api";
 import { actions, pickPath, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
+import { readReport } from "./reportLook";
 import { aboutOf, reportRuns, sweepForReport, docOf, textKey } from "./reportDoc";
 import { mapKinds, mapProfile } from "./mapProfile";
 import { looksLikeRuns } from "./recGroups";
@@ -324,6 +325,7 @@ export function reportScan(now: () => number = Date.now, only?: RunInfo[]): Prom
 /** The Report screen with the automatic report of the open files - in the place of one already there (one Undo step). */
 export async function openAutoReport(id = "auto"): Promise<void> {
   const st = useApp.getState();
+  readReport();
   actions.openReport();
   await writeReady(id, st.runs.filter((r) => r.format !== "derived"));
 }

@@ -321,6 +321,12 @@ def clear_everything(pg):
     pg.click(".dialog-foot .btn.primary")
 
 
+def edit_report(pg):
+    """A report the app or a session wrote opens read (LEAP): *Both* shows its editor."""
+    pg.locator(".rd-head .seg button").nth(1).click()
+    pg.wait_for_selector(".rd .rd-text")
+
+
 def save_as(pg, name, folder=None):
     folder = folder or pg.env["out"]
     # the picker may still be loading the folder it remembers when goto_folder types this one, and then
