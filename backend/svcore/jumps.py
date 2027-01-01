@@ -961,7 +961,7 @@ def _unseen(f: Jumps, r: _Rise, i: int, start: float, lo: float, level: float) -
         c = max(0, int(f.first[q] - f.win[q]))
         b = max(int(f.last[q - 1]) if q else 0, c - 4 * (j - c))
         got.append(_grew(t[b:r.right], y[b:r.right], float(t[c]), end, level + r.size - float(y[c]), r.own, True))
-    return min([lo, *(x for x in got if x is not None)])
+    return min(lo, max(float(t[0]) - f.dt, min([lo, *(x for x in got if x is not None)])))
 
 
 def _seen(f: Jumps, r: _Rise, asked: bool, moving: bool, level: float, start: float, lo: float, hi: float, i: int) -> Tuple[float, float, float, int]:

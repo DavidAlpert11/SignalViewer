@@ -158,7 +158,8 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     # two bands together, before whether they touch; and wide ones are an order only with a whole sample between them: what is a sample off says no more of a wide band than of a narrow one
     if not an_entry and apart <= 2.001 * dt and not gap:
         return "with", ""
-    between = 0.0 if an_entry else .99 * dt
+    # (an entry has its own time, and beside a step it stands; a ramp or a soft start is seen only a sample after it set off, for it sets off from a height of 0)
+    between = 0.0 if an_entry and "ramp" not in (p.kind, s.kind) else .99 * dt
     if s.lo - p.hi >= between and not tie:
         return "before", ""
     if p.lo - s.hi >= between and not tie:
@@ -173,7 +174,7 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
 
 def sooner(p: Jump, s: Jump, group: str) -> bool:
     """Told as one moment, and yet first seen in the sample before: no order, but over many jumps it is one thing that always comes first, and is counted."""
-    return group == "with" and p.hi <= s.lo and p.lo < p.hi
+    return group == "with" and p.hi <= s.lo and (p.lo < p.hi or s.kind == "ramp")
 
 
 def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:

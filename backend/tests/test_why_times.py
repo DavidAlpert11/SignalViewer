@@ -48,11 +48,11 @@ def test_one_sample_apart_is_with_and_that_it_was_seen_earlier_is_said():
 
 @pytest.mark.parametrize("between, want", ((0, "cannotTell"), (.5, "cannotTell"), (1, "before"), (3, "before")))
 def test_less_than_a_sample_between_two_bands_is_no_order(between, want):
-    """(half of the false orders that were left lay there; an entry of an event log has its own time, and keeps it)"""
+    """(half of the false orders that were left lay there; an entry of an event log has its own time: a sample before it, it is before)"""
     lo = 60 + between * DT
     a, b = (J.Jump(t, lo_, hi, "ramp", 1, 0, 1, .3, "noise") for t, lo_, hi in ((59.9, 59.6, 60.0), (lo + .1, lo, lo + .4)))
     assert H.order(a, b, DT, DT)[0] == want and H.order(b, a, DT, DT)[0] == {"before": "after"}.get(want, want)
-    entry = J.Jump(59.97, 59.97, 59.97, "state", 1, 0, 1, 0, "sample")
+    entry = J.Jump(59.85, 59.85, 59.85, "state", 1, 0, 1, 0, "sample")
     assert H.order(entry, b, 0, DT)[0] == "before"
 
 
@@ -268,3 +268,32 @@ def test_a_rise_that_follows_upon_a_fall_began_where_the_fall_ended():
     # ... and one that stood in between began when it left
     y = -4.0 * (n >= K - 40) + 8 * np.clip((n - K) / 30, 0, 1) + np.random.default_rng(1).normal(0, .15, len(T))
     assert fit_at(y, K + 2).lo > 59
+
+
+@pytest.mark.parametrize("power", (1, 2))
+def test_an_entry_beside_a_ramp_that_sets_off_in_its_sample_is_with_it_and_beside_a_step_its_own_time_stands(power):
+    """(a phase is written at 60.00 and the ramp that it starts has a height of 0 there: it was told as before the ramp)"""
+    log = (np.array([10.0, 40, 60, 90]), np.array([1.0, 2, 3, 4]))
+    def told(y, asked_of="S"):
+        f = {"S": J.find(T, y), "Phase": J.find(*log, True)}
+        s = f.pop(asked_of)
+        r = H.answer(H.Asked(asked_of, 59.5, 61, 60), asked_of, s, f, {n: n for n in f}, {"S": 0, "Phase": 0}, [])
+        return stands(r)["Phase" if asked_of == "S" else "S"]
+    ramp = np.round(100 * np.clip((T - 60) / 2, 0, 1) ** power, 3)
+    g, x = told(ramp)
+    assert g == "with" and x["earlier"] and x["count"]["k"] == 1
+    assert told(ramp, "Phase")[0] == "with" and not told(ramp, "Phase")[1]["earlier"]
+    # written a whole sample before it set off, it was before it; and so it is before a step of the next sample
+    assert told(np.round(100 * np.clip((T - 60.2) / 2, 0, 1) ** power, 3))[0] == "before"
+    g, x = told(7.0 * (np.arange(len(T)) >= K + 1))
+    assert g == "before" and not x["earlier"]
+
+
+def test_the_command_line_says_one_sample_earlier(tmp_path, capsys):
+    """(and its first sentence does not say *in the same moment* and *before 3 of its 3* of one signal)"""
+    n = np.arange(len(T))
+    def up(ks):
+        return sum(5.0 * ((n >= k) & (n < k + 30)) for k in ks)
+    code, out = told_by_the_command_line(tmp_path, capsys, {"S": up((200, 600, 1000)), "P": up((199, 599, 999))}, 59.5, 60.5)
+    assert code == 0 and "P moved with it, and was seen first at 3 of 3 jumps like this, more often than chance." in out
+    assert "first seen one sample earlier" in next(x for x in out.splitlines() if x.strip().startswith("P "))
