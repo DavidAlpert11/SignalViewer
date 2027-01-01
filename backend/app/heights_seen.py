@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from app import basemap
+from app.ground_doubt import SOURCE_M, ground_doubt
 from app.heightprofile import zeros_before_fix
 from app.scene_geometry import R_EARTH, one_vehicle
 from svcore import aloft, under as under_
@@ -63,11 +64,11 @@ def under(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, ref:
     start = 0.0                                                      # a height above the start rests on the ground there: that one's doubt is in all of it
     if ref == "home":
         known = np.flatnonzero(np.isfinite(alt) & np.isfinite(g))[:1]
-        start = math.sqrt(max(0.0, float(basemap.ground_doubt(lat[known], lon[known], fetch)[0]) ** 2 - basemap.SOURCE_M ** 2))      # (the source's own is the same at both)
+        start = math.sqrt(max(0.0, float(ground_doubt(lat[known], lon[known], fetch)[0]) ** 2 - SOURCE_M ** 2))      # (the source's own is the same at both)
     la, lo = lat[ok], lon[ok]
     east = (np.diff(lo) + 180) % 360 - 180
     way = np.r_[0.0, np.cumsum(np.hypot(np.diff(la), east * np.cos(np.radians(la[1:]))))] * math.radians(1) * R_EARTH
-    got = under_.under(t[ok], way, alt[ok] - g[ok], step[ok], lambda k: np.sqrt(basemap.ground_doubt(la[k], lo[k], fetch) ** 2 + under_.HEIGHT ** 2 + start ** 2))
+    got = under_.under(t[ok], way, alt[ok] - g[ok], step[ok], lambda k: np.sqrt(ground_doubt(la[k], lo[k], fetch) ** 2 + under_.HEIGHT ** 2 + start ** 2))
     if got is None:
         return None
     i, rows = int(ok[got["i"]]), np.zeros(len(t), dtype=bool)

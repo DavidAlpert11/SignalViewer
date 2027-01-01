@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from app import basemap, heights_seen, scene3d
+from app.ground_doubt import SOURCE_M, ground_doubt
 from svcore import under as U
 
 STEP = 139.0
@@ -82,8 +83,8 @@ def _ground():
 
 
 def test_over_hills_a_drive_is_not_said_and_a_dive_is():
-    g, doubt = _ground(), basemap.ground_doubt(LAT, LON, fetch=False)
-    assert doubt.min() >= basemap.SOURCE_M and doubt.max() > 1.5 * basemap.SOURCE_M      # known less well where it bends
+    g, doubt = _ground(), ground_doubt(LAT, LON, fetch=False)
+    assert doubt.min() >= SOURCE_M and doubt.max() > 1.5 * SOURCE_M      # known less well where it bends
     assert heights_seen.under(T, LAT, LON, g + 1.5) is None
     h = g + 60
     h[200:400] = g[200:400] - 150

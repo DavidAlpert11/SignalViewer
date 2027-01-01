@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
 from app import basemap  # noqa: E402
+from app.ground_doubt import ground_doubt  # noqa: E402
 
 Z, PX = 13, 256
 M = 111_320.0
@@ -364,7 +365,7 @@ def doubt_table(which: str, per: int) -> None:
             if p["step"] != step:
                 continue
             la, lo = (np.array(v) for v in p["way"])
-            d = basemap.ground_doubt(la, lo, fetch=False)
+            d = ground_doubt(la, lo, fetch=False)
             cover.append(np.mean(np.abs(basemap.ground_at(la, lo, fetch=False) - real(la, lo)) <= d))
             big.append(np.median(d) / p["e"])
         print(f"{step} m: the real error is within it in {100 * np.mean(cover):.1f} % of the places; its middle value is {np.median(big):.1f} x e (by place 1 in 20 over {np.percentile(big, 95):.1f})")
