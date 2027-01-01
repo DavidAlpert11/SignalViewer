@@ -51,8 +51,15 @@ describe("the places of the tracks that the landscape keeps clear of", () => {
     for (let i = 1; i < 14_400; i++) { const d = Math.floor(i / 13) % 8; lat.push(lat[i - 1] + [0, 15, 0, -15, 0, 15, 0, 15][d] * M); lon.push(lon[i - 1] + [15, 0, -15, 0, 15, 0, 15, 0][d] * M); }
     const one = track(lat, lon), w = wayOf([one]), { keep } = trackPoints([lat, lon, lat.map(() => 100)], lat.length, TRACK_POINTS), only = wayOf([track(lat.slice(0, 3000), lon.slice(0, 3000))]);
     expect(keep.length).toBeLessThan(lat.length / 2);
+    // (each asked only of the lines beside it, by their row of 20 m: a line left out can only make the answer larger, never hide a fault)
+    const rows = new Map<number, Way>(), row = (a: number) => Math.floor((a - 32) / (20 * M));
+    for (let i = 1; i < w.lat.length; i++) for (let r = row(Math.min(w.lat[i - 1], w.lat[i])) - 1; r <= row(Math.max(w.lat[i - 1], w.lat[i])) + 1; r++) {
+      const at = rows.get(r) ?? { lat: [], lon: [], alt: [], apart: 0 };
+      at.lat.push(NaN, w.lat[i - 1], w.lat[i]); at.lon.push(NaN, w.lon[i - 1], w.lon[i]);
+      rows.set(r, at);
+    }
     let worst = 0;
-    for (let j = 1; j < keep.length; j += 3) for (const f of [0.25, 0.5, 0.75]) worst = Math.max(worst, toWay(w, lat[keep[j - 1]] + f * (lat[keep[j]] - lat[keep[j - 1]]), lon[keep[j - 1]] + f * (lon[keep[j]] - lon[keep[j - 1]])));
+    for (let j = 1; j < keep.length; j += 3) for (const f of [0.25, 0.5, 0.75]) worst = Math.max(worst, toWay(rows.get(row(lat[keep[j - 1]] + f * (lat[keep[j]] - lat[keep[j - 1]])))!, lat[keep[j - 1]] + f * (lat[keep[j]] - lat[keep[j - 1]]), lon[keep[j - 1]] + f * (lon[keep[j]] - lon[keep[j - 1]])));
     expect(worst).toBeLessThanOrEqual(w.apart + 0.01);
     expect(only.apart).toBe(2);                         // (a track that is drawn whole: nothing more than before)
   });
@@ -163,14 +170,27 @@ describe("what is asked for again", () => {
     expect(seen / 120).toBeGreaterThan(0.95 * size);    // (and next to nothing is hidden on the way)
   });
 
-  it("a long flight that goes on is compared once, not for each tile: under 20 ms for 30,000 places and 68 tiles", () => {
+  it("a long flight that goes on is compared once, not for each tile: 68 tiles look through 30,000 places once", () => {
+    // counted, not timed (a busy machine took 23 ms of the 20 allowed): each look at a place of the long way is counted. 
+    // One tile: the two comparisons, and the runs found once - 4 looks a place at most. The same tiles twice over: not ONE look more (what is found out of
+    // the ways is found once, whoever asks); compared for each tile it was 156 a place. (A first limit here, a fifth of a look for 67 tiles more, was a
+    // guess and wrong: a place that is gone is looked for when the first tile near it asks, 0.36 in all.)
     const at = (i: number) => [A[0] + (900 + i / 100) * M * Math.sin(i / 300), A[1] + ((900 + i / 100) * M * Math.cos(i / 300)) / k, 100];
-    const path = Array.from({ length: 30_000 }, (_, i) => at(i)), was = made(path), now = made([...path, at(30_000), at(30_001)]);
-    const tiles = [...map(was), ...map(was), ...map(was)].slice(0, 68);
-    expect(was.lat.length).toBeGreaterThan(29_000);
+    const path = Array.from({ length: 30_000 }, (_, i) => at(i)), first = made(path), last = made([...path, at(30_000), at(30_001)]);
+    const tiles = [...map(first), ...map(first), ...map(first)].slice(0, 68), places = first.lat.length;
+    expect(places).toBeGreaterThan(29_000);
     expect(tiles.length).toBe(68);
-    const took = [0, 1, 2, 3, 4].map(() => { const t0 = performance.now(); follow(tiles.map((t) => ({ ...t })), was, now, [], REACH); return performance.now() - t0; }).sort((a, b) => a - b);
-    console.info(`follow: ${took.map((v) => v.toFixed(1)).join(" ")} ms`);
-    expect(took[2]).toBeLessThan(20);
+    const looks = (of: Told[]) => {
+      let count = 0;
+      const counted = (w: Way): Way => ({ ...w, lat: new Proxy(w.lat, { get: (a, i) => { if (i !== "length") count++; return Reflect.get(a, i); } }) });
+      follow(of.map((t) => ({ ...t })), counted(first), counted(last), [], REACH);
+      return count / 2 / places;                        // (of each of the two)
+    };
+    const one = looks(tiles.slice(0, 1)), all = looks(tiles), twice = looks([...tiles, ...tiles]);
+    console.info(`follow: ${one.toFixed(2)} looks a place for one tile, ${all.toFixed(2)} for 68, ${twice.toFixed(2)} for them twice`);
+    expect(one).toBeGreaterThan(1);                     // (it does count)
+    expect(one).toBeLessThan(4);
+    expect(all - one).toBeLessThan(1);                  // (less than one comparison)
+    expect(twice).toBe(all);
   });
 });
