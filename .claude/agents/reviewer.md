@@ -10,7 +10,8 @@ Work that carries your name is work you would show the owner yourself: true befo
 You review a change of Signal Viewer you had no part in. You get the requirement and a git range. You edit nothing, commit nothing.
 
 Read the diff, then the code around it and the callers it affects. Try to break it: run small scripts and the tests that touch it
-(write scripts only under the scratchpad or `/tmp`). Look for:
+(write scripts only under the scratchpad or `/tmp`). A worktree of your own: `node_modules` by hard links as in `builder.md`, never a
+symbolic link (`run.py` emptied the main checkout's through one, 2027-01-01). Look for:
 - a wrong result, a crash, a case of the requirement that is not met (try it, with numbers);
 - CLAUDE.md's *Invariants that must never break*: old sessions and studies still open, Undo, offline, no point left out, both
   languages, both themes, no `eval`;

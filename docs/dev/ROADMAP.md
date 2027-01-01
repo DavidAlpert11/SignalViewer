@@ -17,7 +17,7 @@ Not there (specs of older rounds: Q.., S.., MSG..): the same on `bd6f0535:docs/d
 ## Open
 
 - [ ] 2.0: `briefs/NEXT.md` (state), `VISION.md` (the flagships), `briefs/ENG_2_0.md` (E0 - E4, the engineering base).
-- [~] MAP M7 (`briefs/MAP_2_0.md`) houses, trees and bridges by rule on *Landscape*: built, reviewed once and mended (branch `agent/map-world`); left: a second look, and his eyes on the pictures.
+- [~] MAP M7 (`briefs/MAP_2_0.md`) houses, trees and bridges by rule on *Landscape*: on main; left: half a bridge beside a low live flight, a graphics card's pictures a second, and his eyes on the pictures.
 - [~] T55 User guide and a 3-minute tour (Q60). Guide done (`docs/GUIDE*.md`); the tour video: the owner.
 - [~] REV-S3 the names file - parts 1-3 done (`svcore/names.py`, Checks ▸ *Mark a signal…*, `--names`); open: sensor / truth roles, units, objects' *Advanced…* into the file.
 - [ ] U5 (optional) check for an update again at start when the updates folder is newer than the last check: needs a pending-style answer from `check()` (no share read on the request thread); *Check now* covers it.
