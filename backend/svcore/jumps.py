@@ -535,7 +535,10 @@ def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: flo
             d, was = e, float(y[e - 1])
         far = np.flatnonzero(np.abs(y[d:b + 2] - was) > 1.5 * q)
         hidden = float(t[min(len(t) - 1, d + int(far[0]))] - t[d]) if len(far) else float(t[min(len(t) - 1, b)] - t[d])
-        return d, hidden, hidden if not len(far) or far[0] > 1 or abs(y[min(len(y) - 1, d + 1)] - was) > 20 * q else 0.0
+        # and a beginning that is soft stays under the first digit for longer than that: one by the fourth power for 1 / (10 ** .25 - 1) of what it then takes to ten of them
+        ten = np.flatnonzero(np.abs(y[d:b + 2] - was) > 9.5 * q)
+        before = 1.3 * float(t[min(len(t) - 1, d + int(ten[0]))] - t[d]) if len(ten) and abs(size) > 30 * q else 0.0
+        return d, max(hidden, before), hidden if not len(far) or far[0] > 1 or abs(y[min(len(y) - 1, d + 1)] - was) > 20 * q else 0.0
     return d, 0.0, 0.0
 
 
@@ -806,7 +809,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         return None
     before, after_ = y[s0:i], y[j:s1]
     far = max(50, 3 * m, 2 * (j - i))
-    line, asked = end - start, False
+    line, asked, moving, own_ = end - start, False, False, None
     # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
     before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
     # the noise of each sample beside its neighbours, before it: a course, however fast, is none
@@ -850,6 +853,16 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
         lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, asked))
+        if own_ and not moving and .001 * abs(size) < rough and own < (HIDES * size) ** 2:
+            # whatever a form says: by a sample that stands where those before it stood it has not surely begun, and by one far off them it surely has
+            q_ = int(np.searchsorted(x, lo, "right"))
+            at_ = x[q_:j + 2 - s0]
+            off = (y[s0 + q_:s0 + q_ + len(at_)] - level) * np.sign(size)
+            sure = np.flatnonzero(off > 8 * f.noise)
+            if len(sure) and at_[sure[0]] < hi:
+                hi = float(at_[sure[0]])
+            while (h := int(np.searchsorted(at_, hi - .01 * f.dt))) < len(at_) - 1 and off[h] < 1.5 * f.noise:
+                hi = float(at_[h + 1])
         d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, rough)
         if d and not lo - 1e-9 <= float(t[d]) - lines.t0 <= hi + 1e-9:
             i, start = d, float(t[d]) - lines.t0
