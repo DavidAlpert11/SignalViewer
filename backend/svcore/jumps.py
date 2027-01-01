@@ -509,10 +509,12 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
     sd = float(np.median(np.abs(np.diff(base)))) * 1.4826 / np.sqrt(2) if len(base) > 2 * FEW else noise
     sd = max(sd, .7 * noise, digit_of(y[a:end + 1]) * .3, .002 * abs(size))             # (a thousandth of it is not its beginning)
     digit = digit_of(y[a:end + 1])
-    if digit > .3 * sd:                                                   # (whole numbers: half of their steps are 0, and the middle of them says less than there is)
-        sd = max(sd, float(np.std(base)))
+    early = base[:max(FEW, 2 * len(base) // 3)]
+    level = float(np.median(early))
+    if digit > .3 * sd:                                                   # (whole numbers: half of their steps are 0, and the middle one of them is a whole number too)
+        sd, level = max(sd, float(np.std(base))), float(np.mean(early))
     sign = 1.0 if size > 0 else -1.0
-    z = (y[a:end + 1] - np.median(base[:max(FEW, 2 * len(base) // 3)])) * sign
+    z = (y[a:end + 1] - level) * sign
     tt = t[a:end + 1]
     c = np.concatenate([[0.0], np.cumsum(z)])
     # by when it has surely begun: the mean of its last m samples is off the level, and stays so
@@ -568,6 +570,17 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
     best = int(np.argmin(wide))
     kept = [x for x, w in zip(bands, wide) if w <= 2.5 * wide[best]]
     return bands[best][0], min(x[1] for x in kept), max(x[2] for x in kept)
+
+
+def _widened(f: Jumps, lo: float, hi: float, line: float, size: float) -> Tuple[float, float]:
+    """The band of a rise's beginning, by what its samples themselves forbid: it cannot have begun by a sample that is still what those before it were; and a soft
+    beginning is not seen sooner than it takes to rise by two noises."""
+    t, y, n, few = f.t, f.y, len(f.t), STILL // 2
+    h = int(np.searchsorted(t, hi))
+    while few <= h < n - 1 and np.ptp(y[h - few:h + 1]) == 0:
+        h += 1
+    soft = min(2 * f.noise / abs(size), .1) * line if size else 0.0
+    return lo - (soft if soft > .5 * f.dt else 0.0), max(hi, float(t[min(h, n - 1)]))
 
 
 def _fit(f: Jumps, k: int) -> Optional[Jump]:
@@ -651,13 +664,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
-    if ramp and not was:                                                  # nor can it have begun by a sample that is still what those before it were
-        h = int(np.searchsorted(t, hi + lines.t0))
-        while STILL // 2 <= h < n - 1 and np.ptp(y[h - STILL // 2:h + 1]) == 0:
-            h += 1
-        hi = max(hi, float(t[min(h, n - 1)]) - lines.t0)
-    soft = min(2 * f.noise / abs(size), .1) * line if ramp and not was and size else 0.0
-    lo -= soft if soft > .5 * f.dt else 0.0                               # as long as it takes to rise by two noises: a soft beginning is not seen sooner
+    if ramp and not was:
+        lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size))
     spread = np.sqrt(e / max(1, s1 - s0 - 2))
     if len(after_) and spread > 0 and abs(size) < 5 * spread * np.sqrt(1 / max(1, len(before)) + 1 / len(after_)):
         return None
