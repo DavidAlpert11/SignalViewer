@@ -5,7 +5,7 @@ first run: docs/dev/reviews/2_0/map_under_ground.md).
     python tools/measure_under_ground.py made --set b        # the made tracks, every row of the table
     python tools/measure_under_ground.py examples            # every example with a track
 
-The rule is set on the places of set a and judged on those of set b. The real ground is Terrain Tiles at zoom 13 (kept in --cache); the
+The rule is set on the places of sets a and b and judged on those of set c. The real ground is Terrain Tiles at zoom 13 (kept in --cache); the
 app's own reading never sees it: nothing here is fetched through the app."""
 import argparse
 import concurrent.futures as cf
@@ -32,7 +32,7 @@ M = 111_320.0
 HEIGHT_P95 = 10.0                                            # a height's own error, 1 in 20 larger
 KEEP = os.environ.get("SV_REAL_GROUND") or os.path.join(tempfile.gettempdir(), "sv-real-ground")
 SPACINGS = {139: ((29.4, 34.2, 33.4, 35.9), (3e3, 1e4)), 557: ((27.6, 31.6, 35.4, 38.9), (6e3, 2e4)), 3711: ((-52.0, -170.0, 60.0, 170.0), (2.5e4, 5e4))}
-SEED = {"a": 20270101, "b": 20270102}
+SEED = {"a": 20270101, "b": 20270102, "c": 20270103}
 _tiles: Dict[Tuple[int, int], np.ndarray] = {}
 _lock = threading.Lock()
 
@@ -430,7 +430,7 @@ def examples() -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["places", "made", "examples"])
-    ap.add_argument("--set", default="a", choices=["a", "b"])
+    ap.add_argument("--set", default="a", choices=["a", "b", "c"])
     ap.add_argument("--per", type=int, default=90, help="places at each spacing")
     ap.add_argument("--rounds", type=int, default=3, help="tracks of each row at each place")
     a = ap.parse_args()

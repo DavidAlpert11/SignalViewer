@@ -83,3 +83,11 @@ The rule was set on the places of set a, committed (9654174ed), and then run onc
   in the data, so not said; the picture still shows it faint.
 - Set after seeing set a: the bends of each grid (2.0, 1.6, 2.3), the threshold (1.3 - 1.8), the lengths. Row C of set a was made again with more valleys before the rule was set.
 - **Not measured:** finer heights (.hgt files, Terrain Tiles kept or online, about 30 - 40 m); G and T come from related sources, so their common error (taken as 10 m) is not in the table.
+
+---
+# Stage 2: the rule tightened for what drives, judged on a third set (written before its first run)
+- Sets a and b are now both for setting the rule. Set c (seed 20270103; 90 places at each spacing, 30 valleys, 3 tracks of each row at each) has never been
+  used: it is run **once**, with the rule committed before. The limits are those above, unchanged, and the manager's two: falsely at most 1 in 50 where the line
+  speaks, F in at least 95 %.
+- A level track that stays 17.5 m under a ground which, with its own height, is known to 14.5 m is not said (`test_heights_seen`'s car).
+- What is off all along a way (the source's own error, the track's height) does not shrink with its length; only what the ground does between its points does.
