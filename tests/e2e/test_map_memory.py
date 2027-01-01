@@ -16,6 +16,7 @@ from conftest import empty_start  # noqa: E402
 from test_features import env, open_example  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
+from heap_holders import holders  # noqa: E402
 from measure_maps import HARDWARE_GL, PROBE  # noqa: E402
 
 # what is asked of the server and not answered yet (its long poll aside); `__svLate`: the answers an opening goes on from come so many ms later
@@ -83,6 +84,10 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
     cdp = ctx.new_cdp_session(pg)
     cdp.send("Performance.enable")
     heaps = []
+    # the third is closed before its vehicles' models came (2027-01-01, red once on GitHub): what Cesium keeps of the last map with a model
+    # and of the last map drawn are two then, and a third one - the day's first, by what the browser keeps of its camera - was one too many
+    late: list = []
+    pg.route("**/models/*.glb", lambda r: late.append(r) if i == 2 else r.continue_())
     # EX: two examples that open on a map - the CAN bus' drive (Help -> Examples) and the flight log's card
     for i, ex in enumerate(["canBus", "ardupilot", "canBus", "ardupilot", "canBus", "ardupilot"]):
         # what the others are measured against is an example opened to its end: the ground alone stood first on a slow machine, the map was
@@ -100,6 +105,9 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         if i < 2:
             _whole(pg)
         _close_files(pg)
+        assert bool(late) == (i == 2), i                            # (the moment really came)
+        while late:
+            late.pop().continue_()
         heaps.append(_heap_mb(cdp))
         after = pg.evaluate("window.__svProbe()")
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
@@ -110,7 +118,8 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         while pg.evaluate("window.__svProbe()")["glHeld"] > 2 and time.time() < end:
             pg.wait_for_timeout(500)
             _heap_mb(cdp)
-        assert pg.evaluate("window.__svProbe()")["glHeld"] <= 2, i
+        held = pg.evaluate("window.__svProbe()")["glHeld"]
+        assert held <= 2, "\n".join([f"opening {i}: {held} closed maps still held, by", *holders(cdp)])
     # the JS heap flat after the first opening. What still rises (1.5 - 3 MB, falling off) is compiled code and the browser's
     # record of the page's requests; it was 4 - 15 while a closed map was held for 20 s by a timer
     assert heaps[-1] - heaps[1] < 8, heaps                          # the JS heap flat after the first opening
