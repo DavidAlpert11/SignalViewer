@@ -52,7 +52,7 @@ to a metre there is always something as fine as a pixel (tiles of 512 pixels dow
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
-On every picture of it stands *Illustrated ground: houses, streets, fields, trees are not real* - also in a clean one, a saved one and a report.
+On every picture of it stands *Illustrated ground: houses, bridges, streets, fields, trees are not real* - also in a clean one, a saved one and a report.
 
 **What a height above the ground rests on** (`basemap.ground_and_step`: the height, and how far apart the source's heights are): a pack or the
 bundled Israel grid (139 m; its surroundings 557 m), your own `.hgt` files (30 - 90 m), Terrain Tiles kept before, else the world's (3.7 km).
@@ -127,6 +127,27 @@ parts (surfaces, rotors, wheels) are turned by the recording's own signals, foun
 *+ Add an object* on a map asks first: **something that moves** (its position comes from signals) or **something that stands still** - a
 place, or **3D model from a file… (OBJ, STL, glTF)**: choose the file, type its position (`32.7993, 35.6011`), its heading, and *Save*. It is
 drawn at its true size at every distance. (Only what moves has a least size on the screen, to be seen from far.)
+
+### Houses, trees and bridges on the landscape { #scenery }
+
+On *Map ▸ Landscape* the places round a track have houses, trees and bridges that stand, anywhere on earth, with no internet and no data added. **They are not
+real:** a program puts them by rule on what the landscape already draws (`backend/app/scenery.py`).
+
+- **Bridges** where a known road crosses a known river or a narrow arm of the sea: the crossing is real, its shape is not. All of a bridge stands, or none of it.
+- **Houses** only inside the known outline of a town (or where its small streets are known): one or two floors at its edge, higher to the middle, by the town's size. None in water, on a road
+  or on a steep slope. Flat roofs where it is dry, pitched ones where it rains.
+- **Trees** as thick as the cover says: a palm, a round crown or a needle tree by the latitude, the height and the rain; in rows at fields and rivers. None
+  above the trees' line, in a desert or on ice.
+
+The same place looks the same every time and on every computer. **The flight stays clear:** nothing stands within 30 m of a track, and within 150 m nothing is higher than half the
+track's height there. So round a takeoff, a landing or a drive the ground is open, and no picture shows a near miss that did not happen. The same 30 m are kept round
+a place you put on the map, and round the line that is drawn of a very long track. With a live link the open strip goes with the vehicle. Something in front of a track or a vehicle lets it show through.
+
+No number reads them: a height above the ground, a check, a distance and a report are the same with and without them. They stand within 2 km of the track (700 m with no graphics
+card), only near the part of it on the screen; from far above there are none. Where a real photo lies on the landscape they are not drawn. The drawn map (*Offline*) has none of it, nor has a report's own 3D view: a
+saved picture of the map has what was on the screen, with the line that says it is not real.
+
+`python tools/measure_scenery.py` makes pictures of nine unlike places and measures what it costs.
 
 ### Your own model for what flies, drives or sails { #own-model }
 

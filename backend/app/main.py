@@ -19,6 +19,8 @@ load_numpy()                      # before anything else brings numpy
 
 import numpy as np  # noqa: E402
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -180,6 +182,12 @@ async def _unexpected_error(request: Request, exc: Exception):
     return SafeJSONResponse({"detail": f"Unexpected error: {exc or exc.__class__.__name__}. "
                                        "Help > Copy error details has what is needed to report it."},
                             status_code=500)
+
+
+@app.exception_handler(RequestValidationError)
+async def _not_understood(request: Request, exc: RequestValidationError):
+    # FastAPI's own answer repeats what it was sent: a NaN there is no JSON, and the refusal itself failed (a 500)
+    return SafeJSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
 
 
 @app.exception_handler(FileClosed)

@@ -65,8 +65,9 @@ def _events(page, how):
 
 def test_the_attitude_and_the_curtain_are_a_persons_choice_and_are_saved(own):
     pg = own
-    pg.wait_for_function(f"{LINES} > 60", timeout=60000)
-    with_curtain = pg.evaluate(LINES)
+    # (on the ground that stays, and counted in the same look: while the ground arrives the curtain is drawn, taken off and drawn again,
+    # and the count asked for a moment later was 3 - seen with a slowed browser, 2027-01-01)
+    with_curtain = pg.wait_for_function(f"(() => {{ const n = {LINES}; return window.__svGlobe.widget.scene.globe.tilesLoaded && n > 60 && n; }})()", timeout=60000).json_value()
     _tools(pg, ".map-curtain")                                                    # (they fly: it is there by itself, and a press takes it off)
     pg.wait_for_function(f"{LINES} < {with_curtain} - 40")
     plain = pg.evaluate(LINES)

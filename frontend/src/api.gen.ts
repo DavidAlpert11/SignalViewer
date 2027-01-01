@@ -724,6 +724,26 @@ export interface RoleSignal {
   unit?: NamedUnit;
 }
 
+/** A tile of the landscape's things, and the tracks' places near it (one every 8 m or so; null: a hole, or between two tracks). */
+export interface SceneryBody {
+  /** the tile, of the web-Mercator plane at level 15 */
+  x: number;
+  y: number;
+  lat: (number | null)[];
+  lon: (number | null)[];
+  /** metres above the sea as drawn; null: not known, as if on the ground */
+  alt: (number | null)[];
+  /** metres: no place of a track is further than this from one that is sent */
+  apart?: number;
+  /** no graphics card: fewer, and only near the track */
+  light?: boolean;
+  /** a share of them: more would stand at once than the page may hold */
+  thin?: number;
+  dark?: boolean;
+  /** the sun is in the east */
+  east?: boolean;
+}
+
 /** An object of a map, as far as its height goes. */
 export interface SeenObject {
   id: string;

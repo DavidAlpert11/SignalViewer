@@ -105,7 +105,7 @@ def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
     pg = flown
     note = pg.locator(".ground-note")
     note.filter(has_text="Vehicles not to scale").wait_for(timeout=60000)      # (said once the vehicle is drawn)
-    assert note.inner_text() == "Illustrated ground: houses, streets, fields, trees are not real · Vehicles not to scale"
+    assert note.inner_text() == "Illustrated ground: houses, bridges, streets, fields, trees are not real · Vehicles not to scale"
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     assert note.is_visible()
     _pixels(pg)
