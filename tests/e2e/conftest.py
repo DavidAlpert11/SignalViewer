@@ -181,8 +181,8 @@ def pytest_runtest_makereport(item, call):
     if rep.failed:
         said = server_said()
         at = said.rfind("Traceback (most recent call last)")
-        if said:                                           # the last traceback from where it begins, else the end of what was said
-            rep.sections.append(("the server's words", said[max(0, at - 600):][:9000] if at >= 0 else said[-3000:]))
+        if said:                                           # how it began (the first error is often the true one) and the last traceback, else the end of what was said
+            rep.sections.append(("the server's words", (said[:at].rstrip()[:1500] + "\n...\n" if at > 2100 else "") + said[max(0, at - 600):][:9000] if at >= 0 else said[-3000:]))
     if call.when != "call" or not rep.failed or pg is None:
         return
     try:
