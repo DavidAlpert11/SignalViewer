@@ -109,3 +109,19 @@ def test_what_is_offered_is_never_inside_what_was_asked():
             for a in (28.5, 29.5, 38, 60, 91):
                 r = ask(f, name, a, a + 1.5)
                 assert r["jump"] or not r.get("nearest") or not a <= r["nearest"] <= a + 1.5, (name, a, r["nearest"])
+
+
+def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
+    """The roll's ten jumps of one kind, and the mode's entries as written: with it (within a sample of 0.04 s) once, before it (inside the 1 s looked
+    back) once more. At 177.332 the roll's start is known only to 177.251 .. 177.412, where an entry stands: it cannot be told, and neither tally takes it."""
+    jumps = [34.372, 44.412, 60.972, 80.972, 103.372, 129.252, 152.172, 177.332, 203.092, 207.012]
+    st, rid = opened(COPTER)
+    entries = [float(t) for t in st._source().signal(f"{rid}/MODE.Mode")[0]][1:]
+    assert entries == pytest.approx([34.412, 46.412, 60.412, 177.412, 218.412])
+    assert [t for t in jumps if any(abs(e - t) <= .05 for e in entries)] == [34.372]
+    assert [t for t in jumps if any(t - 1 <= e < t - .05 for e in entries)] == [60.972]
+    r = ask(COPTER, "ATT.Roll [deg]", 34, 35)
+    assert [x["t"] for x in r["others"]["jumps"]] == pytest.approx(jumps)
+    c = next(x for x in r["with"] if x["name"] == "MODE.Mode")["count"]
+    assert (c["n"], c["k"], c["same"], c["either"]) == (10, 1, 1, 2)
+    assert (r["short"]["said"], r["short"]["none"]) == ("withFew", 8)

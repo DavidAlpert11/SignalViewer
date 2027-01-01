@@ -63,10 +63,14 @@ export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string
 export function countSaid(t: T, x: JumpCandidate, none = false): string {
   const { k, n, without, said } = x.count;
   if (said === "one" || n < 2) return "";
+  const often = without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without });
+  // a state or a set value: with how many it changed, and before how many more - the first sentence's numbers
+  const { same = 0, either = 0, more, steady } = x.count;
+  if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
   // (before none of them: "never without one" would contradict it)
   if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
   const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
-  return `${head}; ${without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}`;
+  return `${head}; ${often}`;
 }
 
 const ALSO_KEY = { before: "whAlsoBefore", with: "whAlsoWith", after: "whAlsoAfter", cannotTell: "whAlsoNear" } as const;
@@ -90,9 +94,9 @@ export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
 /** The one sentence (svcore/jump_short.py chose which). */
 export function firstSaid(t: T, lang: Lang, r: JumpHere): string {
   if (!r.jump || !r.short) return noneSaid(t, lang, r);
-  const { said, name, s, k, n } = r.short;
+  const { said, name, s, k, n, same, extra, none } = r.short;
   if (said === "nothing") return t("whNothing");
-  return t(`whFirst_${said}`, name === null ? {} : { name: nameIn(name), s: n3(s!, lang), k: k!, n: n! });
+  return t(`whFirst_${said}`, name === null ? {} : { name: nameIn(name), s: n3(s!, lang), k: k!, n: n!, same: same!, extra: extra!, none: none! });
 }
 
 export interface TopLine { head: JumpCandidate; more: JumpCandidate[] }

@@ -104,9 +104,10 @@ def test_a_mode_change_one_line_for_one_record_the_rest_by_keyboard(pg):  # noqa
     p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name === 'ATT.Roll [deg]').id;
       window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 33.9, b: 35 } }); }""")
     answered(p)
-    assert plain(p.locator(".wh-first").inner_text()) == "MODE.Mode changed in the same moment; before only 1 of 10 jumps like this."
+    assert plain(p.locator(".wh-first").inner_text()) == "MODE.Mode changed in the same moment; in 8 of 10 jumps like this it was not seen to change before or with it."
     assert "worth a look" not in plain(p.locator(".wh-top h4").inner_text()).lower()
     top = p.locator(".wh-top > ul > .wh-row")
+    assert "With 1 of its 10 jumps, before 1 more" in plain(top.first.inner_text())
     assert top.count() == 3 and top.first.get_attribute("data-name") == "MODE.Mode"
     more = top.first.locator(".wh-more")
     assert plain(more.inner_text()) == "2 more from MODE" and "MODE.Mode" in plain(more.get_attribute("aria-label")) and top.first.locator(".wh-row").count() == 0

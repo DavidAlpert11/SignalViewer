@@ -117,6 +117,7 @@ def moved_at(times, up=None):
     f = J.Jumps(np.array([0.0, 600.0]), np.zeros(2), .01)
     n = len(times)
     f.at, f.up, f.first, f.last, f.win, f.up_for, f.rough = times, np.ones(n, int) if up is None else up, np.zeros(n, int), np.zeros(n, int), np.ones(n, int), np.zeros(n, int), np.ones(n)
+    f.noise = 1.0                       # (sampled, with a noise: the made-up insides are enough for counting)
     return f
 
 

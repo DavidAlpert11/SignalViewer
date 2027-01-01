@@ -495,6 +495,10 @@ def _jumped(name: str, j: Dict[str, Any]) -> str:
 def _counted(c: Dict[str, Any]) -> str:
     if c["n"] < 2:
         return "-"
+    if c.get("same") and not c["more"]:
+        before = f", before {c['either'] - c['same']} more" if c["either"] > c["same"] else ""
+        return (f"with {c['same']} of {c['n']}{before}" + (", but both repeat by themselves: cannot tell" if c["steady"] else "")
+                + f"; {c['without'] or 'never'} without" + (" one" if not c["without"] else ""))
     tail = {"more": ", more often than chance", "every": ", more often than chance", "steady": ", but both repeat by themselves: cannot tell"}.get(c["said"], "")
     return f"{c['k']} of {c['n']}{tail}; {c['without'] or 'never'} without" + (" one" if not c["without"] else "")
 
@@ -509,9 +513,12 @@ FIRST = {"more": "Most likely worth a look: {name} moved before it, more often t
          "moreAfter": "Most likely worth a look: {name} moved before {k} of {n} jumps like this, more often than chance; here it moved after it.",
          "with": "Most likely worth a look: {name} changed in the same moment; one jump only, so it may be chance.",
          "before": "Most likely worth a look: {name} changed {s} s before it; one jump only, so it may be chance.",
-         "withFew": "{name} changed in the same moment; before only {k} of {n} jumps like this.",
-         "beforeFew": "{name} changed {s} s before it; before only {k} of {n} jumps like this.",
-         "withMany": "{name} changed in the same moment; before {k} of {n} jumps like this, which may be chance.",
+         "withFew": "{name} changed in the same moment; in {none} of {n} jumps like this it was not seen to change before or with it.",
+         "beforeFew": "{name} changed {s} s before it; in {none} of {n} jumps like this it was not seen to change before or with it.",
+         "withMany": "{name} changed in the same moment, as in {same} of {n} jumps like this.",
+         "withManyMore": "{name} changed in the same moment, as in {same} of {n} jumps like this, and before {extra} more.",
+         "beforeSame": "{name} changed {s} s before it; it changed with {same} of {n} jumps like this.",
+         "beforeSameMore": "{name} changed {s} s before it; it changed with {same} of {n} jumps like this, and before {extra} more.",
          "beforeMany": "{name} changed {s} s before it; before {k} of {n} jumps like this, which may be chance.",
          "withSteady": "{name} changed in the same moment; both repeat by themselves, so it cannot be told whether that says anything.",
          "beforeSteady": "{name} changed {s} s before it; both repeat by themselves, so it cannot be told whether that says anything.",
@@ -530,7 +537,7 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
         return out
     first = inv["short"]
-    out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0), k=first["k"], n=first["n"]))
+    out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0), **{x: first[x] for x in ("k", "n", "same", "extra", "none")}))
     out.append(_jumped(name, jump) + ".")
     if jump["drift"]:
         out.append(f"It had been drifting since {_t(jump['drift']['from'])}, by {_num(jump['drift']['by'])}, before it jumped.")

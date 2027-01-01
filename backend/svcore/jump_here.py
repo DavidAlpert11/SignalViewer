@@ -43,7 +43,12 @@ class Change(TypedDict):
     samples: int
 
 
-class Count(TypedDict):
+class Tally(TypedDict, total=False):
+    same: int            # of a state or a value that is set: at how many of the n it changed WITH the jump (`order`), a plain tally
+    either: int          # ... and at how many before it or with it
+
+
+class Count(Tally):
     """Of its n jumps (like the one asked about), before how many the candidate moved; how often it did with no jump after."""
     k: int
     n: int
@@ -314,12 +319,17 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
     times = f.at[like]
     which = np.flatnonzero(like)
     n, k = len(jumps), 0
+    # (a state, an entry, a value that stands still but for its steps: also told at how many of the jumps it changed with them - no chance is worked out from that)
+    tally = f.state or f.on_change or not f.noise
+    same = either = 0
     used = np.zeros(len(times), bool)
     # its own time as `fit` tells it, only where it matters: beside a jump
     for s in jumps:
         i0, i1 = np.searchsorted(times, s.t - 1.5 * w), np.searchsorted(times, s.hi + .5 * w, "right")
-        found = False
+        found = beside = False
         for q in range(i1 - 1, i0 - 1, -1):
+            e = f.fit(int(which[q])) if tally else None
+            beside = beside or bool(e and order(e, s, f.step, step)[0] == "with")
             x = f.fit(int(which[q])) if exact else None
             if exact and x is None:
                 continue
@@ -328,6 +338,8 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
                 used[q] = True
             found = found or bool(t >= s.t - w and (order(x, s, f.step, step)[0] == "before" if x else t < s.lo))
         k += found
+        same += beside
+        either += found or beside
     c = max(least, busy * cover(times, w, *span), cover_near(times, np.array([s.t for s in jumps]), w))
     ways = 1 if any_way or len(f) == len(times) else 2                       # (the way it moved now was not known beforehand)
     chance = min(1.0, tail(k, n, c) * ways * max(1, candidates)) if n > 1 else 1.0
@@ -338,7 +350,10 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
     more = n >= 3 and chance <= SURE and not cyc and 2 * follows <= k
     every = more and k == n
     said = "one" if n == 1 else "none" if not k else "every" if every else "more" if more else "steady" if cyc and k > 1 else "both" if n == 2 and k == 2 else "count"
-    return {"k": k, "n": n, "without": int((~used).sum()), "cover": c, "chance": chance, "every": every, "more": more, "steady": cyc, "said": said}
+    out: Count = {"k": k, "n": n, "without": int((~used).sum()), "cover": c, "chance": chance, "every": every, "more": more, "steady": cyc, "said": said}
+    if tally:
+        out["same"], out["either"] = same, either
+    return out
 
 
 def like_jumps(f: Jumps, k: int) -> Tuple[List[int], int]:

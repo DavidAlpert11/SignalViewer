@@ -7,9 +7,9 @@ from svcore.investigate import Source
 from svcore.jump_short import brief
 
 
-def cand(name, group="with", kind="ramp", scatter=5.0, rel=0.0, more=False, written=False, t=30.0, lo=29.9, hi=30.0, run="r", k=0, n=1, steady=False):
+def cand(name, group="with", kind="ramp", scatter=5.0, rel=0.0, more=False, written=False, t=30.0, lo=29.9, hi=30.0, run="r", k=0, n=1, steady=False, same=0, either=None):
     return {"id": f"{run}/{name}", "name": name, "group": group, "rel": rel, "scatter": scatter, "written": written,
-            "change": {"kind": kind, "t": t, "lo": lo, "hi": hi}, "count": {"more": more, "k": k, "n": n, "steady": steady}}
+            "change": {"kind": kind, "t": t, "lo": lo, "hi": hi}, "count": {"more": more, "k": k, "n": n, "steady": steady, "same": same, "either": max(k, same) if either is None else either}}
 
 
 def entry(name, **kw):
@@ -31,7 +31,7 @@ def test_before_more_than_chance_then_an_event_then_the_largest_against_its_scat
     a = answer(cand("huge", scatter=900), cand("state", kind="state", scatter=None, written=True), cand("early", "before", more=True, scatter=2, rel=-1, k=4, n=4),
                cand("set", kind="step", scatter=None), cand("small", scatter=3))
     said = brief(a)
-    assert names(a) == ["early", "state", "set"] and said == {"said": "more", "name": "early", "s": 1, "k": 4, "n": 4}
+    assert names(a) == ["early", "state", "set"] and said == {"said": "more", "name": "early", "s": 1, "k": 4, "n": 4, "same": 0, "extra": 4, "none": 0}
     assert [x["tier"] for x in a["with"] if x["lead"]] == [2, 2] and all(x["line"] == 0 for x in a["with"] if x["name"] in ("huge", "small"))
 
 
@@ -44,15 +44,19 @@ def test_what_is_more_than_chance_leads_wherever_it_stands_and_chance_is_not_sai
     assert brief(a)["name"] == "Q" and names(a) == ["Q", "P"]
 
 
-def test_an_event_whose_count_speaks_against_it_is_told_with_its_count_and_is_not_worth_a_look():
-    for k, n, said in ((0, 10, "Few"), (1, 10, "Few"), (5, 10, "Few"), (5, 6, "Many"), (2, 2, "Many")):
-        assert brief(answer(cand("MODE", kind="state", k=k, n=n)))["said"] == "with" + said
-        got = brief(answer(cand("MODE", "before", kind="state", rel=-.5, k=k, n=n)))
-        assert got == {"said": "before" + said, "name": "MODE", "s": .5, "k": k, "n": n}
+def test_an_event_without_more_than_chance_is_told_with_its_counts_and_is_not_worth_a_look():
+    # (k before, same with, either: in how many of the n it changed before or with it) -> the sentence with it, the sentence before it
+    for k, same, either, n, with_, before in ((0, 1, 1, 10, "withFew", "beforeFew"), (1, 1, 2, 10, "withFew", "beforeFew"), (0, 10, 10, 10, "withMany", "beforeSame"),
+                                              (2, 3, 5, 10, "withFew", "beforeFew"), (3, 3, 6, 10, "withManyMore", "beforeSameMore"), (5, 0, 5, 6, None, "beforeMany")):
+        if with_:
+            got = brief(answer(cand("MODE", kind="state", k=k, same=same, either=either, n=n)))
+            assert got["said"] == with_ and (got["same"], got["extra"], got["none"]) == (same, either - same, n - either), (k, same, either)
+        got = brief(answer(cand("MODE", "before", kind="state", rel=-.5, k=k, same=same, either=either, n=n)))
+        assert got["said"] == before and (got["name"], got["s"], got["k"], got["n"]) == ("MODE", .5, k, n), (k, same, either)
     for k in (0, 6):
-        assert brief(answer(cand("M", kind="state", k=k, n=6, steady=True)))["said"] == "withSteady"
+        assert brief(answer(cand("M", kind="state", k=k, same=6 - k, n=6, steady=True)))["said"] == "withSteady"
     # one jump to judge by: as it was, and said that it may be chance (the words')
-    assert brief(answer(cand("MODE", kind="state")))["said"] == "with"
+    assert brief(answer(cand("MODE", kind="state", same=1)))["said"] == "with"
     assert brief(answer(cand("MODE", "before", kind="state", rel=-.5)))["said"] == "before"
 
 
@@ -113,7 +117,7 @@ def ask(sig, a, b, states=()):
 def test_recorded_a_mode_that_changed_without_the_jump_is_told_with_its_count():
     changes = [2, 7, 9, 14, 15.5, 21, 27, 29.5, 33, 39, 41, 50, 55]
     said = ask({"S": (T, pulses(JUMPS) + nz(1)), "MODE": (T, modes(changes))}, 29.8, 30.2, states=("MODE",))["short"]
-    assert said == {"said": "beforeFew", "name": "MODE", "s": .5, "k": 1, "n": 10}
+    assert said == {"said": "beforeFew", "name": "MODE", "s": .5, "k": 1, "n": 10, "same": 0, "extra": 1, "none": 9}
 
 
 def test_recorded_a_cycle_is_never_worth_a_look():
@@ -152,3 +156,15 @@ def test_recorded_one_that_changes_all_the_time_is_not_said_not_to_have_moved():
         busy[T >= t] = k % 2 * 10
     got = ask({"S": (T, np.where(T >= 30, 10.0, 0.0) + nz(1)), "B": (T, busy + nz(9))}, 29.8, 30.2)
     assert got["busy"] and got["short"]["said"] == "alone"
+
+
+def test_recorded_a_mode_that_changes_with_every_jump_is_not_said_to_be_ruled_out():
+    at = [3, 5.5, 14, 16, 30, 32.5, 44, 46, 55, 58]
+    got = ask({"S": (T, pulses(at) + nz(1)), "MODE": (T, modes(at))}, 29.8, 30.2, states=("MODE",))
+    c = got["with"][0]["count"]
+    assert (c["n"], c["k"], c["same"], c["either"], c["more"]) == (10, 0, 10, 10, False)
+    assert got["short"]["said"] == "withMany" and got["short"]["same"] == 10
+    # a value that is set is tallied by the same rule, and a sampled one with noise is not
+    assert got["with"][0]["count"]["same"] == 10
+    noisy = ask({"S": (T, pulses(at) + nz(1)), "P": (T, pulses(at) + nz(3))}, 29.8, 30.2)
+    assert "same" not in noisy["with"][0]["count"]

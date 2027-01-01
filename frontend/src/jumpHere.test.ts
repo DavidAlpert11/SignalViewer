@@ -54,10 +54,12 @@ describe("why did this jump here, in words", () => {
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Together with Q, R: which of them came first cannot be told.");
   });
   it("says first what was found, and nothing it does not know", () => {
-    const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n } }));
+    const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n, same: 3, extra: 2, none: 9 } }));
     expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
-    expect(said("withFew")).toBe("MODE changed in the same moment; before only 1 of 10 jumps like this.");
-    expect(said("withFew", "MODE", 0)).toBe("MODE changed in the same moment; before only 0 of 10 jumps like this.");
+    expect(said("withFew")).toBe("MODE changed in the same moment; in 9 of 10 jumps like this it was not seen to change before or with it.");
+    expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and before 2 more.");
+    expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");
     expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
     expect(said("withSteady")).not.toContain("worth a look");
     expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");
@@ -73,7 +75,7 @@ describe("why did this jump here, in words", () => {
       cannotTell: [at("c", 3, true, "cannotTell"), at("u", 0, false, "cannotTell")], after: [at("v", 0, false, "after"), at("w", 0, false, "after")] });
     expect(topLines(r).map((l) => [l.head.name, l.more.map((x) => x.name)])).toEqual([["a", ["a2", "a3"]], ["b", []], ["c", []]]);
     expect(foldSaid(t, folded(r))).toBe("Show the rest: 2 more moved with it, 1 cannot be told, 2 moved after it");
-    expect(foldSaid(tr("he"), folded(r))).toContain("לגבי 1 אי אפשר לדעת");
+    expect(foldSaid(tr("he"), folded(r))).toContain("לגבי אחד אי אפשר לדעת");
     // every candidate is on a line or in the fold, once
     const shown = [...topLines(r).flatMap((l) => [l.head, ...l.more]), ...folded(r).flatMap((g) => g.rows)].map((x) => x.name);
     expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "c", "u", "v", "w", "x", "y"]);

@@ -9,7 +9,8 @@ The rule:
 Within each: the larger against its own scatter first (no scatter at all: the largest), then the nearer in time. Names are never looked at for the order.
 
 An event is *worth a look* only with one jump to judge by (and then it is said that it may be chance). With more jumps and no more than chance it is
-told as a fact with its count; with a cycle that repeats by itself, that it cannot be told whether it says anything.
+told as a fact with its counts - with how many of them it changed, before how many more; with a cycle that repeats by itself, that it cannot be told
+whether it says anything.
 
 Only entries written only when they change, of one record (the same file, the same name up to its last dot), one unit and one kind, in the very same
 moment, are one thing said twice and stand as one line; sampled signals stand each alone. Entries of the asked signal's own record (written with its
@@ -48,6 +49,12 @@ def _strength(x: Dict[str, Any]) -> tuple:
     return tier, GROUPS.index(x["group"]) if tier == 1 else 0, tier == 2 and x["change"]["kind"] != "state", -size, abs(x["rel"])
 
 
+def _counts(c: Dict[str, Any]) -> Dict[str, int]:
+    """same: with how many of the n jumps it changed; extra: before how many more; none: at how many neither."""
+    same, either = c.get("same", 0), c.get("either", c["k"])
+    return {"same": same, "extra": either - same, "none": c["n"] - either}
+
+
 def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
     """The key of the first sentence."""
     first = heads[0] if heads else None
@@ -55,7 +62,14 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
         return {"before": "more", "with": "moreWith", "cannotTell": "moreUntold", "after": "moreAfter"}[first["group"]]
     if first and first["tier"] == 2:
         c, how = first["count"], "with" if first["group"] == "with" else "before"
-        return how if c["n"] < 2 else how + ("Steady" if c["steady"] else "Few" if 2 * c["k"] <= c["n"] else "Many")
+        if c["n"] < 2:
+            return how
+        m = _counts(c)
+        if c["steady"] or 2 * m["none"] >= c["n"]:                         # (half or more of them without it)
+            return how + ("Steady" if c["steady"] else "Few")
+        if how == "with":
+            return "withManyMore" if m["extra"] else "withMany"
+        return "beforeMany" if not m["same"] else "beforeSameMore" if m["extra"] else "beforeSame"
     # nothing to name: what is said must not say more than is known of those that could not be ordered, nor of those left out
     if first:
         return "chance"
@@ -68,7 +82,7 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
 
 def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
     """Marks the candidates (line: 1 .. LINES, 0: folded; lead: the one its line is named by; tier) and returns what the first sentence says:
-    {said, name, s: seconds from the jump, k, n: before k of its n jumps} - all but `said` None when no signal is named."""
+    {said, name, s: seconds from the jump, k, n: before k of its n jumps, same, extra, none: _counts} - all but `said` None when no signal is named."""
     everyone = [x for g in GROUPS for x in answer[g]]
     for x in everyone:
         x.update(line=0, lead=False, tier=0)
@@ -89,6 +103,6 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
             heads.append(x)
     said = _first(heads, answer)
     if not heads or heads[0]["tier"] == 3:
-        return {"said": said, "name": None, "s": None, "k": None, "n": None}
+        return {"said": said, "name": None, "s": None, "k": None, "n": None, "same": None, "extra": None, "none": None}
     first = heads[0]
-    return {"said": said, "name": first["name"], "s": abs(first["rel"]), "k": first["count"]["k"], "n": first["count"]["n"]}
+    return {"said": said, "name": first["name"], "s": abs(first["rel"]), "k": first["count"]["k"], "n": first["count"]["n"], **_counts(first["count"])}
