@@ -6,7 +6,7 @@
            moves - so `stopped` can be asked of it too
 
 Pure: series in, dicts out. Measured in tests/test_stopped.py (noise, walks, waves, steps, integers, healthy loops)."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -20,6 +20,19 @@ def _noise(y: np.ndarray) -> float:
 def _span(y: np.ndarray) -> float:
     lo, hi = np.percentile(y, [0.5, 99.5])
     return float(hi - lo)
+
+
+def _span_of_all(Y: Sequence[np.ndarray]) -> float:
+    """`_span` of all the signals' samples as one, exactly - and one signal's copy at a time."""
+    total = sum(len(y) for y in Y)
+    at = 0.005 * (total - 1)
+    k = int(at)
+    ends = []
+    for way in (1, -1):
+        low = np.concatenate([way * np.partition(way * np.asarray(y, dtype=float), min(len(y) - 1, k + 1))[:k + 2] for y in Y]) * way
+        low = np.partition(low, k + 1)
+        ends.append(way * float(low[k] + (low[k + 1] - low[k]) * (at - k)))
+    return ends[1] - ends[0]
 
 
 def stopped(t: np.ndarray, c: np.ndarray, y: np.ndarray, usual: float = 0.0) -> Optional[Dict[str, Any]]:
@@ -171,30 +184,38 @@ def _together(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a, b)[0, 1]) if len(a) > 20 and np.std(a) > 0 and np.std(b) > 0 else 0.0
 
 
-def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
+def odd_one(t: np.ndarray, Y: Sequence[np.ndarray]) -> Optional[Dict[str, Any]]:
     """Of four or more of a kind that move together (the motors of a multirotor, the cells of a pack, the cylinders of an
     engine) the ONE that left the others and stayed away: {k, t0, t1, v (its level there), others (theirs), times}. Read over
     2 s or a fiftieth of the recording: what differs between them for a moment is how they steer. Two that left are none -
     fins and ailerons work in pairs."""
-    ok = np.isfinite(Y).all(axis=0)
+    ok = np.ones(len(t), dtype=bool)
+    for y in Y:
+        ok &= np.isfinite(y)
     if not ok.all() and ok.sum() >= 200:                 # all of them end (a recording whose numbers stop), or a row is blank
-        t, Y = t[ok], Y[:, ok]
-    m, n = Y.shape
-    if m < 4 or n < 200 or not np.isfinite(Y).all() or not t[-1] > t[0]:
+        t, Y, ok = t[ok], [y[ok] for y in Y], ok[ok]
+    m, n = len(Y), len(t)
+    if m < 4 or n < 200 or not ok.all() or not t[-1] > t[0]:
         return None
     dt = float(np.median(np.diff(t)))
     k = max(1, int(round(max(2.0, 0.02 * (t[-1] - t[0])) / dt)))
-    c = np.cumsum(np.pad(Y, ((0, 0), (1, 0))), axis=1)
-    i = np.arange(n)
+    # the means are read at places a two-hundredth of their width apart (every sample is in them); a long recording is not
+    # held many times over, and one signal's running sum at a time
+    i = np.arange(0, n, max(1, k // 200))
     lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, n)
-    S = (c[:, hi] - c[:, lo]) / (hi - lo)
-    span = _span(Y.ravel())
+    S = np.empty((m, len(i)))
+    for q, y in enumerate(Y):
+        c = np.zeros(n + 1)
+        np.cumsum(y, out=c[1:])
+        S[q] = (c[hi] - c[lo]) / (hi - lo)
+    span = _span_of_all(Y)                                # (of all of them together: how far apart they stand is the scale of one that left)
+    t, n = t[i], len(i)
     each = []
     for q in range(m):
         o = np.median(np.delete(S, q, 0), axis=0)
         d = S[q] - o
         far = np.abs(d - np.median(d[: n // 5]))
-        each.append((o, far, float(np.percentile([np.max(far[p]) for p in np.array_split(i, 20)], 30))))
+        each.append((o, far, float(np.percentile([np.max(p) for p in np.array_split(far, 20)], 30))))
     usual = max(float(np.median([u for _o, _f, u in each])), 1e-9 * max(1.0, span))       # what is usual between them: one that left does not set it
     found, alike = [], 0
     for q, (o, far, _u) in enumerate(each):

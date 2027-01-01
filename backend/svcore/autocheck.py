@@ -119,11 +119,12 @@ def nonfinite(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any
 
 def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = DEFAULTS) -> Optional[Dict[str, Any]]:
     ok = np.isfinite(y) & np.isfinite(t)
-    t, y = t[ok], y[ok]
+    if not ok.all():                                           # (a long recording is not held twice)
+        t, y = t[ok], y[ok]
     if len(t) < 64:
         return None
     dur = float(t[-1] - t[0])
-    if dur <= 0 or np.mean(np.diff(y) != 0) < 0.5:             # held values (a setpoint, a counter): not a sensor
+    if dur <= 0 or np.mean(y[1:] != y[:-1]) < 0.5:            # held values (a setpoint, a counter): not a sensor
         return None
     if len(np.unique(y[:4096])) <= 2 and len(np.unique(y)) <= 2:   # two values (a flag, a heartbeat bit, a relay):
         return None                                            # a state that toggles, not a signal that oscillates
@@ -150,8 +151,43 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
     amp = float(np.std(v)) * size * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
     if share < o["anyOsc"] / 100 or amp < 0.05 * span(y):
         return None
-    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share), "u": _unit_words(name)},
-                   float(t[0]), [[float(t[0]), float(t[-1])]], [name])
+    where = changed(g - g[0], v, float(f[k]))
+    a, b, swing = (0.0, dur, None) if where is None else where
+    if swing is not None:                                      # its size where it swings - not spread over where it does not
+        amp = 2 * swing * size
+    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share), "u": _unit_words(name),
+                                              **({"steady": 1} if where is None else {})},
+                   float(t[0]) + a, [[float(t[0]) + a, float(t[0]) + b]], [name])
+
+
+def changed(t: np.ndarray, v: np.ndarray, hz: float) -> Optional[Tuple[float, float, float]]:
+    """Is the swing at `hz` the same all along? None: it is - that is what the signal is, no news. Else where it swings (over half
+    of its largest size), the longest stretch of it, and how far it goes there: (from, to, size). `t` from 0, evenly spaced."""
+    parts = int(min(12, t[-1] * hz / 2))                    # two cycles at least say a swing's size
+    if parts < 4:
+        return None
+    sizes = []
+    for u, w in zip(np.array_split(t, parts), np.array_split(v, parts)):
+        x = np.c_[np.sin(2 * np.pi * hz * u), np.cos(2 * np.pi * hz * u), np.ones(len(u)), u - u[0]]
+        c = np.linalg.lstsq(x, w, rcond=None)[0]
+        sizes.append(float(np.hypot(c[0], c[1])))
+    usual = float(np.median(sizes))
+    # two parts in a row: one alone is a knock in it, which is another finder's
+    off = [s > 2.0 * usual or s < 0.5 * usual for s in sizes]
+    if not any(a and b for a, b in zip(off, off[1:])):
+        return None
+    # its size at each moment, over the two cycles around it: half of the largest at the very place it begins or ends
+    n = len(t)
+    k = min(n // 4, max(4, int(round(2.0 / hz / (t[1] - t[0])))))
+    turn = v * np.exp(-2j * np.pi * hz * t)
+    c = np.concatenate([[0], np.cumsum(turn)])
+    i = np.arange(n)
+    lo, hi = np.maximum(i - k // 2, 0), np.minimum(i - k // 2 + k, n)
+    now = 2 * np.abs(c[hi] - c[lo]) / (hi - lo)
+    on = now >= 0.5 * float(np.quantile(now, 0.95))
+    edge = np.flatnonzero(np.diff(np.r_[0, on.astype(np.int8), 0]))
+    a, b = max(zip(edge[::2], edge[1::2]), key=lambda r: r[1] - r[0])
+    return float(t[a]), float(t[b - 1]), float(np.median(now[a:b]))
 
 
 def commanded(t: np.ndarray, y: np.ndarray, hz: float) -> bool:

@@ -27,6 +27,16 @@ def _limit(d: np.ndarray) -> float:
     return max(STEPS * usual, TAIL * tail) if 0 < usual and tail <= STEADY * usual else np.inf
 
 
+def usual_step(t: np.ndarray) -> float:
+    """The median step between the samples. Every signal of a file has the same times and several questions ask it: worked
+    once, and without a second copy of the steps."""
+    of = _samples(np.asarray(t))
+    hit = MEMCACHE.get(("step", *of[0]))
+    if hit is None:
+        hit = MEMCACHE.put(("step", *of[0]), np.array([np.median(np.diff(t), overwrite_input=True)]), "holes", owners=(of[1],))
+    return float(hit[0])
+
+
 def longest_step(t: np.ndarray) -> float:
     """The longest step between the samples `t` that is still no hole; endless for a signal that keeps no rate."""
     d = np.diff(np.asarray(t, dtype=np.float64))
@@ -133,8 +143,9 @@ def silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[fl
     slower signal in a shared table are not samples, as they are not there in a log of messages. From the last sample there
     was to the next one - those of `holes` long enough to say."""
     ok = np.isfinite(y) & np.isfinite(t)
-    x = t[ok]
-    if len(x) < 20 or len(t) < 20:
+    if np.count_nonzero(ok) < 20 or len(t) < 20:
+        return ()
+    if ok.all() and not len(holes(t)):                   # the times alone say it, and every signal of a file has the same
         return ()
     hs = _find(t, np.asarray(y, dtype=np.float64), said=False)
     hs = hs[hs[:, 1] - hs[:, 0] > max(0.002 * (t1 - t0), 0.5)]

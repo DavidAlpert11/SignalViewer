@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from svcore.holes import usual_step
+
 LONGER = 8.0            # times the longest repeat before it (as many again for the shortest: 25 samples)
 LEAST_N = 25            # samples held, at least
 LEAST_S = 2.0           # seconds held, at least
@@ -37,8 +39,8 @@ def _runs(mask: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
 
 def _rough(d: np.ndarray) -> float:
     """How often the movement turns round from one move to the next: white noise 0.67, a walk 0.5, a smooth line near 0."""
-    m = d[d != 0]
-    return float(np.mean(np.sign(m[1:]) != np.sign(m[:-1]))) if len(m) > 20 else 0.0
+    up = d[d != 0] > 0                                     # (the signs as flags: a long recording's are not held as numbers twice)
+    return float(np.mean(up[1:] != up[:-1])) if len(up) > 20 else 0.0
 
 
 def _alive(d: np.ndarray, a: int) -> bool:
@@ -55,6 +57,7 @@ def frozen(t: np.ndarray, y: np.ndarray, hole: Optional[np.ndarray] = None) -> L
     n = len(y)
     if n < BEFORE + LEAST_N or not t[-1] > t[0]:
         return []
+    step = usual_step(t)                                   # (before the steps of the values: two such arrays are not held at once)
     d = np.diff(y)
     same = d == 0
     if hole is not None:
@@ -85,17 +88,16 @@ def frozen(t: np.ndarray, y: np.ndarray, hole: Optional[np.ndarray] = None) -> L
         out.append({"a": float(t[a]), "b": float(t[b]), "i": a, "j": b, "value": v, "period": 0, "before": before, "end": b >= n - 2})
     if out:
         return out
-    p = _pattern(t, y, d, need_s)
+    p = _pattern(t, y, d, step, need_s)
     return [p] if p else []
 
 
-def _pattern(t: np.ndarray, y: np.ndarray, d: np.ndarray, need_s: float) -> Optional[Dict[str, Any]]:
+def _pattern(t: np.ndarray, y: np.ndarray, d: np.ndarray, step: float, need_s: float) -> Optional[Dict[str, Any]]:
     """The last stretch that repeats one short pattern exactly - a buffer sent again and again - in a signal that never did."""
     n = len(y)
     if n < BEFORE + 6 * MAX_PERIOD or np.mean(d != 0) < 0.3:
         return None
     # looked for at places as far apart as the shortest stretch that would count
-    step = float(np.median(np.diff(t)))
     long = max(4 * MAX_PERIOD, int(need_s / step) if step > 0 else 0)
     w = 3 * MAX_PERIOD
     at = np.unique(np.r_[np.arange(BEFORE, n - w, max(1, long // 3)), n - w])

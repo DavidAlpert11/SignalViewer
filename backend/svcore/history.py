@@ -50,7 +50,9 @@ def summarize(signals: Iterable[Tuple[str, np.ndarray]]) -> Dict[str, List[Optio
         if len(out) >= MAX_SIGNALS:
             break
         a = np.asarray(y, dtype=np.float64)
-        a = a[np.isfinite(a)]
+        ok = np.isfinite(a)
+        if not ok.all():
+            a = a[ok]
         if not len(a):
             continue
         out[name] = [float("%.6g" % v) for v in (np.mean(a), np.std(a), np.min(a), np.max(a))]

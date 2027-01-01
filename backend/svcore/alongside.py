@@ -14,15 +14,19 @@ PARTS = 8
 
 def _turns(y: np.ndarray) -> bool:
     """An angle that passes north: 359 and 1 are 2 apart."""
-    d = np.abs(np.diff(y))
-    return len(d) > 0 and any(p * 0.9 < float(np.ptp(y)) <= p * 1.01 and bool(np.any(d > 0.8 * p)) for p in (360.0, 2 * np.pi))
+    if len(y) < 2:
+        return False
+    span = float(np.ptp(y))
+    return any(p * 0.9 < span <= p * 1.01 and bool(np.any(np.abs(np.diff(y)) > 0.8 * p)) for p in (360.0, 2 * np.pi))
 
 
 def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[str, Any]]:
     """{how: "stood" | "changed", v: the level it stood at or the change, usual: its usual level, times} of one signal in [a, b]; None: as usual, or
     there is no telling (too short a recording beside the stretch, too few samples)."""
     ok = np.isfinite(t) & np.isfinite(y)
-    t, y = np.asarray(t, dtype=np.float64)[ok], np.asarray(y, dtype=np.float64)[ok]
+    t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    if not ok.all():                                     # (a long recording is not held twice)
+        t, y = t[ok], y[ok]
     long = b - a
     if not long > 0 or len(t) < FEW * OTHERS or len(np.unique(y[:: max(1, len(y) // 4000)])) < 5 or _turns(y):       # a state, a flag, a count
         return None
@@ -34,7 +38,10 @@ def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[st
     at = -lo                                             # the stretch's own first cell
     if at < 0 or at + PARTS > len(n) or n[at:at + PARTS].sum() < FEW or len(n) < PARTS * OTHERS:
         return None
-    sums = np.r_[0.0, np.cumsum(y)]
+    low, high = np.percentile(y, [1, 99])                # (before the running sum: its copy is not held beside it)
+    wide = float(high - low)
+    sums = np.zeros(len(y) + 1)
+    np.cumsum(y, out=sums[1:])
     with np.errstate(invalid="ignore", divide="ignore"):
         m = np.where(n > 0, (sums[edges[1:]] - sums[edges[:-1]]) / n, np.nan)
     w = np.lib.stride_tricks.sliding_window_view(m, PARTS)
@@ -49,7 +56,7 @@ def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[st
     out: Optional[Dict[str, Any]] = None
     for how, v, q in (("stood", float(level[at]), level[rest]), ("changed", float(change[at]), change[rest])):
         mid = float(np.median(q))
-        far = max(float(np.max(np.abs(q - mid))), 0.02 * float(np.percentile(y, 99) - np.percentile(y, 1)), 1e-12)
+        far = max(float(np.max(np.abs(q - mid))), 0.02 * wide, 1e-12)
         times = abs(v - mid) / far
         if times >= TIMES and (out is None or times > out["times"]):
             out = {"how": how, "v": v, "usual": mid, "times": times}

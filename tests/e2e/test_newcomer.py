@@ -51,7 +51,7 @@ def test_the_line_and_the_checks_say_all_of_it_in_clock_time(pump):
     pg = pump
     said = plain(pg.locator(".run-answer").inner_text())
     assert "Vibration held 0.821 g and never moved again" in said and "from 09:36:40 to the end of the recording (500 s)" in said, said
-    assert "for 6 s and came back, at 09:31:29. At the same time: Flow out of its level" in said, said
+    assert "for 6 s and came back, at 09:31:29.5. At the same time: Flow out of its level" in said, said      # the first sample that is down
     no_raw_clock(said)
     assert "Speed went from 1450 to 1750 rpm at 09:30:00" in said and "Temp in (C) and Temp out (F) are one quantity in two units" in said
     assert "Looked at 6 of 6 signals" in said and "Not looked for: a slow drift" in said
@@ -59,7 +59,7 @@ def test_the_line_and_the_checks_say_all_of_it_in_clock_time(pump):
     pg.wait_for_selector(".checks[data-checks-ready='1']")
     txt = plain(pg.locator(".checks").inner_text())
     no_raw_clock(txt)
-    assert "2 findings" in txt and "At the same moment: Flow" in txt and "09:31:29–09:31:35" in txt, txt
+    assert "2 findings" in txt and "At the same moment: Flow" in txt and "09:31:29.5–09:31:35.5" in txt, txt
     assert "Vibration held 0.821 g and never moved again" in txt and "Not looked for: a slow drift" in txt and "went from 1,450 to 1,750 at 09:30:00" in txt, txt
     assert pg.locator(".ov-checks").get_attribute("data-found") == "2"
     # one press on a finding: the average before, during and after it
