@@ -121,9 +121,16 @@ def test_a_mode_change_one_line_for_one_record_the_rest_by_keyboard(pg):  # noqa
     assert fold.get_attribute("aria-expanded") == "true"
     # every count in the line is the number of rows it opens
     counts = [int(n) for n in re.findall(r"\d+", said)]
-    assert counts == [p.locator(f".wh-group[data-group={g}] .wh-row").count() for g in ("with", "cannotTell", "after")]
+    rows = [p.locator(f".wh-group[data-group={g}] .wh-row").count() for g in ("before", "with", "cannotTell", "after")]
+    assert counts == [n for n in rows if n] and len(counts) >= 2
     noise = plain(p.locator(".wh-group[data-group=cannotTell]").inner_text())
     assert noise.count("Noise or a slow rise hides when these began") == 1
+    # where it only shakes more than elsewhere there is no jump, and that is said: from when to when, and that no order lies in it
+    p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name === 'IMU[0].AccX [m/s/s]').id;
+      window.__sv.setState({ whatChanged: { about: id, a: 139.6, b: 141.2, at: 140.4 } }); }""")
+    p.wait_for_selector(".wh-none[data-none=shakes]", timeout=60000)
+    said = plain(p.locator(".wh-none .card-title").inner_text())
+    assert re.search(r"no jump in IMU\[0\]\.AccX.* here: from about 138\S* to 143\S* s it shakes, up to 20\S* times more than elsewhere", said), said
     assert p.errors == []
 
 
