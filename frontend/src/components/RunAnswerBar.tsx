@@ -28,11 +28,13 @@ export default function RunAnswerBar() {
   const run = runs.find((r) => r.id === rid);
   const got = useApp((s) => (rid ? s.chainOf[rid] : undefined));
   const [wait, setWait] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ run: string; err: string } | null>(null);
+  const [again, setAgain] = useState(0);
   const fresh = !!got && !!run && got.lang === lang && got.version === (run.version ?? "");
   useEffect(() => {
     if (!step || step === "look" || !run || fresh) return;
     let gone = false;
-    setWait(run.id);
+    setWait(run.id); setFailed(null);
     const done = () => { if (!gone) setWait(null); };
     const version = run.version ?? "";
     // a check on its way (the opening's) is waited for; it may have been asked in another language, or before the file was read again
@@ -43,13 +45,14 @@ export default function RunAnswerBar() {
       const res = await chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents)));
       if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version, res } } }));
     };
-    void ask().catch(() => { /* the tab stands without its line */ }).finally(done);
+    void ask().catch((e) => { if (!gone) setFailed({ run: run.id, err: String((e as Error).message) }); }).finally(done);
     return () => { gone = true; };
     // the run object is made anew at every refresh of the list: its id and version say when to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, run?.id, run?.version, lang, fresh]);
+  }, [step, run?.id, run?.version, lang, fresh, again]);
   if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} />;
   if (step && run && !got && wait === run.id) return <p className="hint ra-wait" role="status">{t("raChecking")}</p>;
+  if (step && run && !got && failed?.run === run.id) return <Failed err={failed.err} again={() => setAgain((n) => n + 1)} />;
   if (!step || !run || !got) return null;
   const steps = stepsOf(tabs, runs, run.id), have = [...steps.keys()];
   const a = answerOf(got.res, step, have, lang);
@@ -224,16 +227,24 @@ function show(line: RunLine, runId: string) {
 }
 
 /** WA-8: any recording, as it opened: what stands out in it most, and *Show it* - the place, on the plots. */
+function Failed({ err, again }: { err: string; again: () => void }) {
+  const t = useT();
+  return <p className="hint ra-wait ra-failed" role="status">{t("raFailed", { err })} <button className="linkbtn" onClick={again}>{t("tryAgain")}</button></p>;
+}
+
 function LookLine({ tab, runId, go }: { tab: Tab; runId: string; go?: ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
+  const [err, setErr] = useState("");
+  const [again, setAgain] = useState(0);
   const key = useLineKey(runId);
   useEffect(() => {
     let gone = false;
-    lineOf(runId, lang, key, () => !gone).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
+    lineOf(runId, lang, key, () => !gone).then((l) => { if (!gone) { setLine(l); setErr(""); } }).catch((e) => { if (!gone) { setLine(null); setErr(String((e as Error).message)); } });
     return () => { gone = true; };
-  }, [runId, lang, key]);
+  }, [runId, lang, key, again]);
+  if (err) return <Failed err={err} again={() => { setErr(""); setAgain((n) => n + 1); }} />;
   if (!line) return null;
   return (
     <Line tab={tab} step="look" run={runId} mark={line.mark} meanwhile={line.meanwhile || undefined} go={go} short={line.short} head={line.head} more={line.n - 1}

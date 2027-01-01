@@ -315,8 +315,16 @@ def test_the_line_over_plots_and_a_saved_template_of_ones_own(quad):
     assert pg.locator(".run-answer").count() == 0
     pg.locator(".plot .plot-more").first.click()
     pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()
+    # an answer that failed says so and can be asked again: silence reads as "nothing stands out"
+    line = "**/api/runs/*/line?*"
+    pg.route(line, lambda r: r.abort())
     menu_item(pg, "What stands out, over the plots")
+    pg.wait_for_selector(".ra-failed", timeout=30000)
+    assert pg.locator(".run-answer").count() == 0
+    pg.unroute(line)
+    pg.locator(".ra-failed button").click()
     pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
+    assert pg.locator(".ra-failed").count() == 0
     pg.locator(".run-answer .ra-close").click()
     pg.wait_for_selector(".run-answer", state="detached")
 
