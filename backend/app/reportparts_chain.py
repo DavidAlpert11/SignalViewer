@@ -755,14 +755,11 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         from app.sites import heights_drawn, heights_each, heights_of_local
         flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
         r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else heights_of_local(store, rid, flown) if flown else None
-<<<<<<< HEAD
         if r["answer"]["heights"] and "corner" not in r["answer"]["heights"]:
             from app.reportparts import detect_objects
             r["answer"]["heights"]["of"] = heights_each(store, rid, detect_objects(store, [rid]), r["answer"]["heights"]["ref"])
-=======
     except FileClosed:
         raise
->>>>>>> origin/agent/server-speaks
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None
