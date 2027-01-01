@@ -496,3 +496,5 @@ Row 13, cases nothing was tuned on (commit c28f430; run once: 3, 5, 8 and 12 inp
 | 12 | (said, not judged) quiet, student t, 5 degrees: 21 % | - | ok |
 
 The line over the large file on the same commit: 27.9 s, peak memory 1.64 GB (load 10).
+
+After the finder was made quicker (the same counts, every one): rows of 2,000 - 100,000 take 0.02 - 0.4 s of processor a file where they took 0.3 - 1.4, and the line of an ordinary recording what it took on main. tests/test_stands_out.py holds the quick ways against numpy's own.

@@ -573,10 +573,10 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                     break
         return got, jumps_at, jumps
 
-    last = [0]                                                # (which sides were the best for the width before)
+    sides = [0]                                               # (which sides were the best for the width before)
 
     def boxes(length: int) -> List[Found]:
-        chosen, last[0] = _choose(parts, sums, jumped, [_box(p, s, length) for p, s in SIDES if 2 * s + length < n and s <= far], least, bar, last[0])
+        chosen, sides[0] = _choose(parts, sums, jumped, [_box(p, s, length) for p, s in SIDES if 2 * s + length < n and s <= far], least, bar, sides[0])
         if chosen is None:
             return []
         side = (len(chosen.w) - length) // 2
