@@ -28,7 +28,7 @@ SIZE, PAD = 256, 56              # pixels a tile's facts are read at (4.8 m of t
 NEAR_M, FULL_M = 2_000.0, 500.0  # nothing stands farther from the track than this; to FULL_M everything, from there fewer
 LIGHT_NEAR_M, LIGHT_FULL_M = 700.0, 0.0              # with no graphics card
 ASIDE_M, AROUND_M, SHARE = 30.0, 150.0, 0.5              # the contract with the flight (the module's head)
-LOW_M, RISE = 7.0, 0.05          # past AROUND_M a thing may be this much higher at once, and with each metre: a track lies in a bowl, seen from the side
+LOW_M, RISE = 7.0, 0.02          # past AROUND_M a thing may be this much higher at once, and with each metre: a track lies in a bowl, seen from the side
 STEP_M = 8.0                     # a track is looked at every so many metres, at least
 FEW = 250                        # trees of a tile that are never made fewer
 STEEP = 0.25                     # no house on a steeper slope (metres up to one along)
@@ -364,7 +364,7 @@ def _trees(q: _Tile) -> Things:
             if L.farm.max() > 0.5:
                 U, V, N = natural.regions(q.X, q.Y, *natural.FIELD_PATCH)
                 who, edge = natural.parcels(U[j], V[j], N[j], *natural.FIELD)
-                want = np.where((L.farm[j] > 0.5) & (edge < 7) & (_chance(who * 2 ** 20, who * 2 ** 10, 351) < 0.5), 0.9 * rain, want)
+                want = np.where((L.farm[j] > 0.5) & (edge * k < 6) & (_chance(who * 2 ** 20, who * 2 ** 10, 351) < 0.5), 0.9 * rain, want)
             if q.stream_tree is not None:
                 off = _off(q.stream_tree, X, Y, k)
                 want = np.where((off > 4) & (off < 16) & (L.built[j] < 0.5), np.maximum(want, 0.55 * rain), want)
@@ -634,7 +634,7 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     t = t[(d <= near) & ((_chance(np.rint(t.at[:, 0] * 2e5), np.rint(t.at[:, 1] * 2e5), 391) < share) | (t.kind == BRIDGE))]
     if not len(t):
         return NONE
-    reach = AROUND_M + float(t.h.max()) / RISE + 50                        # past this nothing is asked of a thing
+    reach = min(NEAR_M, AROUND_M + float(t.h.max()) / RISE)                        # past this nothing is asked of a thing
     near_ = ((p >= c.min(0) - reach) & (p <= c.max(0) + reach)).all(1)
     la, lo, z, p, off = la[near_], lo[near_], z[near_], p[near_], STEP_M ** 2 / 8 / ASIDE_M + 0.2 + apart
     if not len(p):
@@ -719,13 +719,14 @@ def _crown(kind: int, light: bool = False) -> Tuple[np.ndarray, np.ndarray, np.n
         at = len(v)
         v.extend((r * math.cos(turn + 2 * math.pi * i / n), r * math.sin(turn + 2 * math.pi * i / n), z) for i in range(n))
         return at
-    if light and kind != PALM:                                             # (with no graphics card: 6 corners, not 19)
-        a = ring(0.5, 0.15 if kind == CONIFER else 0.45, 4)
+    if light and kind == CONIFER:                                          # (with no graphics card: a third of the corners)
+        a = ring(0.5, 0.12, 5)
         v.append((0, 0, 1.0))
-        f += [(a + i, a + (i + 1) % 4, a + 4) for i in range(4)]
-        if kind == TREE:
-            v.append((0, 0, 0.0))
-            f += [(a + (i + 1) % 4, a + i, a + 5) for i in range(4)]
+        f += [(a + i, a + (i + 1) % 5, a + 5) for i in range(5)]
+    elif light and kind == TREE:
+        a, b = ring(0.42, 0.2, 4), ring(0.46, 0.66, 4, 0.785)
+        v.append((0, 0, 1.0))
+        f += [q for i in range(4) for q in ((a + i, a + (i + 1) % 4, b + i), (a + (i + 1) % 4, b + (i + 1) % 4, b + i), (b + i, b + (i + 1) % 4, b + 4))]
     elif kind == CONIFER:
         for r, z, top in ((0.5, 0.12, 0.66), (0.34, 0.48, 1.0)):
             a = ring(r, z, 6)
@@ -785,7 +786,7 @@ def _deck(t: Things, c: np.ndarray, top: np.ndarray, g: np.ndarray, east: bool) 
             p, r = (b, a) if turn else (a, b)
             lo = 0.0 if turn else -1.2
             v = np.stack([np.column_stack([c[:, p], z[:, p] + lo]), np.column_stack([c[:, r], z[:, r] + lo]), np.column_stack([c[:, r], z[:, r] + 0.9]), np.column_stack([c[:, p], z[:, p] + 0.9])], axis=1)
-            out.append((v.reshape(-1, 3), np.repeat(ink * (1.0 if turn else lit[:, None]), 4, axis=0), np.concatenate([k4 + (0, 1, 2), k4 + (0, 2, 3)])))
+            out.append((v.reshape(-1, 3), np.repeat(ink * (np.ones((n, 1)) if turn else lit[:, None]), 4, axis=0), np.concatenate([k4 + (0, 1, 2), k4 + (0, 2, 3)])))
     i = np.flatnonzero(t.ends[:, 2] > 0)
     if len(i):
         co, si = np.cos(t.turn[i]), np.sin(t.turn[i])

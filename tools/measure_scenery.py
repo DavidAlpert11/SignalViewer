@@ -56,7 +56,7 @@ def open_map(pg, path, base="land", seconds=180):
 def settled(pg, seconds=180):
     pg.wait_for_function(f"() => {{ const s = {SEEN}; return !s || s.settled; }}", timeout=seconds * 1000, polling=100)
     try:                                                 # (drawn by software in the full mode the far hills take minutes: what is there is enough)
-        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=min(seconds, 60) * 1000, polling=200)
+        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=seconds * 1000, polling=200)
     except Exception as e:
         if "Timeout" not in str(e):
             raise
@@ -128,9 +128,9 @@ def main() -> None:
                     else:
                         for view, press in VIEWS.items():
                             pg.click(press)
-                            pg.wait_for_timeout(2500)
-                            settled(pg)
-                            pg.wait_for_timeout(700)
+                            for _ in range(3):           # (the ground comes in steps: nothing more is asked for between one look and the next)
+                                pg.wait_for_timeout(2500)
+                                settled(pg)
                             f = os.path.join(a.out, f"{name.replace(' ', '_')}-{view}-{'dark' if a.dark else 'light'}-{'after' if after else 'before'}.png")
                             pg.locator(".globe3d").screenshot(path=f)
                         print(name, after, got and got["kinds"], flush=True)

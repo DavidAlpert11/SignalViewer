@@ -29,6 +29,11 @@ def _open(pg, path, base="land"):
     return open_map(pg, path, base, DRAW_BUDGET_S)
 
 
+# where each model is that is drawn: its own corner (m from its middle), as Cesium has it
+DRAWN = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []; for (let i = 0; i < w.scene.primitives.length; i++) { const m = w.scene.primitives.get(i);
+  if (m instanceof C.Model && m.boundingSphere.radius > 100) { const g = m.sceneGraph ?? m._sceneGraph, t = g._runtimeNodes[0].transform; out.push([t[12], t[13], t[14]].map((v) => Math.round(v * 100) / 100).join()); } } return out; })()"""
+
+
 def _stands(pg):
     pg.wait_for_function(f"() => {{ const s = {SEEN}; return !!s && s.settled && s.things > 0; }}", timeout=DRAW_BUDGET_S * 1000, polling=200)
     return pg.evaluate(SEEN)
@@ -43,6 +48,8 @@ def town(tmp_path_factory):
 def test_it_stands_within_the_budget_says_what_it_is_and_is_given_back(env, gl_browser, town, full):
     ctx, pg, errors = _page(env, gl_browser, full)
     out = []                                         # nothing is asked of anybody but this computer
+    sent = []                                        # the corner of each tile's things, as the server sent them
+    pg.on("response", lambda r: sent.append(",".join(f"{round(float(v), 2):g}" for v in _mesh(r.body())[1])) if r.url.endswith("/api/scenery") and r.status == 200 else None)
     pg.on("request", lambda r: out.append(r.url) if r.url.startswith("http") and "//127.0.0.1" not in r.url else None)
     cdp = ctx.new_cdp_session(pg)
     cdp.send("Performance.enable")
@@ -54,6 +61,8 @@ def test_it_stands_within_the_budget_says_what_it_is_and_is_given_back(env, gl_b
     got = _stands(pg)
     assert got["things"] <= MAX_THINGS, got
     assert got["bytes"] / 2**20 + _heap_mb(cdp) - before < MAX_MB, got
+    drawn = pg.evaluate(DRAWN)                       # every tile stands with its own things, where they were sent for (each had the first one's, once)
+    assert len(drawn) > 3 and len(set(drawn)) == len(drawn) and set(drawn) <= set(sent), (drawn, sent)
     assert LINE["en"] in pg.locator(".ground-note").inner_text()
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("(x) => document.querySelector('.ground-note')?.textContent.includes(x)", arg=LINE["he"])
@@ -93,16 +102,20 @@ def _whole_but_held(pg):
     pg.wait_for_function("() => { const s = window.__sv.state(); return s.busy === 0 && window.__svGlobe.widget.scene.globe.tilesLoaded; }", timeout=DRAW_BUDGET_S * 1000, polling=200)
 
 
-def _corners(body):
-    """(where the things of an answer are: lon, lat of each corner of its mesh, height over the sea)"""
+def _mesh(body):
+    """(an answer's head, where its mesh's box begins, its corners: metres from its middle)"""
     n = struct.unpack("<I", body[12:16])[0]
     doc, blob = json.loads(body[20:20 + n]), body[28 + n:]
     a, v = doc["accessors"][0], doc["bufferViews"][0]
     q = np.frombuffer(blob, "<u2", a["count"] * 4, v["byteOffset"]).reshape(-1, 4)[:, :3]
     m = np.array(doc["nodes"][0]["matrix"]).reshape(4, 4).T
-    p = q @ m[:3, :3].T + m[:3, 3]
-    lat = doc["extras"]["lat"]
-    return np.column_stack([doc["extras"]["lon"] + p[:, 0] / (M * math.cos(math.radians(lat))), lat + p[:, 1] / M])
+    return doc["extras"], m[:3, 3], q @ m[:3, :3].T + m[:3, 3]
+
+
+def _corners(body):
+    """Where the things of an answer are: lon, lat of each corner of its mesh."""
+    at, _o, p = _mesh(body)
+    return np.column_stack([at["lon"] + p[:, 0] / (M * math.cos(math.radians(at["lat"]))), at["lat"] + p[:, 1] / M])
 
 
 def test_the_strip_follows_a_track_as_it_grows(env, gl_browser, tmp_path):

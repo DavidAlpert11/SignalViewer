@@ -122,7 +122,7 @@ def test_tiles_meet_with_no_double_and_no_hole(name, kinds):
 
 
 # ------------------------------------------------------------------ where nothing may stand
-@pytest.mark.parametrize("at", [PLACES["dense city"], PLACES["small town"], PLACES["coast"], (48.86, 2.35), (-23.55, -46.63), (59.92, 10.75), (36.1, -115.2), (6.45, 3.39)])
+@pytest.mark.parametrize("at", [PLACES["dense city"], PLACES["small town"], PLACES["coast"], (48.86, 2.35), (-23.55, -46.63), (59.92, 10.75), (36.1, -115.2), (6.45, 3.39), (38.632, -90.1985)])
 def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
     roads = [(p, k) for name in ("osm_roads", "ne_roads") for p, k, _r in _lines(name, *at)]
     towns = [_local(p, at) for p, _k, _r in _lines("ne_towns", *at)]
@@ -144,6 +144,9 @@ def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
             for ring in towns:
                 odd |= _inside(flat, ring)
             assert odd.all(), (~odd).sum()
+        for r, _k, rank in _lines("ne_rivers", *at):
+            r = _local(basemap._winding(r), at)
+            assert _to_segments(flat, r[:-1], r[1:]).min() >= basemap.river_wide(rank) / 2
         wet = basemap.land_facts(scenery.LEVEL + 1, 2 * x, 2 * y, 256, 24)            # the water as the closer tile draws it
         p = basemap._to_px(np.column_stack([flat[:, 0] / (math.cos(math.radians(at[0])) * M) + at[1], flat[:, 1] / M + at[0]]), scenery.LEVEL + 1, 2 * x, 2 * y, 256)
         q = np.floor(p).astype(int) + 24
@@ -438,6 +441,27 @@ def test_a_tile_is_quick_and_little_is_kept():
     for xy in _round(*PLACES["dense city"], 5) + _round(*PLACES["wet forest"], 5):
         scenery.stand(*xy)
     assert scenery.kept_bytes() < CACHE_MB * 1e6
+
+
+def test_every_kind_is_drawn_where_it_stands():
+    """The mesh of a tile (St. Louis: houses, trees and bridges) is over its things' footprints, in either mode: a bridge that could not be drawn took its
+    whole tile with it."""
+    at = (38.632, -90.1985)
+    for xy in _round(*at):
+        t = scenery.stand(*xy)
+        for light in (False, True):
+            data, about = scenery.glb(t, False, light=light)
+            n = int.from_bytes(data[12:16], "little")
+            doc = json.loads(data[20:20 + n])
+            a = doc["accessors"][0]
+            q = np.frombuffer(data[28 + n:], "<u2", a["count"] * 4).reshape(-1, 4)[:, :3]
+            m = np.array(doc["nodes"][0]["matrix"]).reshape(4, 4).T
+            p = (q @ m[:3, :3].T + m[:3, 3])[:, :2]
+            box = _local(scenery.corners(t).reshape(-1, 2), (about["lat"], about["lon"]))
+            assert np.abs(np.array([p.min(0) - box.min(0), p.max(0) - box.max(0)])).max() < 3, xy
+            from scipy.spatial import cKDTree
+            assert cKDTree(p).query(box)[0].max() < 8
+    assert sum(_of(scenery.stand(*xy), "bridge").sum() for xy in _round(*at)) > 20
 
 
 def test_its_colours_are_no_tracks_hue():

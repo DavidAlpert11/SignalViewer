@@ -8,6 +8,7 @@ import { useApp, type MapObject } from "../../store";
 import { HALO, heightAt, type C, type Track3 } from "../globe3dParts";
 import type { GlobeView } from "./view";
 
+let nth = 0;
 const LEVEL = 15, M = 111_320;                          // (the tiles of things: scenery.LEVEL)
 const REACH_M = 2000, SEEN_M = 4500, MOST = 20_000;     // how far from the track they stand, and from the camera they are seen; how many at once
 const LIGHT_REACH_M = 700, LIGHT_SEEN_M = 2500, LIGHT_MOST = 12_000;
@@ -271,7 +272,8 @@ class Scenery {
       if (!r.ok || r.status === 204) return null;         // nothing stands there
       const glb = new Uint8Array(await r.arrayBuffer());
       const is = (JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + new DataView(glb.buffer).getUint32(12, true)))) as { extras: Extras }).extras;
-      const model = await cz.Model.fromGltfAsync({ customShader: this.shader, gltf: glb, modelMatrix: cz.Transforms.eastNorthUpToFixedFrame(cz.Cartesian3.fromDegrees(is.lon, is.lat, 0)),
+      // (a path of its own each: Cesium keeps what it read by it, and two with none were one - every tile stood with the first one's houses)
+      const model = await cz.Model.fromGltfAsync({ basePath: `/scenery/${this.id}/${nth++}/`, customShader: this.shader, gltf: glb, modelMatrix: cz.Transforms.eastNorthUpToFixedFrame(cz.Cartesian3.fromDegrees(is.lon, is.lat, 0)),
         upAxis: cz.Axis.Z, forwardAxis: cz.Axis.X, allowPicking: false, shadows: cz.ShadowMode.DISABLED, incrementallyLoadTextures: false } as unknown as Parameters<typeof cz.Model.fromGltfAsync>[0]);
       return { model, is, bytes: glb.byteLength };
     } catch { return null; }                              // closed meanwhile, or it cannot be drawn here: the landscape is as it was
