@@ -32,3 +32,71 @@ Seeds from 8,500,000 are for tuning; the scored ones are named under *After*.
 - Whole numbers that creep are left out of *the last digit*: a temperature of 21, 22, 23 cannot be told from the number of a waypoint by any eye.
 - *All begin with the recording* is mostly answered "too little before it to know what is usual", which is right: it judges only the one in ten that is answered.
 - *One sample before each jump*: 3 or 7 jumps, noise 0, 2 or 5 %, among 29 others, asked as row 16 asks. Found: told *with* and more often than chance.
+
+## What was done
+
+- **B** one sample apart is *with* (`jump_here.order`), asked of the two bands together; *one sample earlier* is counted for the strength (`sooner`) and said on the row. An entry of an event log keeps its order (its time
+  is its own, and a test of row 16 asks for it): one written a sample before a ramp is seen is still *before*.
+- **A** what follows a leap is not fitted back onto it (`_fit`, `left`); a leap that stands three times clear of everything is no throw of a noise (case 20); a way back that begins as the kick ends is told with the kick (`leap_of`).
+- **C, D** the beginning is asked of the whole rise, as a line, a square, a cube, S-shaped or a lag (`_forms`), and where it is none of them of its first samples beside its own course, a bending one too (`_begins`, `_course`).
+  The best start is always inside its band. What lies under the last digit reaches back (`_still`), and a signal that settles and is then moved leaves where it is moved (`_kink`).
+- **E, F** a move lost in a burst is no jump (`_shakes`); a tick of half or a quarter of a digit is a tick (`least_step`).
+- **Found on the way, not in the contract:** most bands that missed came from the straight line fitted through a soft rise that noise makes look straight (2 of 5 of them began too late): a third part of C.
+- A rise is pointed at anywhere along it (`on_its_way`); the list ends at the jump's own `hi`, and the page says how long before the pointer it began.
+- One world was wrong and was corrected before any score: in *one sample before each jump* P could still be out from a move of its own when a jump came (4 %), and then did not move at all.
+
+## After: three scored runs (the work was changed between each two: none of them is the one that counts alone)
+
+Limit 1 %; 300 answers, 2,000 where one was false. Seeds from 9,100,000, 9,200,000 and 9,300,000 (the last is the engine as handed over).
+
+| World | Run 1 | Run 2 | Run 3 | |
+|---|---|---|---|---|
+| one step of one loop, no noise | 1.50 % | 2.15 % | 0.95 % | **a miss** (two of three) |
+| ..., noise 1 % | 1.45 % | 1.45 % | 0 of 300 | **a miss** (two of three) |
+| ..., noise 3 % | 0.70 % | 1.25 % | **1.65 %** | **a miss** |
+| a copy with a slow error | 0 of 300 | 1.15 % | **1.05 %** | **a miss**, just |
+| two smooth starts, no noise / 3 % | 0 / 0 | 0 / 0.20 % | 0 / 0 | ok |
+| still settling; a central difference; a leap; a burst; a phase; the last digit | 0 | 0 | 0 | ok |
+| all begin with the recording | 0.20 % | 0 | 0.30 % | ok (nine in ten are not answered) |
+| found: steps 2 apart; 3 apart, noise 5 % | 100; 100 | 100; 100 | 100; 100 | ok (95) |
+| found: smooth, no noise / 3 % | 83.7 / 60.0 | 84 / 65.3 | 84.0 / 68.0 | ok (75 / 60) |
+| found: one sample before each of 3 / 7 | 99.7 / 99.7 | 99.7 / 100 | 100 / 100 | ok (85 / 99) |
+
+Before the mend the same rows were 15, 27, 6, 35 %. What is left in the loops is mostly an angle or a cosine whose shape after its start is none of the forms, and an earlier move of the same signal told for this one.
+A burst is now answered *no jump here* in all: true for its axes; that the shaking itself began is not said.
+
+**The older lines of row 16.** Run 1 took all 102 on new seeds, 300 answers each: 1.33 % false in *a slow process* and 1.67 % in *rounded to whole numbers*, the rest at most 1 %, every *found* limit held. The slow process had a cause (the later part
+of one climb was given a beginning of its own), mended; run 3 took the 25 lines that a ramp's beginning touches again: at most 1.00 %, every *found* limit held. The rest was not scored again after that mend.
+
+**What was lost**, the same 300 seeds for both engines:
+
+```
+103 lines
+-21.7 exactly still, then a lag, its command in the same sample (all truly before) 98.7 -> 77.0
+-8.4 shared manoeuvres, 10 others of 20 changes in each (all truly before) 79.8 -> 71.5
+-6.5 a slow process (all truly before) 64.2 -> 57.7
+-5.5 bursts: manoeuvres of 1 s, to 20 changes, 3 others (all truly before) 74.6 -> 69.1
+-4.6 bursts: manoeuvres of 1 s, to 3 changes, 3 others (all truly before) 80.8 -> 76.2
+-4.5 bursts: manoeuvres of 2 s, to 10 changes, 10 others (all truly before) 72.4 -> 67.9
+-4.4 bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 ot (all truly before) 81.8 -> 77.4
+-4.0 bursts: manoeuvres of 1 s, to 5 changes, 3 others (all truly before) 77.5 -> 73.5
+-3.9 bursts: manoeuvres of 1 s, to 5 changes, 30 others (all truly before) 77.7 -> 73.9
+-3.6 bursts: manoeuvres of 3 s, to 20 changes, 10 others (all truly before) 67.3 -> 63.7
+steps no noise: [('steps, a louder one beside it, noise 0%', 'P', 98.7, 98.7), ('steps, a louder one beside it, noise 0%', 'all truly before', 97.6, 97.6), ('steps, alone, noise 0%', 'P', 99.3, 99.3), ('steps, alone, noise 0%', 'all truly before', 99.3, 99.3)]
+cannot tell over all: 6.71 -> 7.63
+mean over the lines: 14.97 -> 15.48
+```
+
+Over the limit of 5 points, each with its reason:
+- *exactly still, then a lag*, -21.7: the one written a sample before is now *with it, first seen one sample earlier*: the rule that was decided.
+- *shared manoeuvres of 20 changes*, -8.4, and *bursts of 20 changes, 3 others*, -5.5: signals that have nothing to do with the jump; of several changes the one that may be in its moment is now told before an earlier one (`speaks`).
+- *a slow process*, -6.5: wider bands, and the same choice. This one is a true loss.
+Steps with no noise: nothing. *Cannot tell* over all the lines: +0.9 points (limit 3). 60 signals of 1 M samples: 1.1 s (before: 1.4 s, in another minute of the same machine).
+
+**The recordings.** `heavy_payload.csv`: at 38 and 91 s Wind, Vibe_Z and Motor3 stand before the roll, more often than chance (3 of 3); at 38 s Wind (to 38.04) is before Vibe_Z (from 38.07).
+Of the 12 true steps 11 still step; 49+ (`X8-B`, the pressure at 196 s, a climb of 26 s) is now known only to 11 s and is told as *cannot be told*. Of the cases named: 20, 29, 58, 83, 110, 111, 135, 16, 158 are as their raw values say.
+65: no order between the roll and the yaw, but `ins.vel.n` (139.2 .. 140.0) is now told before the yaw (140.0 .. 141.0): its bands touch.
+
+**Looked at after the first mend:** the 12 true steps, the ten cases named in the contract, and the recordings of `test_why_here_real.py`. Case 33 (`vehicle.log`, the battery's 0.5 degree) was looked at once, before the mend. No other question of the trial, and no signal 4 - 6.
+
+**Expected values that changed** (`test_why_here_real.py`): the pump's phase beside its speed, its flow and its command, *before* -> *with* (30.00: 1 and 0; 30.02: 0.967); five of the roll's ten jumps in `copter_flight.bin`, read raw in the test.
