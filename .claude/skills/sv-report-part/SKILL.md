@@ -60,6 +60,11 @@ include a new part is changed there only (`tests/test_autoreport.py`). The comma
 - The Report screen's own words are in `frontend/src/i18n/report.ts` + `i18n/he/report.ts` (the older `rd…` / `rp…`
   keys in `live.ts`); a word the server says too is listed in `tools/report_words.py`.
 
+**The answer on the signal (LEAP C):** what a requirement marks on its line, and its words, are decided once in `backend/app/on_the_line.py`
+(a new kind: its places as `seen` in the check, a function in `DRAWN`, both languages in `W`). The page places and paints it
+(`frontend/src/answerPlaces.ts`, `answerPaint.ts`), the report's page runs the same two files (`node tools/make_report_answer.mjs` after a change to them),
+the pictures of PDF and Word are `app/answer_plot.py`, held to the same places (`tests/data/answer_places.json`).
+
 Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with `[[sweep why COLUMN]]` and the CLI's
 `why`), the ranking in `backend/svcore/apart.py`.
 

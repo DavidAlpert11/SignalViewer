@@ -400,5 +400,9 @@ export const he: typeof en = {
   anbSameFrom: "הוספת אותו סיגנל מ-",
   anbSameFromMany: "הוספת אותם {n} סיגנלים מ-",
   toTabArrow: "← {name}",
+  // LEAP C: the answer drawn on the signal
+  olLabel: "מה נמצא", olAgainst: "{file} מול {checks}", olPrev: "הקודם", olNext: "הבא", olAt: "{k} מתוך {n}",
+  olClose: "להסיר את הסימון (הגרף נשאר)", olShow: "להראות על הסיגנל", olWhich: "להראות אילו",
+  olFailed: "{k} מתוך {n} דרישות לא מתקיימות",
   plotInfinite: "{n} ערכים אינסופיים אינם מצוירים",
 };
