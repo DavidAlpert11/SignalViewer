@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, "tools", "arch_baseline.json")
 TESTMAP = os.path.join(ROOT, "tools", "test_map.json")                  # made by tools/make_test_map.py
 LONG = 100                                                              # lines of a Python function
+DOORS = {"backend/svcore/rounds/": "backend/svcore/loop.py"}            # parts of a file that the tests know by the name of its door (loop.X)
 TS_IMPORT = re.compile(r'''^\s*(import|export)\s+(type\s+)?([^;"']*?\bfrom\s+)?["'](\.[^"']+)["']''', re.M)
 TS_LAZY = re.compile(r'''import\(\s*["'](\.[^"']+)["']\s*\)''')
 
@@ -231,6 +232,10 @@ def stem_of(f):
     return os.path.basename(os.path.dirname(f)) if f.endswith("__init__.py") else os.path.splitext(os.path.basename(f))[0]
 
 
+def door_of(f):
+    return next((door for parts, door in DOORS.items() if f.startswith(parts)), None)
+
+
 def test_files():
     return [t for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n")
             if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t))]
@@ -242,7 +247,7 @@ def named_after(t, stem):
 
 def nearness(tests, changed):
     """{test file: how close it is to the changed files} - 0: named after one of them or imports it, 1: says its name, 2: only passes through it"""
-    stems = {re.escape(stem_of(f)): stem_of(f) for f in changed if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
+    stems = {re.escape(stem_of(f)): stem_of(f) for f in [*changed, *filter(None, map(door_of, changed))] if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
     screen = [re.escape(os.path.basename(f)) for f in changed if f.startswith("frontend/src/")]
     out = dict.fromkeys(tests, 2)
     for t in tests:
@@ -276,7 +281,7 @@ def by_name(f):
     tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
     near = {g for g in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n") if g.endswith(".py") and "/tests/" not in g and g != f
             and os.path.exists(os.path.join(ROOT, g)) and re.search(rf"^\s*(from|import)\b.*\b{re.escape(stem)}\b", read(g), re.M)}
-    return out | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
+    return out | (by_name(door_of(f)) if door_of(f) else set()) | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
 
 
 def naming(changed):
