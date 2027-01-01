@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain, until  # noqa: E402
-from test_features import camera_rests, env, map_drawn, pg, save_as, set_language  # noqa: E402,F401
+from test_features import camera_rests, env, frames, map_drawn, pg, save_as, set_language  # noqa: E402,F401
 
 DEMO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo", "mission_ref.csv"))
 # the lines the ground hides, as they are drawn now: how many points of each, dashed or plain, and how each is tested against what stands there
@@ -105,16 +105,22 @@ def test_the_saved_picture_says_it_and_a_cesium_without_the_field_draws_as_befor
 def test_in_a_live_recording_what_was_said_of_other_heights_is_forgotten(demo):
     pg, line = demo, demo.locator(".ground-under")
     line.wait_for(timeout=60000)
-    asked = []
-    pg.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/track_heights") else None)
+    heard = []
+    pg.on("response", lambda r: heard.append(r.request.post_data_json["objects"][0]["altRef"]) if r.url.endswith("/api/track_heights") else None)
+
+    def answered(n):
+        for _ in range(100):
+            if len(heard) >= n:
+                return
+            pg.wait_for_timeout(100)
+        raise AssertionError(f"{heard} after 10 s, not {n} answers")
     pg.evaluate("window.__sv.setState({ streaming: true })")
     pg.evaluate("window.__sv.setState((s) => { const ws = structuredClone(s.ws); ws.tabs[0].plots[0].objects[0].altRef = 'agl'; return { ws }; })")
     line.wait_for(state="detached", timeout=10000)                                # at once: not after the answer, which waits for the recording to rest
-    with pg.expect_response(lambda r: r.url.endswith("/api/track_heights"), timeout=10000):
-        pass
+    answered(1)
     until(pg, 20000, no_dash=f"{DASHED}.length === 0")
     assert line.count() == 0
-    n = len(asked)
-    with pg.expect_response(lambda r: r.url.endswith("/api/track_heights"), timeout=10000):
-        pg.evaluate("window.__sv.setState({ streaming: false })")
-    assert len(asked) == n + 1 and line.count() == 0                              # once more when it has ended
+    pg.evaluate("window.__sv.setState({ streaming: false })")
+    answered(2)                                                                   # once more when it has ended
+    frames(pg)
+    assert heard == ["agl", "agl"] and line.count() == 0

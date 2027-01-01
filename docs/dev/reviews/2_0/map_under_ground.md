@@ -112,7 +112,7 @@ as a measure of the ground there - it took as many true ones as false ones.
 
 | Limit | | |
 |---|---|---|
-| The manager's: falsely at most 1 in 50 where the line speaks (139 and 557 m) | 45 of 2700, 1.67 % | holds |
+| The manager's: falsely at most 1 in 50 where the line speaks (139 and 557 m) | 45 of 2700, 1.67 % | holds, **not at 139 m by itself: 2.74 %** (37 of 1350; 1.3 - 4.5 % when the places are drawn again). That the two spacings are read together was added after set b |
 | The manager's: F in 95 % | 97.5 % and 97.2 % | holds |
 | 1. each spacing by itself | 139 m 2.7 % (37 of 1350), 557 m 0.6 % | **missed at 139 m** |
 | 1. each row by itself | A 3.7, C 2.2, E 6.7 % at 139 m | **missed in 3 of 10** |
@@ -125,6 +125,27 @@ as a measure of the ground there - it took as many true ones as false ones.
 shape tells, at a few places; nothing in a recording shows it. A higher threshold is not tried on c: that would be setting the rule on its own judge.
 
 **Known limits of the rule:** it asks for half a spacing under the ground; near the end of a way for what is left of it; one that stands all the time, for half of its stand.
+
+## After the review (the thresholds as they were; set c run once more, only to see whether the counts moved)
+- **The share** was of the rows that could be judged only: 5 % under at the coast and the rest over the sea was said as 100 %. It is of the whole track's time now;
+  a hole in the recording is no track and counts for neither.
+- **Over a lake nothing is said**, as over the sea: its level in the data is not today's (the Dead Sea's is some 25 m above it). By the lakes the offline map knows.
+  **Known limit: the shore a lake has left** is still judged by the old level.
+- **The counts moved by that, and only by that** (with the lakes taken out again they are the old ones to the last track): at 139 m F 790 -> 777 of 810 (95.9 %, holds): 13 dives
+  that were all over the Dead Sea; B 0 -> 1. Falsely 46 of 2700, 1.70 %; at 139 m 38 of 1350, 2.81 %. Nothing else changed.
+
+**Falsely, by how steep the way is** (flat: under 60 m from its lowest to its highest, hilly: under 300, steep: more; set c)
+
+| Row | 139 m: flat | hilly | steep | 557 m: flat | hilly | steep |
+|---|---|---|---|---|---|---|
+| A, a drive | 3.8 % | 1.0 % | **6.5 %** | 0 | 1.9 % | 0 |
+| B, a flight | 1.3 % | 0 | 0 | 0 | 0 | 2.1 % |
+| C, a valley | - | 0 | 2.8 % | - | 0 | 0.4 % |
+| D, stands or taxies | 0 | 0 | **4.3 %** | 0 | 0 | 0 |
+| E, a cutting of 10 m | 6.4 % | 2.0 % | **11.8 %** | 0 | 1.9 % | 1.0 % |
+| J, a drive with its heights above its start (added now, no limit was set) | 3.8 % | 1.0 % | 1.1 % | 0 | 1.9 % | **6.2 %** |
+
+J in all: 5 of 270 (1.9 %) at 139 m, 8 of 270 (3.0 %) at 557 m.
 
 ## What it costs (8 runs each, before and after in turn, the middle one and the range; software drawing, another builder at work, no graphics card measured)
 | | nothing under the ground: before | after | the report demo: before | after |
