@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import menu_item, S, env, open_clear_menu, open_files, pg, report_format, save_as, sig  # noqa: E402,F401
+from test_features import edit_report, menu_item, S, env, open_clear_menu, open_files, pg, report_format, save_as, sig  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
 from svcore.docfields import format_value  # noqa: E402
@@ -100,7 +100,7 @@ def test_add_to_report_from_a_plot_and_back(pg):
     # FINB: above the report's closing Summary (the default report ends with one), not after it
     pg.wait_for_function("/\\.Engine\\]\\]\\n\\n## Summary/.test(window.__sv.state().ws.report?.doc?.text || '')")
     pg.locator(".toast button", has_text="Report").click()                 # the toast's way to the report
-    pg.wait_for_selector(".rd .rd-text")
+    edit_report(pg)
     assert ".Engine]]\n\n## Summary" in pg.locator(".rd-text").input_value()
     # the value form writes a value by name - it starts from the signal on the plot (N5) and says a name it does not know
     assert pg.locator(".rd-value-sig").input_value() == "RPM"
@@ -154,7 +154,7 @@ def test_clear_and_the_report(pg):
 
     # the Report screen: ↺ > Empty
     pg.locator(".areas button[data-area=report]").click()
-    pg.wait_for_selector(".rd .rd-text")
+    edit_report(pg)
     pg.locator(".rd-options").click()                                  # CC8: in the report's ⚙
     pg.locator(".menu.ctx button", has_text="Empty").click()
     pg.click(".dialog-foot .btn.primary")
@@ -334,7 +334,7 @@ def test_rp158_three_recordings_reach_the_report_as_on_the_screen(pg):
     text = S(pg, "s.ws.report.doc.text")
     assert "between 5 and 20 s" in text and "Speed · B run_b.csv" in text
     pg.locator(".areas button[data-area=report]").click()
-    pg.wait_for_selector(".rd .rd-text")
+    edit_report(pg)
     write(pg, "# Three\n\n[[Drive]]\n\n" + text[text.index("**Between the cursors**"):])
     # B's value at T1 / T2 and Δ as the Inspector reads them; the hidden C said; the tags in the legend
     preview_has(pg, f">{format_value(cv[0])}<", f">{format_value(cv[1])}<", "Not drawn: C run_c.csv - hidden with the eye",

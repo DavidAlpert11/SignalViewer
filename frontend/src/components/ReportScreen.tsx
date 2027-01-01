@@ -23,8 +23,8 @@ import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, wasOpen, writeReady } from "../reportReady";
 import DemoGuide from "./DemoGuide";
+import { chooseView, editingKept, firstView, readReport, type ReportView as View } from "../reportLook";
 
-type View = "write" | "both" | "show";
 type Format = "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md";
 
 /** RE3: the callouts' words in the report's language (the LaTeX conversion writes them as the page does) */
@@ -113,7 +113,9 @@ export default function ReportScreen() {
     selRef.current = { a: s.a, b: s.b };
     requestAnimationFrame(() => { const el = ed.current; if (el) { el.focus(); el.setSelectionRange(s.a, s.b); } });
   };
-  const [view, setView] = useState<View>(() => { try { return (localStorage.getItem("sv.rdView") as View) || "both"; } catch { return "both"; } });
+  // LEAP: read or written (reportLook.ts) - decided as the screen opens: the first letter typed does not turn it
+  const [first] = useState(() => firstView(editingKept(), !!ws.report?.doc?.text.trim()));
+  const view = useApp((s) => s.reportView) ?? first;
   // N16c (owner, 2026-12-09: "in the report's screen, control the panels' sizes"): the library's width and the text's
   // share beside the preview, dragged on the lines between them (arrows on a focused line, a double click: as at first);
   // kept on this computer, not in the session (how the screen is laid out, not the report)
@@ -178,7 +180,6 @@ export default function ReportScreen() {
     const id = setTimeout(() => { typing.current = false; commitText(text); }, 900);
     return () => clearTimeout(id);
   }, [text, stored]);
-  useEffect(() => { try { localStorage.setItem("sv.rdView", view); } catch { /* per viewer only */ } }, [view]);
 
   // the live preview: the page the .html file will be, a moment after the text (or the data) changes
   const version = useApp((s) => s.runs.map((r) => r.version ?? r.id).join(","));
@@ -218,6 +219,7 @@ export default function ReportScreen() {
   const setMeta = (patch: Partial<ReportMeta>) => useApp.getState().commit((w) => { w.report = { ...metaOf(w, lang), ...patch }; return w; });
   const edit = (v: string) => {
     typing.current = true;
+    if (useApp.getState().reportView !== view) chooseView(view);          // whoever writes finds the editor as left
     const d = v.length - textRef.current.length;
     setText(v, d === 1 ? "type" : d === -1 ? "delete" : "put");          // a paste, a cut, a selection replaced: a step of its own
   };
@@ -250,7 +252,7 @@ export default function ReportScreen() {
   const sweepNames = reportFrom === "sweeps" ? sweepForReport()?.names() ?? [] : [];
   const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
-  const startSweeps = () => writeReady("sweeps", undefined, false).catch(failed);
+  const startSweeps = () => { readReport(); return writeReady("sweeps", undefined, false).catch(failed); };
   // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
   // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
   const real = runs.filter((r) => r.format !== "derived");
@@ -270,7 +272,7 @@ export default function ReportScreen() {
   const about = fresh ? real.filter((r) => !pick || r.id === pick) : mine.runs;
   const which = about.length === real.length ? "" : about.length === 1 ? about[0].id : "some";
   const autoName = about.length === 1 ? about[0].name : t("rdStartAutoFiles", { n: about.length });
-  const startAuto = () => writeReady("auto", about.length ? about : real, false).catch(failed);
+  const startAuto = () => { readReport(); return writeReady("auto", about.length ? about : real, false).catch(failed); };
   const choose = (id: string) => {
     const of = real.filter((r) => !id || r.id === id);
     if (fresh) { setPick(id); return; }
@@ -287,7 +289,8 @@ export default function ReportScreen() {
     for (const r of st.runs) wasOpen.add(r.name);
   }, [names_, restoring, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = () => { commitText(text); const as = madeAs(useApp.getState().ws); if (as) void writeReady(as, mine.runs).catch(failed); };
-  const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
+  const toWrite = () => { if (view === "show") chooseView("both"); };    // a blank page, another source: there to be written
+  const startEmpty = () => { toWrite(); ready(""); setStartGone(true); };   // an untouched report is replaced - by a blank page
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {
     const st = useApp.getState();
@@ -377,6 +380,7 @@ export default function ReportScreen() {
   // RE3: written in Markdown or in LaTeX - the text says which (its first line \documentclass); switching converts
   const setFormat = async (f: "md" | "tex") => {
     if ((f === "tex") === latex) return;
+    toWrite();
     if (f === "tex") {
       try {
         const out = await markdownToLatex(text, meta.lang, /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || meta.title);
@@ -480,7 +484,7 @@ export default function ReportScreen() {
         <h2 className="rd-title page-title"><Icon.Report aria-hidden="true" />{t("report")}</h2>
         <div className="seg" role="group">
           {(["write", "both", "show"] as View[]).map((v) => (
-            <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{t(v === "write" ? "rdWrite" : v === "both" ? "rdBoth" : "rdShow")}</button>
+            <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => chooseView(v)}>{t(v === "write" ? "rdWrite" : v === "both" ? "rdBoth" : "rdShow")}</button>
           ))}
         </div>
         <span className="spacer" />
@@ -538,7 +542,7 @@ export default function ReportScreen() {
             { label: t("rpLibExport"), title: t("rpLibExportHint"), run: () => { void exportLibrary(); } },
             { label: t("rpLibImport"), title: t("rpLibImportHint"), run: () => { void importLibrary(); } },
             { label: "", sep: true, run: () => {} },
-            { label: t("rdEmpty"), run: () => { commitText(text); typing.current = false; void clearReport(); } },
+            { label: t("rdEmpty"), run: () => { toWrite(); commitText(text); typing.current = false; void clearReport(); } },
             { label: t("rdReset"), run: () => { void reset(); } },
           ])}><Icon.Settings /></button>
       </div>

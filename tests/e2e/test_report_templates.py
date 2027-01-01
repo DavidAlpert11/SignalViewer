@@ -9,7 +9,7 @@ this one example now; their tests went with them.)
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_example, pg  # noqa: E402,F401
+from test_features import edit_report, S, env, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DOC = "window.__sv.state().ws.report?.doc?.text || ''"
@@ -20,7 +20,7 @@ def _open(pg):
     pg.wait_for_selector(".demo-guide[data-demo='reportDemo'] .demo-next", timeout=60000)
     pg.click(".demo-guide .demo-next")                                  # Open the report
     pg.wait_for_selector(".rd .demo-guide[data-demo='reportDemo'][data-step='2'] .demo-next", timeout=60000)
-    pg.wait_for_selector(".rd .rd-text")
+    edit_report(pg)                                                     # the library, where my templates are
 
 
 def _keep(pg, name):

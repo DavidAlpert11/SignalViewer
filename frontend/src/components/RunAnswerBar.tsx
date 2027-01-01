@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { readReport } from "../reportLook";
 import { api, type Compared, type RunInfo, type RunLine, type RunMark, type StageCard } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
@@ -68,6 +69,7 @@ export default function RunAnswerBar() {
 
 /** After the last step: the report as it is, or - nothing written yet - the automatic one of this recording. */
 async function toReport(run: RunInfo) {
+  readReport();
   if (useApp.getState().ws.report?.doc?.text.trim()) { actions.openReport(); return; }
   const { writeReady } = await import("../reportReady");
   actions.openReport();

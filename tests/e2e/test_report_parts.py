@@ -13,7 +13,7 @@ import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
 from conftest import said  # noqa: E402
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import edit_report, S, env, open_files, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo")
@@ -159,7 +159,7 @@ def test_the_report_demo_example_opens_its_written_report(pg):
     assert S(pg, "s.panel") != "report"                                               # nothing shown before the click
     assert S(pg, "s.ws.report.doc.text").startswith("# Test mission: two runs, one report")
     pg.locator(".demo-guide .demo-next").click()                                       # 1: read the report
-    pg.wait_for_selector(".rd .rd-text", timeout=30000)
+    pg.wait_for_selector(".rd .rd-body.rd-show .rd-frame", timeout=30000)   # read, not its source
     pg.wait_for_selector(".rd .demo-guide[data-step='2'] .demo-next")
     committed(pg, "**The answer:**", "[[requirements]]", "[[tracking]]", "[[navigation]]", "[[differences]]", timeout=30000)
     preview_has(pg, "The central region of the change", "commanded / measured pairs")
@@ -210,6 +210,7 @@ def test_from_sweeps_the_sweeps_report_is_offered_first(pg):
     pg.locator(".rd-start-sweeps").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")
     preview_has(pg, "combinations meet")                               # R48-C1: the answer in words
+    edit_report(pg)                                                  # a ready report chosen is read
     pg.locator(".rd-text").press("Tab")
     pg.evaluate("() => window.__sv.state().undo()")                       # one Undo: the empty report again
     pg.wait_for_function("!(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")

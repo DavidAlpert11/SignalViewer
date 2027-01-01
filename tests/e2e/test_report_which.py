@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import edit_report, S, env, open_files, pg  # noqa: E402,F401
 
 plain = lambda s: re.sub("[\u2060-\u2069]", "", s or "")                                                 # noqa: E731
 
@@ -52,6 +52,7 @@ def test_one_of_the_open_files_replaced_covered_and_undone(pg):
         pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "which_both.png"))
     # the automatic report again over a text of one's own: in its place, never over it; Undo brings the text back
     mine = "# Mine\n\nwritten by hand\n"
+    edit_report(pg)                                                  # read until now: the ready report was chosen to be read
     pg.locator(".rd-text").fill(mine)
     pg.wait_for_function("(t) => window.__sv.state().ws.report.doc.text === t", arg=mine)
     pg.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()

@@ -6,3 +6,6 @@ export function freeName(name: string, there: string[], ext = ""): string {
   const stem = name.slice(0, name.length - end.length).replace(/ \d+$/, "");
   for (let n = 2; ; n++) if (!has.has(`${stem} ${n}${end}`.toLowerCase())) return `${stem} ${n}${end}`;
 }
+
+/** Typed letters that are a path, not a part of a name: a drive, ~, or a separator (no name holds one). */
+export const looksLikePath = (s: string): boolean => /[\\/]|^~|^[a-zA-Z]:/.test(s);
