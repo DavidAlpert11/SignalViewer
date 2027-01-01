@@ -648,11 +648,11 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
     if len(d) < 6:
         return None
     top = float(d.max())
-    if 40 * noise > top:
+    if 16 * noise > top:
         return None                                                       # (a soft start of a few samples looks the same in a noise)
     for q in np.flatnonzero(d > .3 * top):
         before = np.abs(d[max(0, q - 5):q])
-        if len(before) >= 4 and before.max() <= .1 * top:
+        if len(before) >= 4 and before.max() <= .1 * top + 3 * noise:
             return a + int(q) + 1
         return None
     return None
@@ -661,6 +661,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
+LIKE = .06              # of a rise: so much its form may be off by
 CLEAR = .025            # noise under this share of the rise: its first samples can be read one by one
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
@@ -790,6 +791,9 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     line, formed = end - start, False
     # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
     before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
+    # the noise of each sample beside its neighbours, before it: a course, however fast, is none
+    calm = y[max(before_it, i - far):i]
+    rough = float(np.median(np.abs(np.diff(calm, 2)))) * 1.4826 / np.sqrt(6) if len(calm) > FEW else f.noise
     was = _still(t, y, max(left, s0 - far), max(i, min(j, n - 1)), size, f.noise)
     if was:
         i, hidden, later = was
@@ -810,10 +814,12 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         own_ = own_ or near
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
+            if .001 * abs(size) < rough and own < (HIDES * size) ** 2:                   # (what it did is like one of these forms, and no more: in so small a noise that is what the band misses by)
+                lo, hi = lo - LIKE * line, hi + LIKE * line
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
         lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))
-        d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, f.noise)
+        d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, rough)
         if d and not lo - 1e-9 <= float(t[d]) - lines.t0 <= hi + 1e-9:
             i, start = d, float(t[d]) - lines.t0
             lo, hi = float(t[d - 1]) - lines.t0, start
