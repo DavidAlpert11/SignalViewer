@@ -110,7 +110,8 @@ class GapRequest(BaseModel):
 
 class WildPlace(BaseModel):
     """A place off the track in a sample or two."""
-    d: float
+    of: str = Field(description="whose")
+    d: float = Field(description="m off its own track")
     t: float
     n: int = Field(description="samples")
 

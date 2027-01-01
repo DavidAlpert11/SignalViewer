@@ -280,7 +280,7 @@ def made(seed: int, per: int) -> None:
         if share * w.long * min(w.rates) >= 30:
             q = run(w.track(0, w.clock(0, cut)), w.track(1, w.clock(1, own)))
             both = (w.t >= cut[0] + 1 / w.rates[0]) & (w.t <= cut[1] - 1 / w.rates[0])
-            put("D", q is not None and cut[0] <= q["t"] <= cut[1] and q["shared"] is not None and abs(q["shared"] - share) <= 0.05 and q["d"] <= max(1.05 * w.d[(w.t >= cut[0]) & (w.t <= cut[1])].max(), w.d[both].max() + 1), (q and (q["d"], q["t"], q["shared"]), share, cut, w.rates))
+            put("D", q is not None and cut[0] <= q["t"] <= cut[1] and q["shared"] is not None and abs(q["shared"] - share) <= 0.05 and q["d"] <= max(1.05 * w.d[(w.t >= cut[0]) & (w.t <= cut[1])].max(), w.d[both].max() + 1), (q and (q["d"], q["t"], q["shared"]), share, cut, w.rates, w.kind, w.v, float(w.d[(w.t >= cut[0]) & (w.t <= cut[1])].max())))
         # E: heights
         w = Made(rng)
         a, b = w.track(0, w.clock(0)), w.track(1, w.clock(1))

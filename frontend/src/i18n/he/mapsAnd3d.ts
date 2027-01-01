@@ -101,7 +101,7 @@ export const he: typeof en = {
   hOver_msl: "מעל פני הים", hOver_home: "מעל נקודת ההתחלה", hOver_agl: "מעל הקרקע", hOverPlain: "מעל רמה 0",
   gapSaid: "הפער הגדול ביותר: {name} {d} מ־{ref}, ב{t}", gapSideways: "הפער הגדול ביותר: {name} {d} הצידה מ־{ref}, ב{t}", gapHeight: "הפער הגדול ביותר: {name} {d} {way} {ref}, ב{t} (הצידה {side})", gapAll: "{name} {d} {way} {ref} לאורך כל הדרך; הפער הגדול ביותר הצידה {side}, ב{t}",
   gapOdd: "הפער הגדול ביותר: {name} {d} הצידה משאר הפתרונות, ב{t}", gapHigher: "מעל", gapLower: "מתחת ל־", gapAlso: "{name} {d}, ב{t}", gapMore: "ועוד {n}",
-  gapWild: "דגימה בודדת במרחק {d}, ב{t}", gapWildN: "{n} דגימות בודדות, עד {d}, ב{t}", gapLate: "{d} אם השעון שלו מאחר ב־{s} שנ׳", gapEarly: "{d} אם השעון שלו מקדים ב־{s} שנ׳", gapShared: "ב־{p}% מהזמן שלו שבו יש את שניהם", gapScatter: "±{d} מזה הם של {ref} עצמו", gapLag: "אחרי שהורד איחור של {s} שנ׳",
+  gapWild: "דגימה בודדת של {of} רחוקה {d}, ב{t}", gapWildN: "{n} דגימות בודדות של {of}, עד {d}, ב{t}", gapLate: "{d} אם השעון שלו מאחר ב־{s} שנ׳", gapEarly: "{d} אם השעון שלו מקדים ב־{s} שנ׳", gapShared: "ב־{p}% מהזמן שלו שבו יש את שניהם", gapScatter: "±{d} מזה הם של {ref} עצמו", gapLag: "אחרי שהורד איחור של {s} שנ׳",
   gapHint: "מרחק בין השניים אינו תקלה כשלעצמו: הוא תלוי בטיסה. לחיצה: אל המקום והזמן האלה",
   underSaid: "{p}% מ־{name} מתחת לקרקע שידועה לנו (רשת של {d}), עד {by}", underMore: "ועוד {n}", underHint: "המסלול והקרקע לא מתיישבים כאן: שניהם יחד ידועים בערך עד {k}. לחיצה: למקום העמוק ביותר",
   peakOver: "הכי גבוה: {h} מעל הקרקע", peakPlain: "הכי גבוה: {h} מעל רמה 0", crossMore: "ועוד {n} חציות",

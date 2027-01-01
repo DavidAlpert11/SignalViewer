@@ -43,8 +43,8 @@ export function gapSaid(g: TrackGap, nameOf: (id: string) => string, t: TFn, lan
   const way = h ? t(h.max > 0 ? "gapHigher" : "gapLower") : "";
   const head = !g.of ? t("gapOdd", { name, d, t: at(g.t) }) : h && h.all !== null ? t("gapAll", { name, ref, way, d: gapSize(h.all, lang), side: d, t: at(g.t) })
     : h ? t("gapHeight", { name, ref, way, d: gapSize(h.max, lang), t: at(h.t), side: d }) : t(g.upright ? "gapSaid" : "gapSideways", { name, ref, d, t: at(g.t) });
-  const wild = g.far[0], n = g.far.reduce((k, x) => k + x.n, 0), more = [
-    wild ? t(n > 1 ? "gapWildN" : "gapWild", { n: String(n), d: gapSize(wild.d, lang), t: at(wild.t) }) : "",
+  const wild = g.far[0], n = g.far.filter((x) => x.of === wild?.of).reduce((k, x) => k + x.n, 0), more = [
+    wild ? t(n > 1 ? "gapWildN" : "gapWild", { n: String(n), of: nameOf(wild.of), d: gapSize(wild.d, lang), t: at(wild.t) }) : "",
     g.shift ? t(g.shift.s > 0 ? "gapLate" : "gapEarly", { d: gapSize(g.shift.left, lang), s: secs(g.shift.s) }) : "",
     g.shared !== null ? t("gapShared", { p: String(Math.round(g.shared * 100)) }) : "",
     g.scatter && g.scatter >= 0.1 * g.d ? t("gapScatter", { d: gapSize(g.scatter, lang), ref }) : "",

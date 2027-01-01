@@ -898,6 +898,9 @@ export interface VectorsBody {
 
 /** A place off the track in a sample or two. */
 export interface WildPlace {
+  /** whose */
+  of: string;
+  /** m off its own track */
   d: number;
   t: number;
   /** samples */

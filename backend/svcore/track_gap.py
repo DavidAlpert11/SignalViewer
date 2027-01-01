@@ -15,17 +15,18 @@ from svcore.nav_judge import WINDOW
 Track = List[np.ndarray]                                 # [t, lat, lon]
 Heights = Tuple[np.ndarray, np.ndarray]                  # (t, m)
 FEW = 2                     # a place in so many samples only is wild, longer it is a gap - and where they are seconds apart too (nav_judge.WINDOW: a glitch)
-TIMES = 3.0                 # ... this many times what its neighbours do
+TIMES = 5.0                 # ... this many times what its neighbours do
+STILL = 3.0                 # a height that stands all along: this many times its scatter
 LEFT = 1 / 3                # a shift in time is worth saying when it leaves no more of the gap than this
 SHIFTS = 30.0               # s either way
 SHARED = 0.9                # under it, how much of the time the two share is said
 
 
 def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
-    """Which samples stand off their place alone (at most FEW in a row) while those around them go on as before: by how far each is from
+    """By sample: 0, or how far (m) it stands off its own track, where it is a wild one. Those stand off their place alone (at most FEW in a row) while those around them go on as before: by how far each is from
     the line between its neighbours, against how far its neighbours are from theirs. `least`: nothing under it is one (m; the step the place is written with)."""
     n = len(t)
-    out = np.zeros(n, dtype=bool)
+    out = np.zeros(n)
     if n < 12:
         return out
     y = np.vstack([np.asarray(c, dtype=np.float64) for c in cols])
@@ -48,22 +49,29 @@ def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
             mine = off(np.full(run, ends[0]), np.arange(k, k + run), np.full(run, ends[1]))
             # the samples around it, without it
             rest = np.r_[np.arange(max(0, k - 6), k), np.arange(b, min(n, b + 6))]
-            rest = rest[(rest >= 0) & ~out[rest]]
+            rest = rest[out[rest] == 0]
             if len(rest) < 4:
                 continue
             around = off(rest[:-2], rest[1:-1], rest[2:])
             if mine.min() > max(TIMES * float(around.max()) + 20 * usual, least):
-                out[k:k + run] = True
+                out[k:k + run] = mine
                 break
     return out
 
 
-def _without(tr: Track, gone: np.ndarray) -> Track:
-    return [x[~gone] for x in tr] if gone.any() else tr
+def _without(tr: Track, off: np.ndarray) -> Track:
+    return [x[off == 0] for x in tr] if off.any() else tr
 
 
 def _wild(tr: Track) -> np.ndarray:
     return wild(tr[0], *_metres(tr), least=3 * rf.step_of(tr[1]))
+
+
+def _stray(tr: Track, off: np.ndarray) -> List[Dict[str, Any]]:
+    """Its wild samples, those side by side as one: {d: how far off its own track, t, n: how many}"""
+    k = np.flatnonzero(off)
+    runs = np.split(k, np.flatnonzero(np.diff(k) > 1) + 1) if len(k) else []
+    return [{"d": float(off[r].max()), "t": float(tr[0][r[np.argmax(off[r])]]), "n": len(r)} for r in runs]
 
 
 def _metres(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
@@ -88,7 +96,11 @@ def _shift(a: Track, tr: Track, lag: float) -> Optional[Dict[str, float]]:
     m = np.array([most(s) for s in grid])
     if not np.isfinite(m).any():
         return None
-    s, h = float(grid[int(np.argmin(m))]), 0.25
+    good = np.flatnonzero(m <= 1.2 * float(m.min()) + 0.5)          # (round and round: a lap later does as well - the nearest)
+    near = good[int(np.argmin(np.abs(grid[good])))]
+    while 0 < near < len(m) - 1 and min(m[near - 1], m[near + 1]) < m[near]:
+        near += 1 if m[near + 1] < m[near - 1] else -1
+    s, h = float(grid[near]), 0.25
     while h > 0.01:                                      # (the curve is a V there)
         h /= 2
         s = min((s - h, s, s + h), key=most)
@@ -97,7 +109,7 @@ def _shift(a: Track, tr: Track, lag: float) -> Optional[Dict[str, float]]:
     t, dn, de = rf.offsets(a, tr, s)
     t0, n0, e0 = rf.offsets(a, tr)
     both = np.isin(t0, t)                                # (a shift leaves some of the track without a partner: what went with it is not explained by it)
-    if not both.any() or np.hypot(n0, e0).max() > 1.05 * np.hypot(n0[both], e0[both]).max():
+    if not both.any() or np.hypot(n0, e0).max() > 2 * np.hypot(n0[both], e0[both]).max():
         return None
     left, size = float(np.hypot(dn, de).max()), float(np.hypot(n0[both], e0[both]).max())
     fixed = float(np.hypot(n0 - np.median(n0), e0 - np.median(e0)).max())
@@ -125,7 +137,7 @@ def _height(a: Heights, b: Heights, both: np.ndarray, lag: float, receiver: bool
     if oka.sum() < 20 or okb.sum() < 20:
         return None
     (ta, ha), (tb, hb) = (ta[oka], ha[oka]), (tb[okb], hb[okb])
-    wa, wb = (wild(t, h, least=3 * rf.step_of(h, 1.0)) for t, h in ((ta, ha), (tb, hb)))
+    wa, wb = (wild(t, h, least=3 * rf.step_of(h, 1.0)) > 0 for t, h in ((ta, ha), (tb, hb)))
     if receiver:
         own = np.r_[True, np.diff(ha) != 0]
         t, h = ta[own & ~wa], ha[own & ~wa]
@@ -135,18 +147,18 @@ def _height(a: Heights, b: Heights, both: np.ndarray, lag: float, receiver: bool
             return None
         d = np.median(np.lib.stride_tricks.sliding_window_view(np.r_[d[0], d, d[-1]], 3), axis=1)
         mid = float(np.median(d))
-        if np.abs(d).max() <= rf.STANDS * rf._quiet(t, np.abs(d)) and np.abs(d - mid).max() * TIMES > abs(mid):
+        if np.abs(d).max() <= rf.STANDS * rf._quiet(t, np.abs(d)) and np.abs(d - mid).max() * STILL > abs(mid):
             return None
     else:
         t, d = tb[~wb], hb[~wb] - np.interp(tb[~wb] - lag, ta[~wa], ha[~wa])
     i, mid = int(np.argmax(np.abs(d))), float(np.median(d))
-    still = float(np.percentile(np.abs(d - mid), 95)) * TIMES <= abs(mid) and abs(d[i]) <= 1.5 * abs(mid)
+    still = float(np.percentile(np.abs(d - mid), 95)) * STILL <= abs(mid) and abs(d[i]) <= 1.5 * abs(mid)
     return {"max": float(d[i]), "t": float(t[i]), "all": mid if still else None}
 
 
 def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optional[Dict[str, Heights]] = None) -> List[Dict[str, Any]]:
     """`ref`: reference.choose's; `heights`: by name, only of those above one known zero (the reference's with them). Of each solution, the farthest first:
-    {name, d, t, lag, scatter, far: [{d, t, n: samples} - wild ones farther out than the gap], shift, shared (None: nearly all), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
+    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones farther out than the gap], shift, shared (None: nearly all), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
     a = ref["track"]
     if a is None:
         return []
@@ -158,12 +170,7 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
     for n in got["nav"]:
         tr, gone = solved[n["name"]]
         mine, lag = _without(tr, gone), float(n.get("lag") or 0.0)
-        far = []
-        for t, d, bad in ((*rf.apart(clean, tr, lag), tr[0][gone]), (*rf.apart(mine, a, -lag), a[0][off])):
-            k = np.flatnonzero(np.isin(t, bad) & (d > n["max"]))
-            for r in np.split(k, np.flatnonzero(np.diff(k) > 1) + 1) if len(k) else []:
-                top = int(r[np.argmax(d[r])])
-                far.append({"d": float(d[top]), "t": float(t[top]), "n": len(r)})
+        far = [{"of": who, **q} for who, q in [*((n["name"], q) for q in _stray(tr, gone)), *((ref["obj"]["name"], q) for q in _stray(a, off))] if q["d"] > n["max"]]
         h, seen = None, False
         names = (ref["obj"]["name"], n["name"])
         if heights and all(x in heights for x in names):

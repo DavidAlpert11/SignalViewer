@@ -101,7 +101,7 @@ export const en = {
   underSaid: "{p} % of {name} is under the ground we know (a grid of {d}), by up to {by}", underMore: "and {n} more", underHint: "The track and the ground do not fit here: they are known to about {k} together. Press: to the deepest place",
   gapSaid: "Largest gap: {name} {d} from {ref}, at {t}", gapSideways: "Largest gap: {name} {d} sideways from {ref}, at {t}", gapHeight: "Largest gap: {name} {d} {way} {ref}, at {t} (sideways {side})", gapAll: "{name} {d} {way} {ref} all along; the largest gap sideways {side}, at {t}",
   gapOdd: "Largest gap: {name} {d} sideways from the other solutions, at {t}", gapHigher: "higher than", gapLower: "lower than", gapAlso: "{name} {d}, at {t}", gapMore: "and {n} more",
-  gapWild: "one sample alone {d} off, at {t}", gapWildN: "{n} samples alone, up to {d} off, at {t}", gapLate: "{d} if its clock is {s} s late", gapEarly: "{d} if its clock is {s} s early", gapShared: "in the {p} % of its time the two share", gapScatter: "±{d} of it is {ref} itself", gapLag: "its delay of {s} s taken out",
+  gapWild: "one sample of {of} alone {d} off, at {t}", gapWildN: "{n} samples of {of} alone, up to {d} off, at {t}", gapLate: "{d} if its clock is {s} s late", gapEarly: "{d} if its clock is {s} s early", gapShared: "in the {p} % of its time the two share", gapScatter: "±{d} of it is {ref} itself", gapLag: "its delay of {s} s taken out",
   gapHint: "How far apart the two are is not a fault by itself: it depends on the flight. Press: to that place and that time",
   peakOver: "Highest: {h} above the ground", peakPlain: "Highest: {h} above level 0", crossMore: "+{n} more crossings",
   objAltRef: "Altitude is",
