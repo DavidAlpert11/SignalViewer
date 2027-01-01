@@ -12,6 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import accuracy_why_more as more
+import accuracy_why_times as when
 import numpy as np
 
 RATES = (10, 25, 50, 100, 400)
@@ -414,6 +415,7 @@ def cases():
     out.update({name: small()(build) for name, build in PART2.items()})
     out.update(REPEATED)
     out.update(more.WORLDS)
+    out.update(when.WORLDS)
     return out
 
 
@@ -517,7 +519,7 @@ def ask(app, w):
     for n in w.states:
         app.store.read_as[n] = "state"
     asked = f"{ids['A']}/S"
-    ans = app.post("/api/jumphere", {"signal": asked, "a": w.a, "b": w.b, "runs": list(ids.values())})
+    ans = app.post("/api/jumphere", {"signal": asked, "a": w.a, "b": w.b, "runs": list(ids.values()), "at": getattr(w, "pointed", None)})
     app.clear()
     app.store.read_as.clear()
     return ans, asked
@@ -530,6 +532,10 @@ def _run(job):
     for i in range(lo, hi):
         w = make(np.random.default_rng([sum(map(ord, name)), i]))
         ans, asked = ask(app, w)
+        if name in when.WORLDS:
+            bad, how, found, first = when.judge(w, ans)
+            out.append((i, bad, {**({name: found} if found is not None else {}), **({f"{name}: told by its first sample": first} if first is not None else {})}, None, how))
+            continue
         if name in more.WORLDS:
             found = {f"more often than chance, {name}": any(x["name"] == w.more and x["count"]["more"] for g in more.GROUPS for x in ans[g])} if w.more else {}
             out.append((i, more.judge(w, ans), found, w.want(ans) if w.want else None, bool(more.judge(w, ans, strict=True))))
@@ -625,7 +631,7 @@ def row(ctx, Check, only=None):
             for k, v in g.items():
                 key = f"{k}, {n}" if n.startswith(SHAPED) and k == "the true predecessor" else k
                 found.setdefault(key, {}).setdefault(n, []).append(v)
-    limits = {"the time within one sample": .99, "the true predecessor": .95, "more often than chance, 3 jumps": .85, "more often than chance, 7 jumps": .99}
+    limits = {**when.LIMIT, "the time within one sample": .99, "the true predecessor": .95, "more often than chance, 3 jumps": .85, "more often than chance, 7 jumps": .99}
     for k, by in sorted(found.items()):
         limit = limits.get(k)
         all_ = [v for vs in by.values() for v in vs]
