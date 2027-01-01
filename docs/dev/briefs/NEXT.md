@@ -18,6 +18,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 **Whole check** (`gh workflow run ci -f full=true`): the last commit wholly green: **480cb0d1c** (run 53085343545, 21 of 21), with the answer on the signal, *what stands out*, `loop.py` in parts. But its goal, a development that is measurably faster, is not met yet: the owner puts it first (next step 1).
 
 ## The branches
+0. In work (2027-01-01): `agent/map-glance` (memory in full mode), `agent/why-here` (the order of time in real files; row 16 on fresh seeds), `agent/first-minute` (keyboard, the result opens as a report), `agent/server-speaks` (e2e says what the server said; two requests at once). After them: screen B (the spread, `LEAP.md`), then A (*is it gone*), M3 - M5 of the map. **Then Noam hands over** (this talk was summed up already).
 1. Flagship 2, *Why are they different?*: **on main** (whole check 53033782377, 21 of 21). Limits that stay: a program off 1 run in 20; 2 runs in 10 that jump by 70 %; a majority of three beside an innocent fourth; with a wide scatter it often says *how much they depend on each other is not known*.
 2. The line over a recording: **on main**. 98 % of the planted faults (main had 31 %), 83 % of 104 a reader made up (30 %), nothing false in 104 quiet ones; as quick as before. Silent, and it says so: a fault on a signal that strokes; events so frequent that they are the signal's own way.
 3. All other `agent/*`: merged (clock-parts, steady-2, menu-place) or replaced (which-input, which-input-2, stands-out, stands-out-2).

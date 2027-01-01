@@ -16,7 +16,7 @@ outlives a task is in `docs/dev/OWNER.md`: read it before a change to a screen. 
 ROADMAP.md and update TASKS.md (current state, the open lines, the log). Update TASKS.md also
 when you stop in the middle of a task.
 
-New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
+Any agent's way in is `AGENTS.md`. New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
 (`tools/arch.py where NAME`, `tests`, `check`).
 
 ## Before changing anything
