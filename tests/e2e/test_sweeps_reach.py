@@ -85,3 +85,23 @@ def test_i_have_results_every_step_reachable(pg):
     pg.wait_for_selector(".sw-study-wrap", timeout=30000)
     pg.wait_for_function("!!window.__svSweeps", timeout=30000)
     _check_steps(pg, "I have results")
+
+
+def test_an_examples_line_that_comes_while_settings_is_open_leaves_it_the_keyboard(pg):
+    """The line of a guided example comes once its study has opened, and took the focus to its button: with Settings open by then, Escape closed the
+    line and Settings stayed. The study is held until a language was pressed there."""
+    held = []
+    pg.route("**/api/sweeps/study/open", held.append)
+    with pg.expect_request("**/api/sweeps/study/open"):
+        open_example(pg, "runEnvelope")
+    pg.click(".topbar [aria-label='Settings']")
+    pg.locator(".dialog.settings [role='radio']", has_text="English").click()
+    pg.wait_for_function("document.activeElement.closest('.dialog.settings')")
+    assert pg.locator(".demo-guide").count() == 0
+    held.pop().continue_()
+    pg.wait_for_selector(".demo-guide")
+    pg.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")      # (what is done after it is drawn)
+    assert pg.evaluate("!!document.activeElement.closest('.dialog.settings')")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".dialog.settings", state="detached")
+    assert pg.locator(".demo-guide").count() == 1
