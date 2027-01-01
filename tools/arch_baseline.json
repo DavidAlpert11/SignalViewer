@@ -1,9 +1,9 @@
 {
  "files in circles, backend": 0,
  "files in circles, frontend": 21,
- "imports hidden in functions, backend": 1661,
+ "imports hidden in functions, backend": 1660,
  "functions over 100 lines, backend": 85,
- "files over 1000 lines": 42,
+ "files over 1000 lines": 41,
  "svcore needs app": 0,
  "large": {
   "backend/app/basemap.py": 1057,
@@ -32,7 +32,6 @@
   "backend/svcore/csv_loader.py": 1496,
   "backend/svcore/divergence.py": 2018,
   "backend/svcore/divergence_story.py": 1221,
-  "backend/svcore/loop.py": 3752,
   "backend/svcore/protocol.py": 1177,
   "backend/svcore/sweep/conclude.py": 1017,
   "backend/svcore/sweep/conclusion.py": 1227,
