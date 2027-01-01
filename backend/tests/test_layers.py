@@ -286,6 +286,34 @@ def test_a_large_file_that_runs_away_is_said():
     assert arch.grown({"a.py": 2840, "b.py": 1200}, {"a.py": 3752, "b.py": 1250, "new.py": 1001}) == {"a.py": (2840, 3752)}     # (a new one over 1,000 is counted apart)
 
 
+def test_a_changed_constant_brings_the_tests_of_what_reads_it(tmp_path, monkeypatch):
+    """its readers here and elsewhere (imported, renamed, <module>.NAME), through a constant made of it, and the tests that say its name"""
+    files = {"backend/svcore/a.py": "LIMIT = 3\nTWICE = LIMIT * 2\nALONE = 1\n\ndef low(x):\n    return x < LIMIT\n\ndef other():\n    return 1\n",
+             "backend/svcore/b.py": "from svcore.a import TWICE as TOP\n\ndef clip(x):\n    return min(x, TOP)\n",
+             "backend/app/c.py": "from svcore import a as limits\n\ndef shown():\n    return limits.LIMIT\n",
+             "backend/tests/test_says.py": "def test_it():\n    assert a.LIMIT\n", "backend/tests/test_unrelated.py": "import svcore.a\n"}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(arch, "ROOT", str(tmp_path))
+    tm = {"tests": ["test_low.py", "test_clip.py", "test_shown.py", "test_else.py"],
+          "files": {"svcore/a.py": {"low": [0], "other": [3]}, "svcore/b.py": {"clip": [1]}, "app/c.py": {"shown": [2]}}}
+
+    def of(*names):
+        return arch.readers("backend/svcore/a.py", set(names), tm)
+    assert of("LIMIT") == {"tests/test_low.py", "tests/test_clip.py", "tests/test_shown.py", "tests/test_says.py"}
+    assert of("ALONE") is None                                                    # nothing reads it: nothing narrower is safe
+    assert arch.outside_names(files["backend/svcore/a.py"], {1}) == {"LIMIT"}
+    for source, line in (("class A:\n    x = 1\n", 2), ("REG = {}\nREG['a'] = 1\n", 2), ("add(1)\n", 1), ("@route\ndef f():\n    pass\n", 1)):
+        assert arch.outside_names(source, {line}) is None, source
+    for read_as_it_loads in ("\nSEEN = []\nfor n in range(LIMIT):\n    SEEN.append(n)\n", "\nclass K:\n    top = LIMIT\n", "\nBY_NAME = globals()['LIMIT']\n"):
+        (tmp_path / "backend/svcore/a.py").write_text(files["backend/svcore/a.py"] + read_as_it_loads)
+        assert of("LIMIT") is None, read_as_it_loads
+    (tmp_path / "backend/svcore/a.py").write_text(files["backend/svcore/a.py"] + "\ndef new():\n    return LIMIT\n")
+    assert of("LIMIT") is None                                                    # a reader no measured run knows
+
+
 def test_the_count_of_fixed_sleeps_only_falls(tmp_path, monkeypatch, capsys):
     (tmp_path / "tests" / "e2e").mkdir(parents=True)
     (tmp_path / "backend" / "tests").mkdir(parents=True)
@@ -299,3 +327,34 @@ def test_the_count_of_fixed_sleeps_only_falls(tmp_path, monkeypatch, capsys):
     assert layers.check() == 1 and "MORE FIXED SLEEPS  3" in capsys.readouterr().out
     monkeypatch.setattr(layers, "SLEEPS", 4)
     assert layers.check() == 0 and "set SLEEPS" in capsys.readouterr().out
+
+
+def test_a_part_behind_a_door_is_read_through_the_door_too(tmp_path, monkeypatch):
+    """loop.X in the app is the X of a part (svcore/door.py): its readers are followed, and what the door imports for mypy alone stops nothing"""
+    files = {"backend/svcore/rounds/loop_goal.py": "LOOK = 3\n\ndef near(x):\n    return x\n",
+             "backend/svcore/loop.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from svcore.rounds.loop_goal import *\n",
+             "backend/app/c.py": "from svcore import loop\n\ndef shown():\n    return loop.LOOK\n", "backend/tests/test_x.py": "def test_it():\n    pass\n"}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(arch, "ROOT", str(tmp_path))
+    tm = {"tests": ["test_shown.py"], "files": {"app/c.py": {"shown": [0]}}}
+    assert arch.readers("backend/svcore/rounds/loop_goal.py", {"LOOK"}, tm) == {"tests/test_shown.py"}
+
+
+def test_a_test_that_left_is_said(tmp_path, monkeypatch):
+    def git(*a):
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@a", *a], cwd=tmp_path, check=True, capture_output=True)
+    at = tmp_path / "tests" / "e2e"
+    at.mkdir(parents=True)
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (at / "test_a.py").write_text("def test_one():\n    pass\n\n\ndef test_two():\n    pass\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "x")
+    monkeypatch.setattr(layers, "ROOT", str(tmp_path))
+    assert layers.gone("HEAD") == []
+    (at / "test_a.py").write_text("def test_story():\n    pass\n")                 # written over
+    (at / "test_b.py").write_text("def test_two():\n    pass\n")                   # moved: still there
+    assert layers.gone("HEAD") == ["test_one"]
