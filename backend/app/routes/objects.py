@@ -362,14 +362,14 @@ class EstimateAnswer(BaseModel):
 
 
 def _estimate(req: EstimateRequest) -> Dict:
-    from app.objecttrack import ObjectTrackRequest, track_of
+    from app.objecttrack import ObjectTrackRequest, altitude, track_of
     from app.outcomes import _array, of_track
     from svcore import ballistic as bl, motion_estimate as me
     tr = track_of(store, ObjectTrackRequest(lat=req.lat, lon=req.lon, yaw=req.yaw, qw=req.qw, qx=req.qx, qy=req.qy, qz=req.qz, points=10_000_000))
     t, la, lo = (_array(tr[k], np.float64) for k in ("t", "lat", "lon"))
     assert t is not None and la is not None and lo is not None
     try:
-        sig = [(t, la), (t, lo), _read(req.alt), *[_read(v) for v in req.velocity or []]]
+        sig = [(t, la), (t, lo), tuple(np.asarray(x, dtype=np.float64) for x in altitude(store, req.alt)[:2]), *[_read(v) for v in req.velocity or []]]
     except KeyError:
         fail(404, "A signal of this object is no longer open.")
     if len(sig) not in (3, 6):

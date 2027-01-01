@@ -122,6 +122,9 @@ def test_heights_above_the_sea_that_pass_zero_there_stay_above_the_sea(name, lat
     for what, a in sea.items():
         h = heights_read(t, lat, lon, a)
         assert h["ref"] == "msl" and not h.get("guess"), (name, what, h)
+    for low in (np.where(t > 580, -8, up), up - 14 * (t > 560)):      # a barometer that drifted by the landing: still above the start
+        h = heights_read(t, lat, lon, low)
+        assert h["ref"] == "home" and h["guess"] is True, (name, h)
     h = heights_read(t, lat, lon, up)                          # what is left is read so, and said to be a guess
     assert h["ref"] == "home" and h["guess"] is True
 

@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from app.objecttrack import in_metres
+
 MISSED, OFF = "#d64545", "#c77700"
 
 
@@ -45,4 +47,4 @@ def first(store, rid: str, items: List[Dict[str, Any]]) -> Optional[Dict[str, An
     if c is None or read is None:
         return None
     (t, la), (_a, lo), (_b, al) = (read(c["picks"][k]["id"]) for k in ("lat", "lon", "alt"))
-    return place(items[0], {"t": t, "lat": la, "lon": lo, "alt": al})
+    return place(items[0], {"t": t, "lat": la, "lon": lo, "alt": in_metres(store, c["picks"]["alt"]["id"], al)[0]})

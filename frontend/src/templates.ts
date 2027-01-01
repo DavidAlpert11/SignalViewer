@@ -190,7 +190,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       ...refsOf(p),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
-        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
+        ...(o.altGuess ? { altGuess: true as const } : {}), ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
         ...(o.hidden ? { hidden: true } : {}), ...(o.model ? { model: o.model } : {}),

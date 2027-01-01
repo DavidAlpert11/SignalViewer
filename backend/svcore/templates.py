@@ -339,7 +339,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim", "kindSet", "hidden", "model",
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "altGuess", "minSpeed", "aim", "kindSet", "hidden", "model",
                                           "key", "aimFrom", "attitudeFrom") if to.get(k) is not None},   # N10: aim
                     # its velocity and the two signals drawn as arrows, by name as its position (one not here: without it)
                     **((lambda v: {"vel": v} if v[0] and v[1] else {})([role_of(r) for r in [*to["vel"], None][:3]]) if isinstance(to.get("vel"), list) and len(to["vel"]) >= 2 else {}),

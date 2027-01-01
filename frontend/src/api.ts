@@ -464,7 +464,7 @@ export interface TplMade { name: string; op: string; params?: Record<string, unk
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
-  angleUnit?: string; altRef?: string; trail?: boolean; size?: number;
+  angleUnit?: string; altRef?: string; altGuess?: true; trail?: boolean; size?: number;
   /** N5: the class, the track's look and a motion attitude (a borrowed one names an object: not kept) */
   cls?: "truth" | "navigation" | "receiver" | "other"; track?: "line" | "dash" | "points"; attitudeSource?: "motion"; minSpeed?: number;
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
@@ -494,7 +494,7 @@ interface ResolvedTab {
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];
     objects?: { name: string; kind?: string; kindSet?: boolean; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
-      roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
+      roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string; altGuess?: true;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
       trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"]; hidden?: boolean; model?: MapObject["model"];
       vel?: MapObject["vel"]; vecN?: string; vecE?: string; key?: string; aimFrom?: string; attitudeFrom?: string }[] })[];

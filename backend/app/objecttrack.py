@@ -1,5 +1,6 @@
 """An object on the map as one track: its signals on one time axis. The one place every drawing, export and check reads a track from
 (the map, the report, Tacview, outcomes.py, flightdata.py)."""
+import re
 from typing import Optional
 
 import numpy as np
@@ -74,15 +75,25 @@ def motion_attitude(t, lat, lon, alt, i0, i1, min_speed: float = 1.0):
             pitch = held(np.degrees(np.arctan2(climb, gs)))
     return yaw, pitch
 
-def altitude(store, sid: str):
-    """(t, the altitude in metres, is its unit known). In the unit its name or its file gives (units.py); with none, metres as always. One that is
-    no length is given as it is written, and nothing is said of its height."""
-    t, v = store.signal(sid)
-    name = sid.split("/", 1)[1]
+# what a height is above, written beside its unit: [m MSL], [ft (AMSL)], [m AGL]
+DATUM = re.compile(r"[\s(]+(?:(?:a?msl|agl|asl|hae|amgl|wgs[- ]?84|ellipsoid|geoid|rel|above\b.*)[\s).]*)+$", re.I)
+NO_UNIT = ("-", "--", "1", "none", "n/a", "")
+
+def in_metres(store, sid: str, v):
+    """(an altitude's values in metres, is its unit known). In the unit its name or its file gives (units.py); with none, metres as always. One that
+    is no length is given as it is written, and nothing is said of its height."""
     shown = getattr(store, "unit_shown", None)
-    unit = (shown(sid) if shown else None) or units.unit_of(name)
-    k = units.conversion(unit, "m") if unit else (1.0, 0.0)
-    return (t, np.asarray(v, dtype=np.float64) * k[0] + k[1], True) if k and k != (1.0, 0.0) else (t, v, k is not None)
+    unit = DATUM.sub("", ((shown(sid) if shown else None) or units.unit_of(sid) or "").strip())
+    round_ = None if unit else re.search(r"\(([^()]*)\)\s*$", sid)     # "alt (ft)" - and not "alt (filtered)"
+    if round_ and units.kind(DATUM.sub("", round_[1].strip())):
+        unit = DATUM.sub("", round_[1].strip())
+    k = (1.0, 0.0) if unit.lower() in NO_UNIT else units.conversion(unit, "m")
+    return (np.asarray(v, dtype=np.float64) * k[0] + k[1], True) if k and k != (1.0, 0.0) else (v, k is not None)
+
+def altitude(store, sid: str):
+    """(t, the altitude in metres, is its unit known): the one way to read a height that is set beside the ground or another height."""
+    t, v = store.signal(sid)
+    return (t, *in_metres(store, sid, v))
 
 def no_position_as_gap(lat: np.ndarray, lon: np.ndarray):
     """P2: latitude / longitude with every sample that is not a position (0, 0 together, out of range,

@@ -145,6 +145,51 @@ def test_feet_are_feet_and_a_unit_nobody_knows_says_nothing(tmp_path):
         client.delete(f"/api/runs/{rid}")
 
 
+@pytest.mark.parametrize("unit,factor", [("m", 1.0), ("ft", 1 / 0.3048), ("m MSL", 1.0), ("m (AMSL)", 1.0), ("ft AGL", 1 / 0.3048), ("-", 1.0), ("(ft)", 1 / 0.3048)])
+def test_every_reader_of_a_height_reads_its_unit(tmp_path, unit, factor):
+    """A target met exactly, where it comes down, how high the run went, when it flew: the same in any unit of a length, with what it is above beside it."""
+    from app import validity
+    from app.reportparts import _track_of, _track_of_obj, detect_objects
+    from app.store import store
+    t = np.arange(0, 300, 1.0)
+    lat, lon = 32.0 + t * 1e-4, np.full(300, 34.8)
+    h = 30 + np.clip(t - 20, 0, 100)
+    head = ["Time", "u.lat [deg]", "u.lon [deg]", f"u.alt [{unit}]" if unit[0] != "(" else f"u.alt {unit}", "wp.lat", "wp.lon", f"wp.alt [{unit}]" if unit[0] != "(" else f"wp.alt {unit}"]
+    rid = _open(_csv(tmp_path / "u.csv", head, [t, lat, lon, h * factor, np.full(300, lat[200]), lon, np.full(300, h[200] * factor)]))
+    i = lambda n: f"{rid}/{n}"                                                   # noqa: E731
+    r = client.post("/api/outcomes", json={"lat": i(head[1]), "lon": i(head[2]), "alt": i(head[3]), "aims": [{"id": "w", "role": "target", "lat": i("wp.lat"), "lon": i("wp.lon"), "alt": i(head[6])}]}).json()
+    assert r["points"][0]["state"] == "reached" and r["points"][0]["pass"] < 1, r["points"]
+    e = client.post("/api/objects/estimate", json={"lat": i(head[1]), "lon": i(head[2]), "alt": i(head[3]), "kind": "uav"}).json()
+    k = min(range(len(e["t"])), key=lambda j: abs(e["t"][j] - 150))
+    assert max(v for v in e["agl"] if v is not None) < 160, max(v for v in e["agl"] if v is not None)
+    assert e["t"] and k
+    assert _ask([{"id": "u", "lat": i(head[1]), "lon": i(head[2]), "alt": i(head[3]), "kind": "uav"}])["peak"] is not None
+    if "[m (" in head[3]:                                   # (a bracket in a bracket: the finder of objects takes no height from it, a person does)
+        client.delete(f"/api/runs/{rid}")
+        return
+    got = _track_of(store, rid)
+    assert np.nanmax(got["alt"]) == pytest.approx(130, abs=0.1)
+    c = next(o for o in detect_objects(store, [rid]) if o["name"] == "u")
+    assert np.nanmax(_track_of_obj(store, c)["alt"]) == pytest.approx(130, abs=0.1)
+    assert validity._above_ground(store, rid) == pytest.approx(100, abs=40)
+    client.delete(f"/api/runs/{rid}")
+
+
+def test_zeros_before_the_first_fix_are_not_the_highest_point(tmp_path):
+    """Beside the Kinneret the sea's level is 213 m over the ground: five seconds of 0 before the fix stood over the flight's own 147 m."""
+    from app.basemap import ground_at
+    t = np.arange(0, 600, 1.0)
+    lat, lon = 32.80 + t * 1e-5, np.full(600, 35.60)
+    up = np.clip(np.minimum(t / 2, (600 - t) / 2), 0, 147)
+    h = np.where(t < 5, 0.0, np.asarray(ground_at(lat, lon), dtype=float) + up)
+    stood = np.where(t < 5, 0.0, np.asarray(ground_at(lat, lon), dtype=float))
+    rid = _open(_csv(tmp_path / "z.csv", ["Time", "u.lat", "u.lon", "u.alt", "s.lat", "s.lon", "s.alt"], [t, lat, lon, h, lat, lon, stood]))
+    a = _ask([_obj(rid, "u", kind="uav"), _obj(rid, "s", kind="uav")])
+    assert a["peak"]["over"] == pytest.approx(147, abs=3) and a["peak"]["t"] > 100
+    assert a["aloft"]["s"] is False                                              # one that stood all along did not fly for its zeros
+    client.delete(f"/api/runs/{rid}")
+
+
 # ---- the report's 3D view says the same
 def _scene(objects, **sc):
     from app import scene3d

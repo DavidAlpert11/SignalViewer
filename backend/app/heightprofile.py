@@ -86,16 +86,25 @@ NO_CLIMB = 100.0                                         # m/s: a height that ch
 UNDER = 15.0                                             # m: the offline ground is coarse; nearer than this says nothing
 
 
+def zeros_before_fix(t: np.ndarray, alt: np.ndarray) -> int:
+    """How many samples at the start are a receiver's zeros before its first fix: exactly 0, and then a jump nothing climbs."""
+    ok = np.flatnonzero(np.isfinite(alt) & np.isfinite(t))
+    t, alt = np.asarray(t, dtype=np.float64)[ok], np.asarray(alt, dtype=np.float64)[ok]
+    if not len(alt) or alt[0] != 0 or not (alt != 0).any():
+        return 0
+    k = int(np.argmax(alt != 0))
+    return int(ok[k]) if abs(alt[k]) > max(UNDER, NO_CLIMB * float(t[k] - t[k - 1])) else 0
+
+
 def _from_zero(t: np.ndarray, alt: np.ndarray, a: np.ndarray, g: np.ndarray) -> bool:
     """Heights that begin at zero where the ground is far under the sea (the Kinneret, the Dead Sea) and rise from there: such a flight did not begin
     that high over it. Nothing in them says so, it is a guess (`guess`), and only where nothing speaks against it: read so, the track may not go under
-    the ground, and zeros that end in a jump are a receiver's before its first fix. `a`, `g`: places along the way, `alt`: every sample."""
+    the ground (a barometer drifts some metres by the landing), and zeros that end in a jump are a receiver's before its first fix. `a`, `g`: places along the way, `alt`: every sample."""
     if not (float(g[0]) < -UNDER and abs(float(alt[0])) <= AT_ZERO):
         return False
-    k = int(np.argmax(alt != 0)) if alt[0] == 0 and (alt != 0).any() else 0
-    if k and abs(alt[k]) > UNDER and abs(alt[k]) > NO_CLIMB * max(float(t[k] - t[k - 1]), 1e-9):
+    if zeros_before_fix(t, alt):
         return False
-    return float(a.max()) >= UNDER and float(np.mean(g[0] + a - g < -AT_ZERO)) <= 0.02
+    return float(a.max()) >= UNDER and float(np.mean(g[0] + a - g < -UNDER)) <= 0.02
 
 
 def under_as_home(alt: np.ndarray, ground: np.ndarray) -> bool:

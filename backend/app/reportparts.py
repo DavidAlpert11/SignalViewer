@@ -27,6 +27,7 @@ from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
 from app import reportparts_campaign as _campaign
 from app import reportparts_investigate as _investigate
+from app.objecttrack import in_metres
 from app.sites import vehicle_drawn
 from app.reportparts_investigate import answer_sentence, noise_said
 
@@ -404,6 +405,7 @@ def _track_of(store, rid: str) -> Optional[dict]:
     alt = None
     if "alt" in pk:
         ta, a = read(pk["alt"]["id"])
+        a = in_metres(store, pk["alt"]["id"], a)[0]
         alt = np.interp(t, ta, a) if len(ta) > 1 else None
     ok = np.flatnonzero(np.isfinite(lat) & np.isfinite(lon) & ~((np.abs(lat) < 1e-9) & (np.abs(lon) < 1e-9)))
     if not len(ok):
@@ -595,6 +597,8 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
             if "lat" not in pk or "lon" not in pk:
                 continue
             vals = [_sig(p.store, pk[k]["id"])[1] if k in pk else None for k in ("lat", "lon", "alt")]
+            if vals[2] is not None:
+                vals[2] = in_metres(p.store, pk["alt"]["id"], vals[2])[0]
             last = [None if v is None or not np.isfinite(v).any() else float(np.asarray(v)[np.isfinite(v)][-1]) for v in vals]
             if any(np.ptp(np.asarray(v)[np.isfinite(v)]) * 111e3 > 50 for v in vals[:2] if v is not None and np.isfinite(v).any()):
                 continue                                 # it moves: a point would be a place it was for a moment
@@ -628,6 +632,7 @@ def _track_of_obj(store, c: dict) -> Optional[dict]:
     alt = None
     if "alt" in pk:
         ta, a = _sig(store, pk["alt"]["id"])
+        a = in_metres(store, pk["alt"]["id"], a)[0]
         alt = np.interp(t, ta, a) if len(ta) > 1 else None
     return {"t": t, "lat": lat, "lon": lon, "alt": alt, "latId": pk["lat"]["id"], "lonId": pk["lon"]["id"]}
 

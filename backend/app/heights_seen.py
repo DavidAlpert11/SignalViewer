@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from app import basemap
+from app.heightprofile import zeros_before_fix
 from app.scene_geometry import R_EARTH, one_vehicle
 from svcore import aloft
 from svcore.decimate import path_thin
@@ -25,6 +26,9 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
         if o.get("alt") is None or o.get("aim") or len(o["t"]) < 2:
             air[o["id"]] = False
             continue
+        k = zeros_before_fix(o["t"], o["alt"]) if (o.get("ref") or "msl") == "msl" else 0
+        if k:                                                        # no heights: beside the Kinneret they stand 213 m over the ground
+            o = {**o, "alt": np.r_[np.full(k, np.nan), o["alt"][k:]]}
         zero = np.zeros(len(o["t"]))
         g, step = (zero, np.full(len(zero), np.nan)) if plain else basemap.ground_and_step(o["lat"], o["lon"])
         g = np.asarray(g, dtype=np.float64)
