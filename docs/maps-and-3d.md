@@ -128,6 +128,15 @@ parts (surfaces, rotors, wheels) are turned by the recording's own signals, foun
 place, or **3D model from a file… (OBJ, STL, glTF)**: choose the file, type its position (`32.7993, 35.6011`), its heading, and *Save*. It is
 drawn at its true size at every distance. (Only what moves has a least size on the screen, to be seen from far.)
 
+### The buildings that are really there (a trial: Ein Gev and the middle of Tel Aviv) { #really-there }
+
+On the *Offline* ground the buildings, masts, bridges and woods within 2 km of a track are drawn in 3D once the map is there. The **places** are
+real; only the **shape** is by rule: a box on its footprint, four slopes on a small low house, trees spread inside a wood's true outline (never
+nearer than 50 m to the track). **Most heights are not known** (near Ein Gev none, in the middle of Tel Aviv five in six): such a building is paler
+and drawn as high as its known neighbours, or 4 m; the line at the bottom of the map says how many. Do not read a clearance off one of them.
+A building in front of a track lets the track show through. With no graphics card: only what a flight can hit, and the buildings within 300 m.
+Nothing is fetched: the data comes with the app. Buildings © OpenStreetMap contributors, Microsoft (ODbL), by [Overture Maps](https://overturemaps.org).
+
 ### Your own model for what flies, drives or sails { #own-model }
 
 In the object's window (its chip over the map, or *+ Add an object ▸ Advanced…*), under the kinds: **My own model… (OBJ, STL, glTF)**.

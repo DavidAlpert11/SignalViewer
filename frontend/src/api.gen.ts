@@ -756,6 +756,15 @@ export interface SimilarRequest {
   loose?: boolean;
 }
 
+/** A track's places (no further apart than some 100 m; null: a hole in it). */
+export interface StandsBody {
+  lat: (number | null)[];
+  lon: (number | null)[];
+  /** no graphics card: what a flight can hit, and the nearest buildings */
+  light?: boolean;
+  dark?: boolean;
+}
+
 export interface TerrainVersion {
   version: number;
 }

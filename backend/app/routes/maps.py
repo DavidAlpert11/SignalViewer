@@ -52,6 +52,28 @@ def terrain(z: int, x: int, y: int):
 
 
 
+class StandsBody(BaseModel):
+    """A track's places (one every 25 m or so; null: a hole in it)."""
+    lat: List[Optional[float]]
+    lon: List[Optional[float]]
+    light: bool = Field(False, description="no graphics card: what a flight can hit, and the nearest buildings")
+    dark: bool = False
+
+
+@router.post("/api/stands", response_class=Response)
+def what_stands_there(req: StandsBody):
+    """The buildings, masts, woods and bridges round a track as one binary glTF (app/stands.py; from the bundled data, nothing is fetched).
+    204: nothing is known there. Its `extras` say where its frame is, and how many of each."""
+    from app import basemap, stands
+    la, lo = (np.array([np.nan if v is None else v for v in a], dtype=np.float64) for a in (req.lat, req.lon))
+    if len(la) != len(lo):
+        fail(400, "As many longitudes as latitudes.")
+    pick = stands.choose(stands.near(la, lo), la, lo, req.light)
+    if not pick.things:
+        return Response(status_code=204)
+    return Response(content=stands.glb(pick, req.dark, lambda a, b: basemap.ground_at(a, b, fetch=False))[0], media_type="model/gltf-binary")
+
+
 class MapName(BaseModel):
     """A place or an airport the offline map names."""
     x: float = Field(description="longitude")

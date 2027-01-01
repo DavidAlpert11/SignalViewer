@@ -189,3 +189,69 @@ def test_nothing_near_or_no_height_or_no_data_is_said_not_made_up():
     flat = nearest([(25, 5, nan)], area_of([box(0, 0)]))
     assert flat["d"] is None and flat["beside"] == pytest.approx(15, abs=TOL)
     assert nearest([(nan, nan, nan)], area_of([box(0, 0)])) is None
+
+
+# ---- what goes to the page: read back as any glTF reader would
+def world(glb):
+    """Every corner of every thing of a glb on the earth: [[lat, lon, height] ...] for each node (each instance)."""
+    import json
+    import struct
+    n = struct.unpack_from("<I", glb, 12)[0]
+    doc, body = json.loads(glb[20:20 + n]), glb[28 + n:]
+
+    def get(i):
+        a = doc["accessors"][i]
+        v = doc["bufferViews"][a["bufferView"]]
+        kind, wide = {5123: "<u2", 5126: "<f4", 5121: "u1", 5125: "<u4"}[a["componentType"]], {"VEC3": 3, "SCALAR": 1}[a["type"]]
+        k = np.dtype(kind).itemsize
+        step = v.get("byteStride", k * wide)
+        raw = np.frombuffer(body, dtype="u1", count=step * a["count"], offset=v["byteOffset"]).reshape(a["count"], step)[:, :k * wide]
+        return raw.copy().view(kind).astype(float)
+    frame, out = stands._frame(doc["extras"]["lat"], doc["extras"]["lon"]), []
+    for node in doc["nodes"]:
+        p = get(doc["meshes"][node["mesh"]]["primitives"][0]["attributes"]["POSITION"])
+        many = node.get("extensions", {}).get("EXT_mesh_gpu_instancing")
+        if many:
+            sets = [p * s + t for s, t in zip(get(many["attributes"]["SCALE"]), get(many["attributes"]["TRANSLATION"]))]
+        else:
+            m = np.array(node["matrix"]).reshape(4, 4).T
+            sets = [(m[:3, :3] @ p.T).T + m[:3, 3]]
+        for q in sets:
+            e = (frame[:3, :3] @ q.T).T + frame[:3, 3]
+            lat = np.arctan2(e[:, 2], np.hypot(e[:, 0], e[:, 1]) * (1 - 6.69437999014e-3))
+            for _ in range(5):
+                nn = 6378137 / np.sqrt(1 - 6.69437999014e-3 * np.sin(lat) ** 2)
+                h = np.hypot(e[:, 0], e[:, 1]) / np.cos(lat) - nn
+                lat = np.arctan2(e[:, 2], np.hypot(e[:, 0], e[:, 1]) * (1 - 6.69437999014e-3 * nn / (nn + h)))
+            out.append(np.column_stack([np.degrees(lat), np.degrees(np.arctan2(e[:, 1], e[:, 0])), h]))
+    return out
+
+
+def test_a_building_and_a_mast_are_drawn_where_they_stand_and_as_high_as_they_are():
+    b = [box(0, 0, 20, 30, h=17.0), box(1900, 1900, 20, 30, h=33.0)]                          # (one of them far from the frame's middle)
+    m = [{"lon": at(-1500, 700)[0], "lat": at(-1500, 700)[1], "h": 45.0, "kind": "communication_tower"}]
+    a = area_of(b, m)
+    body, about = stands.glb(stands.Pick(a.buildings, a.masts, off=np.zeros(2)), False, lambda la, lo: np.full(len(la), -200.0))
+    assert about["buildings"] == 2 and about["known"] == 2
+    pts = np.vstack(world(body))
+    for x, y, h in ((0, 0, 17), (20, 30, 17), (1900, 1900, 33), (1920, 1930, 33)):
+        lo, la = at(x, y)
+        d = np.hypot((pts[:, 1] - lo) * MX, (pts[:, 0] - la) * MY)
+        corner = pts[d < 0.4]
+        assert len(corner) and corner[:, 2].max() == pytest.approx(-200 + h, abs=0.15), (x, y)
+        assert corner[:, 2].min() < -200                                                       # its walls go into the ground
+    lo, la = at(-1500, 700)
+    mast = pts[np.hypot((pts[:, 1] - lo) * MX, (pts[:, 0] - la) * MY) < 3]
+    assert mast[:, 2].max() == pytest.approx(-155, abs=0.2) and mast[:, 2].min() == pytest.approx(-200, abs=0.2)
+
+
+def test_the_map_asks_and_is_answered_or_told_that_nothing_is_known_there():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    got = c.post("/api/stands", json={"lat": [32.784, None, 32.785], "lon": [35.642, None, 35.643]})
+    assert got.status_code == 200 and got.content[:4] == b"glTF"
+    assert c.post("/api/stands", json={"lat": [51.0], "lon": [0.0]}).status_code == 204
+    assert c.post("/api/stands", json={"lat": [], "lon": []}).status_code == 204
+    assert c.post("/api/stands", json={"lat": [1.0], "lon": []}).status_code == 400

@@ -50,7 +50,7 @@ def data_version() -> str:
     """Changes when the bundled data changes (part of the tile cache path)."""
     try:
         parts = sorted((os.path.relpath(os.path.join(d, f), DATA), os.path.getsize(os.path.join(d, f)))
-                       for d, _sub, fs in os.walk(DATA) for f in fs)
+                       for d, _sub, fs in os.walk(DATA) for f in fs if not f.endswith(".svs"))         # (app/stands.py: drawn in no tile)
     except OSError:
         return "none"
     import hashlib                                               # (hash() differs between runs)

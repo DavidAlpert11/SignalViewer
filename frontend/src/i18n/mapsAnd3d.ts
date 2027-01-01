@@ -28,6 +28,7 @@ export const en = {
   mapReadoutGround: "ground", terrainCoarse: "coarse terrain, {d}", terrainOver: "above coarse terrain ({d}), approximate",
   nearTown: "Near {town} ({d})",
   notToScale: "Vehicles not to scale",
+  standsNone: "Buildings, no height known", standsSome: "Buildings, {n} of {all} of no known height", standsNear: "The nearest buildings, no height known", standsNearSome: "The nearest buildings, {n} of {all} of no known height",
   drawnGround: "Illustrated ground: houses, streets, fields, trees are not real",
   mapReadoutFrom: "from {name}",
   g3CamFreeHint: "Move the view yourself",

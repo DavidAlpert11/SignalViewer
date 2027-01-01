@@ -44,14 +44,11 @@ def test_the_flight_never_waits_for_it(env, gl_browser):
     ctx, pg, errors = _page(env, gl_browser, False)
     held = []
     pg.route("**/api/stands*", lambda r: held.append(r))
-    _open_map(pg, "ardupilot")
+    with pg.expect_request("**/api/stands", timeout=DRAW_BUDGET_S * 1000):      # it is asked for
+        _open_map(pg, "ardupilot")
     pg.wait_for_function("() => document.querySelector('.globe3d-host') && !document.querySelector('.globe3d-host.arriving')", timeout=DRAW_BUDGET_S * 1000)
     pg.wait_for_function("() => { const s = window.__svStands; return !s || !Object.values(s).some((x) => x.ready); }")
-    end = 60
-    while not held and end:
-        pg.wait_for_timeout(500)
-        end -= 1
-    assert held                                            # it was asked for only then, and the map did not need it
+    assert held                                            # ... and the map did not need it
     for r in held:
         r.continue_()
     _stands(pg)
