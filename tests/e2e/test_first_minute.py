@@ -1,105 +1,91 @@
-"""The first minute: a path typed in *Open files* opens, the keyboard is on the next step (not on the page's body), an example's
-report is read and not shown as its source, and no notice says what is on screen."""
-import os
-import shutil
+"""L2 (2026-11-13): the first minute with your own file - W3 the chips in the empty plot, W4 the start card's
+next step, W5 Click places the cursor (both states), W6 the status bar's sentence, W13.5 empty states."""
+import pytest
 
-from test_features import ROOT, S, env, pg  # noqa: F401
-from test_welcome_cards import open_example
-
-FOCUS = "(() => { const a = document.activeElement; return a ? a.className + ' | ' + a.innerText : ''; })()"
+pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
+from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
 
 
-def homework(pg):  # noqa: F811
-    """The homework example's recording and its checks file, in a folder of their own."""
-    d = os.path.join(pg.env["data"], "first_minute")
-    os.makedirs(d, exist_ok=True)
-    for f in ("step_measured.csv", "checks.json"):
-        shutil.copy(os.path.join(ROOT, "examples", "homework", f), d)
-    return d
+def test_a_plain_csv_opens_with_the_chips_in_the_middle(pg):
+    open_files(pg, "run_a.csv")
+    box = pg.locator(".plot-empty-start")
+    box.wait_for()
+    assert "start from a view that fits" in box.inner_text()
+    b = box.locator(".chipbtn").first.bounding_box()
+    plot = pg.locator(".plot").first.bounding_box()
+    assert abs((b["y"] + b["height"] / 2) - (plot["y"] + plot["height"] / 2)) < plot["height"] / 3   # in the middle
+    assert pg.locator(".tpl-strip").count() == 0                                    # one place at a time
+    box.locator(".chipbtn", has_text="Quick look").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.length))")
+    pg.wait_for_selector(".tpl-strip")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_selector(".plot-empty-start .chipbtn")                              # back to the empty plot
 
 
-def open_dialog(pg):  # noqa: F811
-    pg.keyboard.press("Control+o")
-    pg.wait_for_function("document.querySelector('.fs-path input')?.value")          # listed, and the keys go to the dialog
-    assert pg.evaluate("document.activeElement.classList.contains('fs-dialog')")
+def test_the_automatic_report_is_a_chip_beside_the_views(pg):
+    """OR-N1: *Automatic report* beside the suggested views - one click writes the report of the open file and shows it."""
+    open_files(pg, "run_a.csv")
+    chip = pg.locator(".plot-empty-start [data-testid=chip-auto-report]")
+    chip.wait_for()
+    chip.click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[bottomline]]')", timeout=20000)
 
 
-def command(pg, words):  # noqa: F811
-    pg.keyboard.press("Control+k")
-    pg.keyboard.type(words)
-    pg.wait_for_function(f"document.querySelector('[role=option][aria-selected=true]')?.innerText.toLowerCase().includes({words!r})")
-    pg.keyboard.press("Enter")
+def test_two_files_name_the_next_step_compare(pg):
+    open_files(pg, "run_a.csv", "run_b.csv")
+    nxt = pg.locator(".start-card .start-next[data-reason='compare']")
+    nxt.wait_for()
+    assert "compare the 2 files" in nxt.inner_text() and "where did they part?" in nxt.inner_text()
+    nxt.locator(".linklike").first.click()
+    pg.wait_for_function("window.__sv.state().panel === 'compare'")
 
 
-def test_by_keyboard_from_an_empty_app_to_the_answer_to_the_report_and_back(pg):  # noqa: F811
-    """One story, no mouse: the path typed on the list (not pasted) goes to the path box and Enter opens the file; Enter
-    again draws the answer on the signal; the automatic report opens read; Write finds the editor, and so does the next visit."""
-    path = os.path.join(homework(pg), "step_measured.csv")
-    open_dialog(pg)
-    pg.keyboard.type(path)
-    assert pg.locator(".fs-path input").input_value() == path
-    assert pg.locator(".fs-filter").count() == 0
-    pg.keyboard.press("Enter")
-    pg.wait_for_function("document.activeElement?.closest('.empty-answer') && document.activeElement.innerText === 'Show it on the signal'", timeout=30000)
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector("canvas[data-answer]", state="attached", timeout=30000)
-    pg.wait_for_function("document.activeElement?.matches('.stage .plot')")
-    command(pg, "automatic report")
-    pg.wait_for_selector(".rd-body.rd-show .rd-frame", timeout=30000)
-    assert pg.locator(".rd-text").count() == 0
-    # back to the signal (the top row's Recordings, by its key), and the answer is still on it
-    pg.locator(".area-btn", has_text="Recordings").focus()
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector("canvas[data-answer]", state="attached")
-    # whoever writes finds the editor: Write, away, back
-    pg.locator(".area-report").focus()
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector(".rd-body.rd-show")
-    pg.locator(".rd-head .seg button", has_text="Both").focus()
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector(".rd-text")
-    pg.keyboard.press("Enter")                                   # still on the button: nothing takes the keyboard
-    pg.locator(".area-report").focus()
-    pg.keyboard.press("Enter")                                   # closes the report
-    pg.wait_for_selector(".rd", state="detached")
-    pg.keyboard.press("Enter")                                   # and opens it again: the editor as left
-    pg.wait_for_selector(".rd-body.rd-both .rd-text")
+def test_start_card_goes_when_a_signal_is_added(pg):
+    open_files(pg, "run_a.csv", "run_b.csv")
+    pg.locator(".start-card").wait_for()
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".start-card", state="detached")
 
 
-def test_typed_letters_filter_a_typed_folder_lists_and_a_name_goes_from_the_folder_listed(pg):  # noqa: F811
-    d = homework(pg)
-    open_dialog(pg)
-    pg.keyboard.type(d + os.sep)
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector(".fs-row:has-text('step_measured.csv')")
-    pg.locator(".fs-dialog").focus()
-    pg.keyboard.type("step")
-    assert pg.locator(".fs-filter").count() == 1
-    assert pg.locator(".fs-path input").input_value().rstrip(os.sep) == d
-    for _ in "step":
-        pg.keyboard.press("Backspace")
-    # a path that does not start somewhere: from the folder listed
-    pg.locator(".fs-path input").fill("step_measured.csv")
-    pg.keyboard.press("Enter")
-    pg.wait_for_function("window.__sv.state().runs.length === 1", timeout=30000)
+def test_click_places_the_cursor_only_when_the_setting_is_on(pg):
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    over = pg.locator(".plot .u-over").first
+    over.wait_for()
+    over.click(position={"x": 120, "y": 40})
+    pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 3)
+    assert S(pg, "s.cursor.on") is False                                            # default off: nothing changes
+    pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "time")
+    pg.locator(".dialog.settings .set-row", has_text="Click places the cursor").locator("button[role=radio]", has_text="On").click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_function("window.__sv.state().clickPlacesCursor === true")
+    over.click(position={"x": 120, "y": 40})
+    pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 !== null")
+    pg.keyboard.press("c")                                                      # C still toggles it
+    pg.wait_for_function("!window.__sv.state().cursor.on")
 
 
-def test_a_view_opened_takes_the_keyboard_to_its_plot(pg):  # noqa: F811
-    open_dialog(pg)
-    pg.keyboard.type(os.path.join(homework(pg), "step_measured.csv"))
-    pg.keyboard.press("Enter")
-    pg.locator(".plot-empty-start .chipbtn", has_text="Quick look").focus()
-    pg.keyboard.press("Enter")
-    pg.wait_for_function("document.activeElement?.matches('.stage .plot')", timeout=30000)
+def test_the_status_bar_reads_as_a_sentence(pg):
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pts = pg.locator(".status .status-points")
+    pts.wait_for()
+    text = pts.inner_text()
+    assert text in ("Every sample shown", "Shown reduced (min–max) – zoom in for every sample")
+    assert any(ch.isdigit() for ch in pts.get_attribute("title"))                  # the numbers one hover away
+    assert not any(ch.isdigit() for ch in text)
 
 
-def test_show_the_result_of_an_example_reads_the_report_in_the_whole_width(pg):  # noqa: F811
-    open_example(pg, "bench")
-    pg.wait_for_selector(".demo-guide[data-demo='bench'] .demo-finish", timeout=30000)
-    assert S(pg, "s.toasts.filter((t) => (t.text || '').includes('opened')).length") == 0      # its tabs and plots are on screen
-    pg.click(".demo-guide .demo-finish")
-    pg.wait_for_selector(".rd-body.rd-show .rd-frame", timeout=60000)
-    assert pg.locator(".rd-text").count() == 0
-    pg.frame_locator(".rd-frame").locator("h1").wait_for()
-    pg.set_viewport_size({"width": 900, "height": 620})          # a small window: the page still has the height
-    pg.wait_for_function("document.querySelector('.rd-frame').getBoundingClientRect().height > 350")
+def test_the_empty_file_list_offers_open(pg):
+    """W13.5 + W16 + CC9: one short sentence (the welcome's labelled Open files is the way in); the panel's + opens the
+    same dialog. UR5: with no file the side panel starts collapsed - the rail's Files opens it."""
+    assert pg.locator("aside.side").count() == 0
+    pg.locator("nav.rail button").first.click()                                 # the rail's first: the file list
+    st = pg.locator(".empty-tree")
+    st.wait_for()
+    assert "No files yet" in st.inner_text() and len(st.inner_text()) < 60
+    pg.locator(".side [data-tour='open']").click()
+    pg.wait_for_selector(".crumbs input")
+    pg.keyboard.press("Escape")
