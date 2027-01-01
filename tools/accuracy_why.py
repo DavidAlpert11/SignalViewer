@@ -585,7 +585,7 @@ def speed(app, count=60, samples=1_000_000):
 # seeds under this, and from 8,000,000 to NEXT, are for building and tuning: no score is ever read from them. A scored run takes a hundred thousand that no run before it has taken
 TUNING = 100_000
 # the reviewer read from 7,000,000 on, and the mends after that reading were tuned from 8,000,000 on: the next scored run is the first from here
-NEXT = 9_000_000
+NEXT = 9_500_000
 
 
 def unused_seeds(doc):
@@ -623,8 +623,9 @@ def row(ctx, Check, only=None):
             if isinstance(h, str):
                 how[h] = how.get(h, 0) + 1
         said = ", ".join(f"{k} {100 * v / len(rows):.0f} %" for k, v in sorted(how.items(), key=lambda kv: -kv[1]))
-        out.append(Check(f"{n}: a false answer", f"{100 * len(wrong) / len(rows):.2f} % ({len(wrong)} of {len(rows)})" + (f"; P was told: {said}" if said else "") + (f"; with no allowance for a soft beginning {100 * strictly / len(rows):.2f} %" if n in more.WORLDS else ""), "1 %",
-                         len(wrong) <= .01 * len(rows), f"answer {wrong[0][0]}: {'; '.join(wrong[0][1][:3])}" if wrong else ""))
+        most = when.MOST.get(n, .01)
+        out.append(Check(f"{n}: a false answer", f"{100 * len(wrong) / len(rows):.2f} % ({len(wrong)} of {len(rows)})" + (f"; P was told: {said}" if said else "") + (f"; with no allowance for a soft beginning {100 * strictly / len(rows):.2f} %" if n in more.WORLDS else ""), f"{100 * most:.3g} %",
+                         len(wrong) <= most * len(rows), f"answer {wrong[0][0]}: {'; '.join(wrong[0][1][:3])}" if wrong else ""))
         if right:
             out.append(Check(f"{n}: the answer the senior wrote", f"{100 * sum(right) / len(right):.1f} %", "95 %", _holds(ctx, right, .95)))
         for _i, _b, g, *_ in rows:

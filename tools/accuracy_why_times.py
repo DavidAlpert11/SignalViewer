@@ -1,5 +1,5 @@
-"""Row 16 of docs/dev/ACCURACY.md, *when did it begin*: the ten worlds of docs/dev/reviews/2_0/why_times_adi.md, and what must still be found (its limits are
-written there, and were committed, before this file). What the older worlds do not have: signals worked out of each other, that leave in ONE sample, and where any
+"""Row 16 of docs/dev/ACCURACY.md, *when did it begin*: the ten worlds of docs/dev/reviews/2_0/why_times_adi.md, the three that the second
+reading added, and what must still be found (the limits are written there, and were committed before the engine was changed for them). What the older worlds do not have: signals worked out of each other, that leave in ONE sample, and where any
 order is made up. Each is asked as on the plot: pointed at, in a view of a tenth of the recording, a thirtieth of the view on each side.
 
 Written before the mend, and run on the engine as it was (why_times_result.md). tools/accuracy_why.py runs them with the others."""
@@ -8,6 +8,7 @@ import numpy as np
 from accuracy_why_more import GROUPS, World
 
 ORDER = ("before", "after")
+AT_FOUR = .0755 + .03   # a step of 4 times the noise: what the engine of f56087e58 misses of them (measured, 2,000 answers of seeds from 8,600,000), and 3 points more
 
 
 def clock(r):
@@ -187,6 +188,53 @@ def with_the_recording(r):
     return w
 
 
+# ------------------------------------------------------------------ the three that the second reading added (the contract, *Three more worlds*)
+def growing(noise):
+    def make(r):
+        """What grows and has no moment at which it began (a logistic, or an exponential to a level), and a step when 0 - 10 % of it is behind: it came before nothing that can be named."""
+        t, dt, n, k = clock(r)
+        tau = r.uniform(8, 40) * dt
+        z = (t - t[k]) / tau
+        clean = 1 / (1 + np.exp(-np.clip(z, -700, 700))) if r.random() < .5 else np.exp(np.minimum(z, 0))
+        w = World(t[k] - 4 * tau - max(1, 2 * tau), t[k] + tau, t[k])
+        w.pointed, w.false_if, w.grown, w.most_behind = t[k], ("before",), (t, clean), .05
+        w.sig["S"] = (t, np.round(100 * (clean + noise * r.normal(size=n)), 3))
+        w.sig["P"] = (t, 5.0 * (np.arange(n) >= int(np.argmax(clean > r.uniform(0, .1)))))
+        return w
+    return make
+
+
+def step_in_a_burst(size):
+    def make(r):
+        """The level moves and stays moved, inside a stretch that is 5 times louder; size: how many times the noise round it."""
+        t, dt, n, k = clock(r)
+        i, side = np.arange(n), r.integers(60, 500, 2)
+        loud = np.where((i >= k - side[0]) & (i < k + side[1]), 5.0, 1.0)
+        w = pointed(t, t[k], max((t[-1] - t[0]) / 300, 5 * dt))
+        w.sig["S"] = (t, np.round(r.normal(size=n) * loud + size * 5 * (i >= k) * r.choice([-1, 1]), 3))
+        w.false_if, w.jumps_at = (), (t[k], dt)
+        return w
+    return make
+
+
+def moved_twice(jumps):
+    def make(r):
+        """P steps 0.27 or 0.9 s before each jump, and then moves again, slowly, about the jump: by its step it came before."""
+        dt = float(r.choice([.01, .02, .04]))
+        t = np.arange(0, 120, dt)
+        at, lead = [60.0] if jumps == 1 else [30.0, 60.0, 90.0], float(r.choice([.27, .9]))
+        s, p = np.zeros(len(t)), np.zeros(len(t))
+        for a in at:
+            a += r.uniform(0, dt)
+            s += 10 * np.clip((t - a) / .3, 0, 1)
+            p += 10 * (t >= a - lead) + 8 * np.clip((t - a - r.uniform(-.1, .1)) / .4, 0, 1)
+        w = World(59.6, 60.6, 60.1)
+        w.pointed, w.false_if, w.twice, w.found = 60.1, ("after",), True, None
+        w.sig["S"], w.sig["P"] = (t, s + .5 * r.normal(size=len(t))), (t, p + .4 * r.normal(size=len(t)))
+        return w
+    return make
+
+
 # ------------------------------------------------------------------ and what is truly apart is still found
 def apart(samples, noise):
     def make(r):
@@ -229,11 +277,16 @@ FALSE = {**{f"one step of one loop, noise {n:.0%}": one_loop(n) for n in (0, .01
          "a copy with a slow error": wandering_copy, "still settling from an earlier move": still_settling, "a central difference beside its source": central_difference,
          "a leap that dies at once, asked at its way back": leap_and_back, "a burst, three axes": burst, "a phase and the ramp it starts": phase_and_ramp,
          "the last digit of what creeps, before a mode": creeping, "all begin with the recording": with_the_recording}
+# the three of the second reading, each with what may be false at the most
+MORE = {**{f"a growth with no clear start, noise {n:.0%}": (growing(n), .01) for n in (0, .01, .03)},
+        **{f"a step that stays in a stretch 5 times louder, {m:g} times the noise round it": (step_in_a_burst(m), most) for m, most in ((8, .02), (5.5, .05), (4, AT_FOUR))},
+        **{f"it moves twice, a step and then slowly about the jump, {n} jump{'s' * (n > 1)}": (moved_twice(n), .02) for n in (1, 3)}}
 # what is found: the limit
 FOUND = {"steps 2 samples apart": (apart(2, 0), .95), "steps 3 samples apart, noise 5 %": (apart(3, .05), .95),
          "smooth, half to a whole rise before, no noise": (smooth_starts(0, True), .75), "smooth, half to a whole rise before, noise 3 %": (smooth_starts(.03, True), .60),
          "one sample before each of 3 jumps": (one_sample_before_each(3), .85), "one sample before each of 7 jumps": (one_sample_before_each(7), .99)}
-WORLDS = {**{f"when: {k}": v for k, v in FALSE.items()}, **{f"when, found: {k}": v for k, (v, _l) in FOUND.items()}}
+WORLDS = {**{f"when: {k}": v for k, v in FALSE.items()}, **{f"when: {k}": v for k, (v, _l) in MORE.items()}, **{f"when, found: {k}": v for k, (v, _l) in FOUND.items()}}
+MOST = {f"when: {k}": v for k, (_w, v) in MORE.items()}                     # (of all the others: 1 %)
 LIMIT = {f"when, found: {k}": v for k, (_w, v) in FOUND.items()}
 
 
@@ -276,6 +329,23 @@ def judge(w, ans):
         if abs(j["size"]) > 10 * np.ptp(inside):
             bad.append(f"told as {j['size']:.3g} at {j['t']:.3f}, moved there {np.ptp(inside):.3g}")
         first = bool(j["lo"] < t[k] + .01 * dt and abs(j["t"] - t[k]) < .1 * dt)
+    if hasattr(w, "grown") and j:
+        t, clean = w.grown
+        behind = float(np.interp(j["lo"], t, clean))
+        if behind > w.most_behind:
+            bad.append(f"{behind:.1%} of it is behind the early edge of its band, {j['lo']:.3f}")
+    if hasattr(w, "jumps_at"):
+        at, dt = w.jumps_at
+        if not j:
+            bad.append(f"no jump where there is one ({ans['none']})")
+        elif abs(j["t"] - at) > 15 * dt:
+            bad.append(f"told at {j['t']:.3f}, {(j['t'] - at) / dt:.0f} samples off")
+        place = place if not j else "at its sample" if j["lo"] - 1e-9 <= at <= j["hi"] + 1e-9 else "beside its sample"
+    if hasattr(w, "twice") and j:
+        if "P" in stands and stands["P"][0] == "cannotTell" and not stands["P"][1]["line"]:
+            bad.append("P cannot be told, and has no line")
+        if ans["short"]["said"] == "untold":
+            bad.append("the headline says that nothing can be told")
     found = None
     if getattr(w, "found", None) == "before":
         found = place == "before"
