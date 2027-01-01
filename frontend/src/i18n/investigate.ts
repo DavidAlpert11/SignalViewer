@@ -718,7 +718,7 @@ export const en = {
   whStretch: "Ask about {a} – {b} s instead",
   whBefore: "Moved before it", whWith: "Moved with it", whAfter: "Moved after it", whCannotTell: "Which came first cannot be told",
   whNothing: "No other signal moved in this time.",
-  whRelBefore: "{s} s before", whRelAfter: "{s} s after", whRelWith: "within {s} s of it", whRelSame: "at the same moment", whRelNear: "about {s} s away",
+  whRelBefore: "{s} s before", whRelAfter: "{s} s after", whRelWith: "within {s} s of it", whRelEarlier: "with it: first seen one sample earlier", whOnItsWay: "You pointed at its way: it began {s} s before the place you asked about.", whRelSame: "at the same moment", whRelNear: "about {s} s away",
   whAlso: "It also moved {list}.", whAlsoBefore: "by {size}, {s} s before", whAlsoAfter: "by {size}, {s} s after", whAlsoWith: "by {size}, with it", whAlsoNear: "by {size}, about {s} s away",
   whWhy_gap: "There is a gap in the recording: it moved somewhere between {lo} and {hi} s.", whWhy_sample: "{name} is recorded only every {s} s: it moved between {lo} and {hi} s.",
   whWhy_noise: "Its noise and its slow rise hide when {name} began: between {lo} and {hi} s.", whWhy_clock: "It is in another file, whose clock may differ.",

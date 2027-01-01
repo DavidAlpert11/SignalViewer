@@ -101,11 +101,27 @@ def leap_of(f: Jumps, k: int) -> Optional[int]:
     return k - 1 if held <= J.SPIKE + max(0, x.j - x.i) and leap.rise <= max(2 * f.dt, .5 * x.rise) else None
 
 
+ON_THE_WAY = 12         # jumps back from the pointer that are looked at for one that is still on its way there
+
+
+def on_its_way(f: Jumps, at: float) -> Optional[int]:
+    """The jump whose rise the pointer stands on, however long ago it began: the largest of them."""
+    out: Dict[int, float] = {}
+    if not f.state:
+        for k in map(int, np.flatnonzero(f.t[np.maximum(f.first - f.win, 0)] <= at)[-ON_THE_WAY:]):
+            x = f.fit(k)
+            if x and not x.slow and x.lo <= at <= x.t + x.rise and not (k and _goes_on(f.fit(k - 1), x, f.dt)):
+                out[k] = abs(x.size)
+    return max(out, key=lambda k: out[k]) if out else None
+
+
 def the_jump(f: Jumps, a: float, b: float, at: Optional[float] = None) -> Optional[int]:
-    """The jump asked about: the largest in the stretch (of those about as large: the one at the mouse, else the first)."""
-    ks = [k for k in in_stretch(f, a, b) if not f.fit(k).slow]             # type: ignore[union-attr]
+    """The jump asked about: the largest that began in the stretch (of those about as large: the one at the mouse, else the first). Nothing began there, and the mouse
+    stands on a rise that began before: that one - a long rise is pointed at anywhere along it."""
+    began = in_stretch(f, a, b)
+    ks = [k for k in began if not f.fit(k).slow]                           # type: ignore[union-attr]
     if not ks:
-        return None
+        return None if began or at is None else on_its_way(f, at)
     size = {k: abs(f.fit(k).size) for k in ks}                             # type: ignore[union-attr]
     top = max(size.values())
     like = [k for k in ks if size[k] >= .8 * top]
@@ -447,7 +463,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     begin = min([float(g.t[0]), *(float(f.t[0]) for f in others.values() if len(f.t))])
     end = max([float(g.t[-1]), *(float(f.t[-1]) for f in others.values() if len(f.t))])
     own = float(g.t[0])                                                    # where the signal itself begins: before it, what is usual of it is not known
-    looked = {"from": max(begin, s.t - w), "to": max(b, s.hi), "seconds": min(w, s.t - begin), "begins": own, "cut": bool(s.t - 1.25 * w < own)}
+    looked = {"from": max(begin, s.t - w), "to": max(b, s.hi) if s.hi >= a else s.hi, "seconds": min(w, s.t - begin), "begins": own, "cut": bool(s.t - 1.25 * w < own),
+              # pointed at on its way up: it began so long before the stretch, out of what was pointed at
+              "ago": a - s.t if s.hi < a else None}
     same, against = like_jumps(g, k)
     exact = len(same) <= CLOSE
     if len(same) <= 20 * CLOSE:
