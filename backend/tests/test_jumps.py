@@ -84,3 +84,8 @@ def test_a_short_spike_is_one_thing_whichever_side_of_it_noise_lets_be_seen():
             f = J.find(T, y)
             xs = [f.fit(q) for q in range(len(f))]
             assert [(x.kind, x.samples, x.i) for x in xs] == [("spike", n, 3000)], (n, k)
+
+
+def test_a_last_digit_that_turns_is_no_movement():
+    alt = np.round(120 + .002 * (T - 30) + .004 * np.sin(T / 3), 2)           # a height written to 0.01 m that hardly changes
+    assert len(np.unique(alt)) > 3 and not [x for x in (f.fit(k) for f in [J.find(T, alt)] for k in range(len(f))) if x]

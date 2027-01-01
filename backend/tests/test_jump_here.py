@@ -275,11 +275,17 @@ def test_each_kind_of_the_second_reading(name):
     assert unseen(name, range(3)) == []
 
 
-@pytest.mark.parametrize("name", ["exactly still, then a lag, its command in the same sample", "a slow process"])
-def test_a_rise_placed_by_the_line_through_all_of_it_goes_wrong(name, monkeypatch):
-    for rule in ("_still", "_begins"):                                    # (either of the two mends most of them: together they are the rule)
+def test_a_rise_is_placed_by_its_beginning_and_not_by_the_line_through_all_of_it(monkeypatch):
+    """A command and its answer that leave an exact 0 in the same sample stand together; by the line through the whole rise that cannot be told of most."""
+    name = "exactly still, then a lag, its command in the same sample"
+
+    def together():
+        ws = [W.more.WORLDS[name](np.random.default_rng([sum(map(ord, name)), i])) for i in range(20)]
+        return sum(W.groups(ask(w)[0]).get("Cmd") == "with" for w in ws)
+    assert together() == 20
+    for rule in ("_still", "_begins"):
         monkeypatch.setattr(J, rule, lambda *_a: None)
-    assert unseen(name, range(12))
+    assert together() < 15
 
 
 @pytest.mark.parametrize("name,rule", [

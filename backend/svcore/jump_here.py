@@ -72,7 +72,7 @@ def in_stretch(f: Jumps, a: float, b: float) -> List[int]:
         return []
     n, far = len(f.t), 3 * f.widest + 50 * f.dt
     near = (f.t[np.maximum(f.first - f.win, 0)] <= b + far) & (f.t[np.minimum(f.last + f.win, n - 1)] >= a - far)
-    out = []
+    out: List[int] = []
     for k in map(int, np.flatnonzero(near)):
         x = f.fit(k)
         before = f.fit(k - 1) if f.state and out and out[-1] == k - 1 else None
