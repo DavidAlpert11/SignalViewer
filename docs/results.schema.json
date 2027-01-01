@@ -211,8 +211,8 @@
       "properties": {
         "about": {"type": "object", "properties": {"name": {"type": "string"}}},
         "jump": {"type": ["object", "null"], "description": "t (lo .. hi: what is known of it), kind, size, before, after (the levels), rise (s), why (what makes the band), samples (of a spike), drift (it had begun to move before), cameBack (an earlier jump it undid)"},
-        "none": {"enum": ["none", "wrap", "few", "nodata", null]},
-        "looked": {"type": ["object", "null"], "description": "from .. to; seconds before the jump; cut: the recording begins there"},
+        "none": {"enum": ["none", "wrap", "slow", "few", "nodata", null]},
+        "looked": {"type": ["object", "null"], "description": "from .. to; seconds before the jump; begins: where the signal itself begins; cut: so near the jump that what is usual for it is hardly known"},
         "before": {"$ref": "#/$defs/moved"}, "with": {"$ref": "#/$defs/moved"}, "after": {"$ref": "#/$defs/moved"}, "cannotTell": {"$ref": "#/$defs/moved"},
         "busy": {"type": "array", "description": "changes all the time: says nothing"},
         "madeFrom": {"type": "array", "description": "left out: made from the signal (its recipe), or looking like it, smoothed"},

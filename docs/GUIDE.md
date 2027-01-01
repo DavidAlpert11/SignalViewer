@@ -178,10 +178,11 @@ flight. Nothing is copied; each file keeps its own rate.
   and **What differs inside**: the signals that are most different inside the stretches than outside.
 - **Why did this signal jump here?** Right-click a line at its jump -> *Why did Roll jump here?* (with two cursors on:
   about the stretch between them). The answer is about that line and no other: its jump - how much, when, and within what;
-  a drift before it, or a level it came back to - or *There is no jump here*. Then the signals that **moved before it**,
+  a drift before it, or a level it came back to - or *There is no jump here*, or only a slow climb that begins there. Then the signals that **moved before it**,
   **with it** and **after it**, each with its time. A signal recorded slowly, noise, a slow rise or a gap hide when a change
   began; when the two times overlap it stands under *Which came first cannot be told*, with the reason. What changes
   all the time, and what is made from the signal itself, is said apart.
+  Its other changes beside the jump (the way back after a rise) are said under it.
   Under each one: before how many of the signal's jumps in this recording it moved, and how often it moved with no jump
   after. *More often than chance* is said from three jumps on, and only when it is so; of one jump the app says that it
   may be chance. Press another jump to ask about it. The two cursors stand on the stretch: move them and press *Ask about ...

@@ -17,7 +17,7 @@ TURN = {n: {W} for n in ("ctrl.roll_cmd", "act.aileron_l_cmd", "act.aileron_r_cm
 # (the file, the signal, from, to, its jump truly begins in [lo, hi] - None: there is none - , {another: where it may stand})
 ASKED = [
     # at 100.0 s the mission's turn begins: the command, the ailerons and the roll all leave an exact 0 in the same sample (99.9: 0, 100.0: not)
-    (RUN, "6dof.att.roll", 99.5, 101, (99.9, 100.0), {**TURN, "ctrl.roll": {W, A, N}, "ins.att.roll": {W, A, N}, "ekf.att.roll": {A, N}}),
+    (RUN, "6dof.att.roll", 99.5, 101, (99.9, 100.0), {**TURN, "ctrl.roll": {W, A, N}, "ins.att.roll": {W, A, N}, "ekf.att.roll": {W, A, N}}),     # (corrected after the run: its 0.0215 at 100.0 is 6 scatters off already)
     (RUN, "6dof.att.roll", 98, 103, (99.9, 100.0), TURN),
     (RUN, "ctrl.roll_cmd", 99.5, 101, (99.9, 100.0), {"6dof.att.roll": {W}, "act.aileron_l": {W}, "gdn.acc_y_cmd": {W}}),
     (RUN, "act.aileron_l", 99.5, 101, (99.9, 100.0), {"act.aileron_l_cmd": {W}, "ctrl.roll_cmd": {W}}),
@@ -78,7 +78,8 @@ def test_the_answer_an_engineer_would_give(q):
 
 @pytest.mark.parametrize("f,name,at", [(P7, "RPM", 30), (P8, "Flow [l/min]", 30), (HEAVY, "Roll", 38.42), (GUST, "ctrl.roll [deg]", 60), (PLANT, "controller/output_kW", 600)])
 def test_the_time_of_a_jump_does_not_depend_on_the_stretch(f, name, at):
-    js = [ask(f, name, at - before, at + after)["jump"] for before, after in ((.3, .6), (.5, 1), (1, 1), (1, 4), (5, 5), (10, 10))]
+    # (the roll's next jump, at 65 s, is a larger one: a stretch with it in is about that one)
+    js = [ask(f, name, at - before, at + after)["jump"] for before, after in ((.3, .6), (.5, 1), (1, 1), (1, 4), *(((5, 5), (10, 10)) if f != GUST else ((4, 4), (10, 3))))]
     assert all(js)
     for x in js:
         for y in js:

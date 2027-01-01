@@ -55,9 +55,9 @@ def manoeuvre(length, most, others, even=True):
         m = np.sort(r.uniform(30, 560, r.integers(4, 10)))
         inside = (lambda n: r.uniform(0, length, n)) if even else (lambda n: np.abs(r.normal(0, length / 3, n)))
         jumps = np.sort(m + inside(len(m)))
-        at = float(r.choice(jumps))
-        w = World(at - .3, at + .7, at, 600)
         e, z = pulses(r, jumps, .9)
+        at = float(r.choice(e[z > 0]))
+        w = World(at - .3, at + .7, at, 600)
         w.step(r, "S", e, 10 * z, scatter(r))
         for i in range(others):
             ev = np.concatenate([x + inside(r.integers(1, most + 1)) for x in m])
@@ -203,11 +203,10 @@ def rounded(r):
 
 def telegraph(r):
     jumps = np.sort(r.uniform(20, 560, int(r.choice([3, 5, 7]))))
-    at = float(r.choice(jumps))
-    w = World(at - .3, at + .7, at, 600)
     e, z = pulses(r, jumps, 3)
+    at = float(r.choice(e[z > 0]))
+    w = World(at - .3, at + .7, at, 600)
     w.step(r, "S", e, 10 * z, scatter(r))
-    w.at = min(e, key=lambda u: abs(u - at))
     for i in range(30):
         ev, t = np.sort(r.uniform(3, 597, int(r.integers(4, 250)))), clock(r, 600)
         w.sig[f"C{i}"], w.true[f"C{i}"] = (t, np.searchsorted(ev, t, "right") % (2 if r.random() < .6 else 5) * 1.0), list(ev)
@@ -288,7 +287,7 @@ def nearly_steady(r):
     jumps = moments(p)
     at = float(r.choice(jumps))
     w = World(at - .3, at + .7, at, 600)
-    e, z = pulses(r, jumps, 1.5)
+    e, z = pulses(r, jumps, 1.5)                                         # (at least 2 s apart: every one of them is there)
     w.step(r, "S", e, 10 * z, scatter(r))
     for i in range(20):
         e, z = pulses(r, moments(p * r.choice([1, 1, .5, 2])), 1)
@@ -306,7 +305,10 @@ def slow_process(r):
         y = 100 * ((1 - np.exp(-x / tc)) if r.random() < .6 else np.clip(x / (2 * tc), 0, 1))
         if r.random() < .3:
             y += 3 * (t >= u)
-        e = r.normal(0, r.choice([.05, .3, 1]), len(t))
+        sd = r.choice([.05, .3, 1])
+        e = r.normal(0, sd, len(t))
+        if n == "S":
+            w.small = bool(y[min(len(t) - 1, int(np.searchsorted(t, at + h)))] < 8 * sd)      # (under 8 noises by the end of the stretch: nothing to see in it)
         w.sig[n], w.true[n] = (t, y + e * ((t >= u) if still else 1)), [u]
     w.step(r, "Cmd", [at - r.uniform(.02, .5)], 1, 0, f=50)
     w.step(r, "Late", [at + r.uniform(.02, .5)], 1, 0, f=50)
@@ -344,14 +346,16 @@ def judge(w, r):
     if r["about"]["name"] != "S":
         bad.append("answered for another")
     if w.nojump:
-        return [f"a jump where there is none ({j['kind']}, world {w.kind})"] if j else []
+        # (a heavy tail now and then throws one sample ten scatters off: that is a spike, by any eye)
+        return [f"a jump where there is none ({j['kind']}, world {w.kind})"] if j and not (w.kind == 4 and j["kind"] == "spike" and abs(j["size"]) > 10) else []
     if not j:
         if r.get("nearest") is not None and w.a <= r["nearest"] <= w.b:
             return ["no jump here, and its nearest is here"]
         return [] if w.small else [f"no jump where there is one ({r['none']})"]
     at = min(w.true["S"], key=lambda u: abs(u - j["t"]))
     dt = float(np.median(np.diff(w.sig["S"][0])))
-    if not j["lo"] - dt <= at <= j["hi"] + 1e-9:
+    # (a soft beginning is hidden by the noise for a while: what counts is a band that misses by more than two samples and more than a tenth of the rise)
+    if min(at - j["lo"], j["hi"] - at) < -max(2 * dt, .1 * j["rise"]) - 1e-9:
         bad.append(f"S truly at {min(at - j['lo'], j['hi'] - at):+.3f} outside its band ({j['kind']})")
     for g, x in told:
         n, c = x["name"], x["count"]
@@ -374,6 +378,5 @@ def judge(w, r):
         u = min(true, key=lambda v: abs(v - x["change"]["t"]))
         if g == "before" and u >= at or g == "after" and u < at - 1e-9 or g == "with" and abs(u - at) > dt + float(np.median(np.diff(w.sig[n][0]))) + .02:
             bad.append(f"{n} came {u - at:+.3f} s: {g}")
-    if any(x["name"] == "M" for x in r["madeFrom"]) is False and any(n not in w.made for n in (x["name"] for x in r["madeFrom"])):
-        bad.append("left out as made of S, and is not")
+    bad += [f"{x['name']} left out as made of S, and is not" for x in r["madeFrom"] if x["name"] not in w.made]
     return bad

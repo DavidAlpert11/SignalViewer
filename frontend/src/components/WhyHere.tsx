@@ -4,7 +4,7 @@ import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { countSaid, GROUP_KEY, GROUPS, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "../jumpHere";
+import { alsoSaid, countSaid, GROUP_KEY, GROUPS, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
@@ -53,7 +53,7 @@ export default function WhyHere() {
     <li key={x.id} className="wh-row" data-name={x.name} data-group={x.group} data-said={x.count.said}>
       <button className="linklike wc-name" title={t("occDifferAdd")} onClick={() => actions.addSignalsToOneNewPlot([x.id])}><bdi>{x.name}</bdi></button>
       <span className="wh-rel num">{relSaid(t, lang, x)}</span>
-      {[whySaid(t, lang, r!, x), countSaid(t, x), togetherSaid(t, x)].filter(Boolean).map((s, i) => <p key={i} className="hint">{s}</p>)}
+      {[whySaid(t, lang, r!, x), alsoSaid(t, lang, x), countSaid(t, x), togetherSaid(t, x)].filter(Boolean).map((s, i) => <p key={i} className="hint">{s}</p>)}
     </li>);
   const groups = r?.jump ? GROUPS.filter((g) => r[g].length) : [];
   const madeOf = (how: "recipe" | "smoothed") => (r?.madeFrom ?? []).filter((x) => x.how === how).map((x) => nameIn(x.name)).join(", ");
@@ -77,8 +77,8 @@ export default function WhyHere() {
           <p className="card-title">{jumpSaid(t, lang, name, r.jump)}</p>
           {jumpNotes(t, lang, r).map((s, i) => <p key={i} className="card-meta">{s}</p>)}
           {r.jump.cameBack && <button className="btn outline sm wh-back" onClick={() => ask(r.jump!.cameBack!)}>{t("whAskThat")}</button>}
-          <p className="card-meta">{r.looked.cut ? `${t("whLookedCut", { s: num(r.looked.seconds) })} ` : ""}{t("whLooked", { from: momentText(r.looked.from, lang), s: num(r.looked.seconds), to: momentText(r.looked.to, lang) })}</p>
-          {r.others && r.others.n < 2 && groups.length > 0 && <p className="card-meta wh-only">{t("whOnly")}{r.others.byChance >= 0.005 ? ` ${t("whByChance", { p: num(100 * r.others.byChance) })}` : ""}</p>}
+          <p className="card-meta">{r.looked.cut ? `${t("whLookedCut", { name: nameIn(name), s: num(r.jump.t - r.looked.begins) })} ` : ""}{t("whLooked", { from: momentText(r.looked.from, lang), s: num(r.looked.seconds), to: momentText(r.looked.to, lang) })}</p>
+          {r.others && r.others.n < 2 && groups.length > 0 && <p className="card-meta wh-only">{t("whOnly")}{r.others.byChance >= 0.1 ? ` ${t("whByChance", { p: num(Math.round(100 * r.others.byChance)), s: num(r.looked.seconds) })}` : ""}</p>}
         </div>
         {r.made && <div className="wh-made">
           <h4 className="eyebrow" title={t("whMadeHint")}>{t("whMade", { name: nameIn(name) })}</h4>

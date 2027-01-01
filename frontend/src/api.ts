@@ -210,12 +210,13 @@ export type JumpGroup = "before" | "with" | "after" | "cannotTell";
 /** One other signal: its change beside the jump, before how many of the signal's n jumps it moved, how often with none after. */
 export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
   rel: number; relLo: number; relHi: number; times: number; together: string[];
-  count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "both" | "count" | "more" | "every" | "steady" } }
+  /** its other changes near the jump */ also: { t: number; rel: number; size: number }[];
+  count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady" } }
 export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { id: string; name: string }; stretch: [number, number];
-  looked: { from: number; to: number; seconds: number; cut: boolean } | null;
+  looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean } | null;
   jump: (JumpChange & { noise: number; times: number | null; drift: { from: number; by: number } | null; cameBack: { t: number; lo: number; hi: number; level: number } | null }) | null;
   /** why there is no jump to ask about; at: when it moved; nearest: its nearest jump elsewhere */
-  none: "none" | "wrap" | "few" | "nodata" | null; at?: number; nearest?: number | null;
+  none: "none" | "wrap" | "slow" | "few" | "nodata" | null; at?: number; nearest?: number | null;
   busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; still: number; noData: string[]; looked_at: number;
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null }

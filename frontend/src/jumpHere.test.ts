@@ -4,14 +4,14 @@ import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import { countSaid, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "./jumpHere";
+import { alsoSaid, countSaid, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "./jumpHere";
 
 const tr = (lang: Lang) => ((k: TKey, p?: Record<string, string | number>) => translate(lang, k, p)) as Parameters<typeof countSaid>[0];
 const t = tr("en");
 const change = (o: Partial<JumpChange> = {}): JumpChange => ({ t: 30, lo: 29.99, hi: 30, kind: "step", size: 5, before: 0, after: 5, rise: 0, why: "sample", samples: 0, ...o });
 const cand = (o: Partial<JumpCandidate> = {}, c: Partial<JumpCandidate["count"]> = {}): JumpCandidate => ({ id: "r/P", name: "P", group: "before", why: "", change: change({ t: 29.7 }),
-  rel: -0.3, relLo: -0.31, relHi: -0.29, times: 1, together: [], count: { k: 3, n: 3, without: 0, cover: 0.01, chance: 0.001, every: true, more: true, steady: false, said: "every", ...c }, ...o });
-const answer = (o: Partial<JumpHere> = {}): JumpHere => ({ about: { id: "r/S", name: "S" }, stretch: [29, 31], looked: { from: 29, to: 31, seconds: 1, cut: false },
+  rel: -0.3, relLo: -0.31, relHi: -0.29, times: 1, together: [], also: [], count: { k: 3, n: 3, without: 0, cover: 0.01, chance: 0.001, every: true, more: true, steady: false, said: "every", ...c }, ...o });
+const answer = (o: Partial<JumpHere> = {}): JumpHere => ({ about: { id: "r/S", name: "S" }, stretch: [29, 31], looked: { from: 29, to: 31, seconds: 1, begins: 0, cut: false },
   jump: { ...change(), noise: 0.1, times: 50, drift: null, cameBack: null }, none: null, before: [], with: [], after: [], cannotTell: [], busy: [], madeFrom: [], still: 0, noData: [], looked_at: 1, made: null, others: null, ...o });
 
 describe("why did this jump here, in words", () => {
@@ -43,6 +43,10 @@ describe("why did this jump here, in words", () => {
     expect(countSaid(t, cand())).toBe("Before all 3 of its jumps, more often than chance; never without one");
     expect(countSaid(t, cand({}, { said: "count", every: false, more: false, without: 2 }))).toBe("Before 3 of its 3 jumps; 2 times with no jump after");
     expect(countSaid(t, cand({}, { said: "both", n: 2, k: 2, without: 1 }))).toBe("Before both of its jumps; once with no jump after");
+    // (none before, and "never without one", contradict each other)
+    expect(countSaid(t, cand({}, { said: "none", n: 2, k: 0, without: 0 }))).toBe("");
+    expect(relSaid(t, "en", cand({ group: "with", rel: 0, relLo: -0.02, relHi: 0.03 }))).toBe("within 0.03 s of it");
+    expect(alsoSaid(t, "en", cand({ also: [{ t: 30.1, rel: 0.1, size: -3 }] }))).toBe("It also moved 0.1 s after.");
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Together with Q, R: which of them came first cannot be told.");
   });
   it("never says that one did it", () => {

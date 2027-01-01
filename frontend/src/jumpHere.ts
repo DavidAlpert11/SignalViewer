@@ -41,7 +41,7 @@ export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
 /** When it moved, beside the jump. */
 export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
   const s = n3(Math.abs(x.rel), lang);
-  return x.group === "before" ? t("whRelBefore", { s }) : x.group === "after" ? t("whRelAfter", { s }) : x.group === "with" ? t("whRelWith") : x.why === "clock" ? "" : t("whRelNear", { s });
+  return x.group === "before" ? t("whRelBefore", { s }) : x.group === "after" ? t("whRelAfter", { s }) : x.group === "with" ? t("whRelWith", { s: n3(Math.max(Math.abs(x.relLo), Math.abs(x.relHi)), lang) }) : x.why === "clock" ? "" : t("whRelNear", { s });
 }
 
 /** Why its place cannot be told: said of whichever of the two times is known the worst. */
@@ -58,9 +58,14 @@ export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string
 export function countSaid(t: T, x: JumpCandidate): string {
   const { k, n, without, said } = x.count;
   if (said === "one" || n < 2) return "";
-  const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said], { k, n });
+  if (!k) return "";                                     // (before none of them: where it stands says it, and "never without one" would contradict it)
+  const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
   return `${head}; ${without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}`;
 }
+
+/** What else the same signal did near the jump (its way back after a rise): not hidden behind the one it is listed by. */
+export const alsoSaid = (t: T, lang: Lang, x: JumpCandidate): string => (x.also.length
+  ? t("whAlso", { list: x.also.map((a) => t(a.rel < 0 ? "whRelBefore" : "whRelAfter", { s: n3(Math.abs(a.rel), lang) })).join(", ") }) : "");
 
 /** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying). */
 export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length && (x.group === "before" || x.group === "after") ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");

@@ -495,6 +495,8 @@ def _jumped(name: str, j: Dict[str, Any]) -> str:
 def _counted(c: Dict[str, Any]) -> str:
     if c["n"] < 2:
         return "-"
+    if not c["k"]:
+        return "-"
     tail = {"more": ", more often than chance", "every": ", more often than chance", "steady": ", but both repeat by themselves: cannot tell"}.get(c["said"], "")
     return f"{c['k']} of {c['n']}{tail}; {c['without'] or 'never'} without" + (" one" if not c["without"] else "")
 
@@ -508,6 +510,7 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
     if not jump:
         out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
+                    "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
                     "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here."}[inv["none"]])
         if inv.get("nearest") is not None:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
@@ -518,14 +521,15 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     if jump["cameBack"]:
         out.append(f"It came back to the level it had before {_t(jump['cameBack']['t'])}.")
     lk = inv["looked"]
-    out.append(f"Looked from {tsec(lk['from'])} to {tsec(lk['to'])} s." + (f" The recording begins only {_num(lk['seconds'])} s before the jump." if lk["cut"] else ""))
+    out.append(f"Looked from {tsec(lk['from'])} to {tsec(lk['to'])} s." + (f" {name} itself begins only {_num(jump['t'] - lk['begins'])} s before its jump: what is usual for it is hardly known." if lk["cut"] else ""))
     if inv["made"]:
         out += ["", f"What {name} is made of - each put back to what it was, and the rest worked out again:"]
         out += [f"  {x['name']}: " + ("cannot be worked out" if x["share"] is None else f"{100 * x['share']:.0f} % of the jump") for x in inv["made"]["inputs"]]
     def note(g: str, x: Dict[str, Any]) -> str:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
-        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
+        also = ", ".join(f"{abs(y['rel']):.3g} s {'before' if y['rel'] < 0 else 'after'}" for y in x["also"])
+        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
     for g, head in moved:
         out += ["", f"{head} ({len(inv[g])}):"]
@@ -534,7 +538,8 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     out.append("")
     if moved:
         if inv["others"]["n"] < 2:
-            out.append(f"This is its only jump like this here, so what moved before it may be chance (in {100 * inv['others']['byChance']:.0f} % of moments some one of these signals had just moved).")
+            out.append(f"This is its only jump like this here, so what moved before it may be chance."
+                       + (f" And it is not rare: at {100 * inv['others']['byChance']:.0f} % of all times some one of these signals had moved in the {_num(lk['seconds'])} s before." if inv["others"]["byChance"] >= .1 else ""))
         out.append(CAVEAT_ABOUT)
     else:
         out.append("No other signal moved in this time.")
