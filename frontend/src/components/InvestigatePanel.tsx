@@ -7,6 +7,7 @@ import { Icon } from "../icons";
 import { openMenu } from "./Overlays";
 import ExprInput, { type SigOption } from "./ExprInput";
 import WhatChanged from "./WhatChanged";
+import WhyHere from "./WhyHere";
 import { wantsCases, wantsMatrix } from "../fewer";
 import WhereParted from "./WhereParted";
 import { askReady, openWhatChanged, record, restoreView } from "../investigation";
@@ -104,7 +105,7 @@ export default function InvestigatePanel() {
   const cases = useApp(wantsCases), matrix = useApp(wantsMatrix);
   const main = <>
     {/* IV6: each opening starts the answer again (a case opened again runs again) */}
-    {whatChanged && <WhatChanged key={`wc${ask}`} />}
+    {whatChanged && (whatChanged.about ? <WhyHere key={`wh${ask}`} /> : <WhatChanged key={`wc${ask}`} />)}
     {parted && <WhereParted key={`pv${ask}`} />}
     {/* how to start: what to do first, in words, while no answer is shown */}
     {!shown && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}

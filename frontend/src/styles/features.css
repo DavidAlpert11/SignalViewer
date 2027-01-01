@@ -394,6 +394,15 @@ table.vals.cp-table th, table.vals.cp-table td { width: auto; white-space: nowra
 .ov-show { font-size: var(--fs-xs); padding: 2px 12px; align-self: flex-start; }
 
 /* Q130-Q133: clusters of changes */
+/* why did this jump here (WhyHere.tsx) */
+.wh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.wh-group h4, .wh-made h4 { margin: 0 0 var(--sp-0_5); }
+.wh-row { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-1_5); align-items: baseline; font-size: var(--fs-s); }
+.wh-row > p { grid-column: 1 / -1; margin: 0; }
+.wh-rel { white-space: nowrap; }
+.wh-section > p { margin: 0; }
+.wh-again, .wh-back { align-self: flex-start; }
+.wh-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .wc-clusters { gap: var(--sp-1); }
 .wc-cluster { border-inline-start: 2px solid var(--line); padding-inline-start: 4px; }
 .wc-cluster.open { border-inline-start-color: var(--amber); }

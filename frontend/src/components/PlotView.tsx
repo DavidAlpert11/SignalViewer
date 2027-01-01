@@ -12,6 +12,7 @@ import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canAddNextTo, canSpan, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
+import { openWhyHere } from "../investigation";
 import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMarks, pickPath, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
@@ -399,8 +400,11 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     if (ids) { openMenu(e, multiItems(ids)); return; }
     const at = (e.nativeEvent as MouseEvent & { svTime?: number }).svTime;
     // no span yet: the ⋯ menu's teaching row is left out here - the moment's "Second cursor here" is that step
-    const spanAll = onTimeAxis(plot) ? spanMenuItems(plot.id, (e.nativeEvent as MouseEvent & { svSig?: string }).svSig) : [];
+    const { svSig, svLane, svView } = e.nativeEvent as MouseEvent & { svSig?: string; svLane?: string; svView?: number };
+    const spanAll = onTimeAxis(plot) ? spanMenuItems(plot.id, svSig, at) : [];
     const hasSpan = spanAll.some((x) => x.heading);
+    // *Why did this jump here?*: on a line (or a state's lane), at the moment pointed at - the span's own row asks about the span, when the pointer is in it
+    const line = svSig ?? svLane;
     const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
       heading(t("mnAtHead", { t: momentText(at, lang) })),
@@ -409,6 +413,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, dual: true, t1: c.t1 ?? at, t2: at, active: 2 } });
       } },
+      ...(line && onTimeAxis(plot) && !spanAll.some((x) => x.cmd === "span-why") ? [{ cmd: "span-why", label: `? ${t("whAsk", { name: signalName(runs, line, false) })}`,
+        title: t("whAskHint"), run: () => openWhyHere(line, { at, view: svView ?? 0 }) }] : []),
       // NC-5: a note at this moment, whatever the cursors are around (the span's own note is above, by its own name)
       { cmd: "before-after", label: t("baHere"), run: () => beforeAfter({ a: at, b: at }) },
       { cmd: "note", label: t("ctxNoteHere"), run: () => { void actions.addNoteAtCursor(at); } },

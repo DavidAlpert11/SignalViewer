@@ -17,6 +17,7 @@ from app.reportparts_base import S
 from app.reportparts_investigate import answer_sentence, between, change_said, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
+from svcore.jump_here import GROUPS, Asked, why_here
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
 
 from . import Recording, explore
@@ -352,6 +353,8 @@ def changed(a) -> Tuple[int, Dict[str, Any], List[str]]:
         raise RequestError(f"{a.t0:g} .. {a.t1:g} s is outside {recs[0].name}, which runs from {tsec(got[0])} to {tsec(got[1])} s: "
                            "put --from / --to inside it.")
     sigs = [f"{rid}/{n}" for n in _names(recs, a.signals)]
+    if a.about:
+        return _about(a, st, recs[0], sigs)
     other = [recs[1]._id] if a.compare else []
     req = ChangedRequest(a=a.t0, b=a.t1, sigs=sigs, runs=[] if sigs else [rid], recording=[rid], compare=other,
                          align="state" if a.state else "start", state=a.state)
@@ -436,4 +439,120 @@ def changed_lines(inv: Dict[str, Any]) -> List[str]:
     nodata = [x["name"] for x in inv["items"] if x["status"] == "nodata"]
     if nodata:
         out.append(f"No samples around the moment ({len(nodata)}): {', '.join(nodata)}")
+    return out
+
+
+# ------------------------------------------------------------------ changed --about NAME
+CAVEAT_ABOUT = "Before is not because: something not recorded may have moved both."
+GROUP_HEADS = (("before", "Moved before it"), ("with", "Moved with it"), ("cannotTell", "Which came first cannot be told"), ("after", "Moved after it"))
+
+
+def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str, Any], List[str]]:
+    """Why did this signal jump here (svcore/jump_here.py, as the app's /api/jumphere). Exit 3: there is no jump of it between --from and --to."""
+    if a.compare or a.state:
+        raise RequestError("--about asks about one signal of one recording: leave --compare and --state out.")
+    if a.t1 <= a.t0:
+        raise RequestError("--to has to be later than --from.")
+    got = _names([rec], a.about)
+    if len(got) != 1:
+        raise RequestError(f"--about takes one signal; {a.about!r} is {len(got)} of them.")
+    sid = f"{rec._id}/{got[0]}"
+    res = why_here(st._source(), Asked(sid, a.t0, a.t1, sigs=sigs, runs=[] if sigs else [rec._id]))
+    rows = []
+    jump = res["jump"]
+    if jump:
+        rows.append(vd.row(f"jumped · {got[0]}", vd.FAIL, run=rec.name, signal=got[0], kind="changed", measured=jump["size"], at=jump["t"], rule="stays where it was"))
+    for g in GROUPS:
+        for x in res[g]:
+            rows.append(vd.row(f"moved · {x['name']}", vd.FAIL, run=rec.name, signal=x["name"], kind="changed", measured=x["change"]["size"], at=x["change"]["t"],
+                               rule=f"{dict(GROUP_HEADS)[g].lower()} ({got[0]})"))
+    settings = {"from": a.t0, "to": a.t1, "about": got[0], "signals": a.signals}
+    command = _command("changed", [a.file], {"--from": a.t0, "--to": a.t1, "--about": got[0], "--signals": a.signals})
+    inv = {"file": a.file, "name": rec.name, "from": a.t0, "to": a.t1, **{k: _bare(v) for k, v in res.items()}}
+    doc = _doc("jumped", [a.file], rows, settings, command, inv)
+    doc["investigation"]["caveat"] = CAVEAT_ABOUT
+    return (0 if jump else 3), doc, about_lines(doc["investigation"])
+
+
+def _bare(v: Any) -> Any:
+    """Without the run ids, which mean nothing outside this call."""
+    if isinstance(v, dict):
+        return {k: _bare(x) for k, x in v.items() if k != "id"}
+    return [_bare(x) for x in v] if isinstance(v, list) else v
+
+
+def _when_moved(c: Dict[str, Any]) -> str:
+    return _t(c["t"]) if c["why"] == "sample" and c["hi"] - c["lo"] < 0.05 else f"{tsec(c['lo'])} .. {tsec(c['hi'])} s"
+
+
+def _jumped(name: str, j: Dict[str, Any]) -> str:
+    how = {"step": f"{name} jumped by {_num(j['size'])} at {_t(j['t'])}", "ramp": f"{name} moved by {_num(j['size'])} in {_num(j['rise'])} s, from {_t(j['t'])}",
+           "state": f"{name} went from {_num(j['before'])} to {_num(j['after'])} at {_t(j['t'])}",
+           "spike": f"A spike of {j['samples']} sample{'s' if j['samples'] != 1 else ''} in {name}, {_num(j['size'])} high, at {_t(j['t'])}"}
+    return how[j["kind"]] + ("" if j["why"] == "sample" else f" (known only to be between {tsec(j['lo'])} and {tsec(j['hi'])} s)")
+
+
+def _counted(c: Dict[str, Any]) -> str:
+    if c["n"] < 2:
+        return "-"
+    if not c["k"]:
+        return "-"
+    tail = {"more": ", more often than chance", "every": ", more often than chance", "steady": ", but both repeat by themselves: cannot tell"}.get(c["said"], "")
+    return f"{c['k']} of {c['n']}{tail}; {c['without'] or 'never'} without" + (" one" if not c["without"] else "")
+
+
+WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "noise": "noise or a slow rise hides when it began", "clock": "another file, its clock may differ",
+           "smoothed": "may be the signal itself, smoothed"}
+
+
+def about_lines(inv: Dict[str, Any]) -> List[str]:
+    name, jump = inv["about"]["name"], inv["jump"]
+    out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
+    if not jump:
+        out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
+                    "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
+                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here."}[inv["none"]])
+        if inv.get("nearest") is not None:
+            out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
+        return out
+    out.append(_jumped(name, jump) + ".")
+    if jump["drift"]:
+        out.append(f"It had been drifting since {_t(jump['drift']['from'])}, by {_num(jump['drift']['by'])}, before it jumped.")
+    if jump["cameBack"]:
+        out.append(f"It came back to the level it had before {_t(jump['cameBack']['t'])}.")
+    lk = inv["looked"]
+    out.append(f"Looked from {tsec(lk['from'])} to {tsec(lk['to'])} s." + (f" The recording of {name} begins {_num(jump['t'] - lk['begins'])} s before its jump: what it did earlier is not known." if lk["cut"] else ""))
+    if inv["made"]:
+        out += ["", f"What {name} is made of - each put back to what it was, and the rest worked out again:"]
+        out += [f"  {x['name']}: " + ("cannot be worked out" if x["share"] is None else f"{100 * x['share']:.0f} % of the jump") for x in inv["made"]["inputs"]]
+    def note(g: str, x: Dict[str, Any]) -> str:
+        # said of whichever of the two times is known the worst
+        whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
+        beside = lambda y: {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")  # noqa: E731
+        also = ", ".join(f"by {_num(y['size'])} {beside(y)}" for y in x["also"]) if x["why"] != "clock" else ""
+        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
+    moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
+    for g, head in moved:
+        out += ["", f"{head} ({len(inv[g])}):"]
+        rows = [[x["name"], _when_moved(x["change"]), f"{x['rel']:+.3g} s" if x["why"] != "clock" else "-", _num(x["change"]["size"]), _counted(x["count"]), note(g, x)] for x in inv[g]]
+        out += _table(["signal", "moved at", "from the jump", "by", "before its jumps", "note"], rows)
+    out.append("")
+    if moved:
+        if inv["others"]["n"] < 2:
+            out.append(f"This is its only jump like this here, so what moved before it may be chance."
+                       + (f" And it is not rare: at {100 * inv['others']['byChance']:.0f} % of all times some one of these signals had moved in the {_num(lk['seconds'])} s before." if inv["others"]["byChance"] >= .1 else ""))
+        out.append(CAVEAT_ABOUT)
+    else:
+        out.append("No other signal moved in this time.")
+    out += [f"Changes all the time, says nothing: {x['name']} ({x['n']} times in {_num(x['seconds'])} s)" for x in inv["busy"]]
+    for how, said in (("recipe", f"Left out, made from {name}"), ("smoothed", f"Left out, looks like {name} itself, smoothed")):
+        xs = [x["name"] for x in inv["madeFrom"] if x["how"] == how]
+        if xs:
+            out.append(f"{said}: {', '.join(xs)}")
+    out.append(f"Did not move: {inv['still']} signals.")
+    if inv["noData"]:
+        out.append(f"Could not be read: {', '.join(inv['noData'])}")
+    o = inv["others"]
+    if o["n"] > 1:
+        out.append(f"Its {o['n']} jumps like this one: {', '.join(tsec(x['t']) for x in o['jumps'][:20])}{', ...' if o['n'] > 20 else ''} s" + (f" (and {o['against']} the other way)" if o["against"] else ""))
     return out

@@ -33,6 +33,16 @@ export function openWhatChanged(span: { a: number; b: number }, o: { init?: WcSe
     caseOpen: o.caseId ?? null, caseFresh: null, wcAsk: useApp.getState().wcAsk + 1 });
 }
 
+/** *Why did this jump here?*: What changed told which signal it is about (WhyHere.tsx). `at`: a moment pointed at on the line - the stretch round it is a
+ *  thirtieth of the view on each side; without it, the stretch between the cursors. The cursors stand on the stretch: drag them to ask about another. */
+export function openWhyHere(about: string, q: { span: { a: number; b: number } } | { at: number; view: number }) {
+  const half = "view" in q ? Math.max(q.view / 30, 1e-9) : 0;
+  const span = "span" in q ? q.span : { a: q.at - half, b: q.at + half };
+  openWhatChanged(span);
+  useApp.setState((s) => ({ whatChanged: { ...span, about, ...("at" in q ? { at: q.at } : {}) },
+    cursor: { ...s.cursor, on: true, dual: true, t1: span.a, t2: span.b } }));
+}
+
 /** IV5: What changed's mode *where two runs parted*, with these settings (parted.ts; compareRuns.ts opens it with its
  *  defaults or with A and B named); IV6: `caseId` - that case is reopened. */
 export function openParted(c: PartedCase, caseId?: string) {

@@ -176,6 +176,22 @@ flight. Nothing is copied; each file keeps its own rate.
 - **The stretches of a condition** (click its name): a table of them under the list (sort, click to go
   there), **Together in a new tab** - all of them on top of each other from their start, end or peak -
   and **What differs inside**: the signals that are most different inside the stretches than outside.
+- **Why did this signal jump here?** Right-click a line at its jump -> *Why did Roll jump here?* (with two cursors on:
+  about the stretch between them). The answer is about that line and no other: its jump - how much, when, and within what;
+  a drift before it, or a level it came back to - or *There is no jump here*, or only a slow climb that begins there. Then the signals that **moved before it**,
+  **with it** and **after it**, each with its time. A signal recorded slowly, noise, a slow rise or a gap hide when a change
+  began; when the two times overlap it stands under *Which came first cannot be told*, with the reason. What changes
+  all the time, and what is made from the signal itself, is said apart.
+  Its other changes beside the jump (the way back after a rise) are said under it, each with how much and when.
+  Under each one: before how many of the signal's jumps in this recording it moved, and how often it moved with no jump
+  after. *More often than chance* is said from three jumps on, and only when it is so (never where most of the other signals
+  moved before those jumps too, unless the jump came last of all each time); of one jump the app says that it may be chance.
+  A log that is written only when it changes (a flight mode, an error code) can be asked about like any other signal; an entry
+  written in the very sample of the jump stands *with* it. Press another jump to ask about it. The two cursors stand on the stretch: move them and press *Ask about ...
+  instead*. For a signal you made, *What it is made of* says how much of the jump comes from each of its signals: each one is put back to what it was
+  and the rest is worked out again.
+  *Before* is not *because*: something that was not recorded may have moved both. Only jumps are looked at here (a level, a
+  state, a spike): a signal that began to shake or to climb slowly is found by *What changed?*, below.
 - **What changed first?** Right-click the plot with two cursors (or its ⋯) -> *What changed?*: every signal of the
   event's recording in the order it left its usual range around the span - candidates, not causes - and the lag
   between any two of them. It looks at **one recording at a time**: *Which recording* lists the open ones, the one the
