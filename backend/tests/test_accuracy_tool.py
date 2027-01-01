@@ -56,3 +56,19 @@ def test_results_are_added_under_the_heading_and_earlier_ones_stay(tmp_path):
         accuracy.write_results(accuracy.markdown({"14": ("NOT BUILT", [], 0.0)}, f"run {n}"), str(doc))
     text = doc.read_text(encoding="utf-8")
     assert "None yet" not in text and text.index("### run 1") < text.index("### run 2") and text.startswith("# x\n\n## Results\n")
+
+
+def test_a_quick_run_of_row_16_fails_only_by_more_than_chance_and_the_real_one_by_its_limit():
+    import types
+
+    import accuracy_why
+    quick, real = types.SimpleNamespace(quick=True), types.SimpleNamespace(quick=False)
+    assert accuracy_why._holds(quick, [True] * 14 + [False], .95) and not accuracy_why._holds(real, [True] * 14 + [False], .95)
+    assert not accuracy_why._holds(quick, [True] * 10 + [False] * 5, .95)
+    assert accuracy_why._holds(real, [True] * 95 + [False] * 5, .95) and not accuracy_why._holds(real, [True] * 94 + [False] * 6, .95)
+
+
+def test_land_says_a_wrong_test_path_before_it_merges():
+    import land
+    assert land.missing("tests/test_nope.py tests/test_layers.py::test_x") == ["tests/test_nope.py"]
+    assert land.missing("../tests/e2e/test_features.py tests/test_layers.py") == []

@@ -4,6 +4,7 @@ Written and committed before svcore/jump_here.py was run on any of it (the limit
 parts 2 and 3, each with its rates, phases and noise drawn anew). A world knows when each of its signals truly changed; `judge` says of an
 answer what in it is false, what was found, and whether it is the answer the senior wrote for that case (`want`).
 """
+import math
 import os
 import time
 import re
@@ -588,6 +589,15 @@ def unused_seeds(doc):
     return max(NEXT, max(used, default=0) + 100_000)
 
 
+def _holds(ctx, rights, limit):
+    """The limit, as it is written. A quick run has a few answers of each case: there a miss counts only when so many would hardly come (1 in 100) at the
+    limit itself - one miss of 15 says nothing of 95 %."""
+    n, k = len(rights), int(sum(rights))
+    if not ctx.quick:
+        return k >= limit * n
+    return sum(math.comb(n, i) * limit ** i * (1 - limit) ** (n - i) for i in range(k + 1)) > .01
+
+
 def row(ctx, Check, only=None):
     import accuracy
     base = TUNING // 2 if ctx.quick else unused_seeds(accuracy.DOC)
@@ -610,7 +620,7 @@ def row(ctx, Check, only=None):
         out.append(Check(f"{n}: a false answer", f"{100 * len(wrong) / len(rows):.2f} % ({len(wrong)} of {len(rows)})" + (f"; P was told: {said}" if said else "") + (f"; with no allowance for a soft beginning {100 * strictly / len(rows):.2f} %" if n in more.WORLDS else ""), "1 %",
                          len(wrong) <= .01 * len(rows), f"answer {wrong[0][0]}: {'; '.join(wrong[0][1][:3])}" if wrong else ""))
         if right:
-            out.append(Check(f"{n}: the answer the senior wrote", f"{100 * sum(right) / len(right):.1f} %", "95 %", sum(right) >= .95 * len(right)))
+            out.append(Check(f"{n}: the answer the senior wrote", f"{100 * sum(right) / len(right):.1f} %", "95 %", _holds(ctx, right, .95)))
         for _i, _b, g, *_ in rows:
             for k, v in g.items():
                 key = f"{k}, {n}" if n.startswith(SHAPED) and k == "the true predecessor" else k
@@ -624,7 +634,7 @@ def row(ctx, Check, only=None):
             out.append(Check(f"found: {k}", f"{100 * np.mean(all_):.1f} % of {len(all_)}", "- (told, no limit was set)", True))
         else:
             out.append(Check(f"found: {k}", f"{100 * np.mean(all_):.1f} % of {len(all_)}; the worst case {100 * np.mean(by[worst]):.1f} % of {len(by[worst])} ({worst})",
-                             f"{limit:.0%}, each case", np.mean(by[worst]) >= limit))
+                             f"{limit:.0%}, each case" + (" (a quick run: too few to judge closely)" if ctx.quick else ""), _holds(ctx, by[worst], limit)))
     if not only:
         # the least of three: a machine shared with others is slower by what they do
         times, rights = zip(*(speed(ctx.app) for _ in range(3)))

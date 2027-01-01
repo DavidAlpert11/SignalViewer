@@ -64,6 +64,12 @@ Written 2027-01-01, after the second reading of the work (by another than its bu
 - **The shipped recordings:** 12 questions more about event logs (`backend/tests/test_why_here_real.py`), their answers read from the raw values.
 - **The seeds:** tuned from 8,000,000; scored once, from 9,000,000. A kind that misses there stays a miss.
 
+### Row 16, when did it begin
+
+Written 2027-01-01, before the mend, after the trial of the picture (*the spread*) found an order where the data has none. **Ten worlds more**, each false at most 1 %: signals worked out of each other in one step of one loop, smooth starts at one moment,
+a copy with a slow error, one still settling, a central difference beside its source, a leap and its way back, a burst, a phase and the ramp it starts, the tick of a last digit, all that begins with the recording.
+With them what must still be found, and how much *cannot tell* may grow. The worlds, what is false in each, today's numbers and the limits, as they will be judged: [`reviews/2_0/why_times_adi.md`](reviews/2_0/why_times_adi.md).
+
 ## Results
 
 ### 2026-12-31, commit 091dec9, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 8.1 at the start, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
