@@ -682,7 +682,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
-LIKE = .13              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
+LIKE = .07              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
 LIKE_MOST = .25
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
@@ -863,6 +863,9 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
                 hi = float(at_[sure[0]])
             while (h := int(np.searchsorted(at_, hi - .01 * f.dt))) < len(at_) - 1 and off[h] < 1.5 * f.noise:
                 hi = float(at_[h + 1])
+            # (and the likeliest is a sample that has left: of two as likely, not the one that still stands)
+            moved = np.flatnonzero((off >= 1.5 * f.noise) & (at_ >= start - .01 * f.dt))
+            start = min(hi, float(at_[moved[0]])) if len(moved) else start
         d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, rough)
         if d and not lo - 1e-9 <= float(t[d]) - lines.t0 <= hi + 1e-9:
             i, start = d, float(t[d]) - lines.t0

@@ -1,0 +1,176 @@
+"""When did it begin: no order where the data has none (docs/dev/reviews/2_0/why_times_adi.md). One test for each cause that was found, on the smallest signals that show
+it, and the ten worlds themselves on a few seeds of tuning (the judge, with its limits, is tools/accuracy_why.py)."""
+import os
+import sys
+
+import numpy as np
+import pytest
+
+from svcore import jump_here as H
+from svcore import jumps as J
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
+import accuracy_why_times as W  # noqa: E402
+
+DT = .1
+T = np.arange(1200) * DT
+K = 600                                                                   # the sample at which it happens: 60 s
+
+
+def ask(sig, a, b, at=None, states=()):
+    found = {n: J.find(T, y, n in states, max(1.0, (b - a) / 2)) for n, y in sig.items()}
+    s = found.pop("S")
+    return H.answer(H.Asked("S", a, b, at), "S", s, found, {n: n for n in found}, {n: 0 for n in sig}, [])
+
+
+def stands(r):
+    return {x["name"]: (g, x) for g in H.GROUPS for x in r[g]}
+
+
+def fit_at(y, k=K, near=3):
+    """The jump seen nearest to sample k."""
+    f = J.find(T, y)
+    return f.fit(min((q for q in range(len(f)) if f.fit(q)), key=lambda q: abs(f.fit(q).t - T[k])))
+
+
+def after(k=K):
+    return np.maximum(np.arange(len(T)) - k, 0)
+
+
+def test_one_sample_apart_is_with_and_that_it_was_seen_earlier_is_said():
+    n = np.arange(len(T))
+    for early, want, said in ((1, "with", True), (0, "with", False), (2, "before", False)):
+        g, x = stands(ask({"S": 7.0 * (n >= K), "P": 10.0 * (n >= K - early)}, 59, 61))["P"]
+        assert (g, x["earlier"]) == (want, said), early
+    g, x = stands(ask({"S": 7.0 * (n >= K), "P": 10.0 * (n >= K + 1)}, 59, 61))["P"]
+    assert g == "with" and not x["earlier"]
+
+
+def test_wide_bands_that_only_touch_are_an_order():
+    a, b = (J.Jump(t, lo, hi, "ramp", 1, 0, 1, .3, "noise") for t, lo, hi in ((59.9, 59.6, 60.0), (60.1, 60.0, 60.4)))
+    assert H.order(a, b, DT, DT)[0] == "before" and H.order(b, a, DT, DT)[0] == "after"
+
+
+def test_one_sample_before_each_of_three_is_counted_and_is_more_than_chance():
+    n = np.arange(len(T))
+    def up(ks):
+        return sum(5.0 * ((n >= k) & (n < k + 30)) for k in ks)
+    r = ask({"S": up((200, 600, 1000)), "P": up((199, 599, 999))}, 59.5, 60.5)
+    x = stands(r)["P"][1]
+    assert x["group"] == "with" and x["count"]["k"] == x["count"]["n"] == 3 and x["count"]["more"]
+
+
+def test_what_follows_a_leap_is_not_its_way_back():
+    """(imu.acc_z: -9.78, then -55.95 for one sample, -9.21, -9.23: the 0.02 that came after was told as 46.7)"""
+    y = np.where(after() > 0, -9.2 - .02 * np.minimum(after(), 20), -9.78)
+    y[K] = -55.95
+    f = J.find(T, y)
+    told = [x for x in map(f.fit, range(len(f))) if x]
+    assert [x.kind for x in told if abs(x.size) > 1] == ["spike"]
+    r = ask({"S": y, "P": 15.0 * (np.arange(len(T)) >= K)}, 59.6, 60.7, at=60.1)
+    assert r["jump"]["kind"] == "spike" and r["jump"]["t"] == pytest.approx(60) and stands(r)["P"][0] == "with"
+
+
+def test_a_leap_that_comes_at_every_command_is_no_noise():
+    y = .589 + np.zeros(len(T))
+    for k in range(100, 1200, 100):
+        y[k] += .084
+    f = J.find(T, y)
+    assert sum(bool(f.fit(q)) for q in range(len(f))) == 11
+
+
+def test_the_way_back_of_a_kick_that_was_held_a_moment_is_told_with_the_kick():
+    """(an actuator at its end for a few samples, and then back and over: everything that moved with it seemed to come before)"""
+    a = after() - 5
+    y = np.where(np.arange(len(T)) < K, 0, np.where(a < 0, -60, -60 + 95 * (1 - np.exp(-np.maximum(a, 0) / 4))))
+    r = ask({"S": y, "P": 10.0 * (np.arange(len(T)) >= K)}, 59.5, 61, at=60.6)
+    assert r["jump"]["t"] == pytest.approx(60) and stands(r)["P"][0] == "with"
+
+
+def test_a_signal_that_still_settles_leaves_in_the_sample_it_leaves():
+    """(nav.q: the best start was 6.00 and its own band 5.86 .. 5.88)"""
+    u = np.where((np.arange(len(T)) >= K - 80) & (np.arange(len(T)) < K), 5.0, 0)
+    y = np.round(W.lag(u, .07), 6)
+    x = fit_at(y)
+    assert x.lo <= T[K] <= x.hi and x.hi - x.lo <= 3.1 * DT
+    assert not W.outside_its_own(T, y, 59, 61)
+
+
+def test_a_slow_error_is_not_the_beginning():
+    """(ins.vel.d is 6dof.vel.d with an error that wanders: 8.1 .. 11.0, and truly 12.9)"""
+    x = 10 * W.soft(T, 60, 0, 1.5)
+    e = .4 * np.sin(2 * np.pi * T / 11 + 1) + np.random.default_rng(3).normal(0, .03, len(T))
+    for y in (x, x + e):
+        f = fit_at(np.round(y, 3))
+        assert f.lo <= 60 <= f.hi, (f.lo, f.t, f.hi)
+    assert stands(ask({"S": np.round(x, 3), "P": np.round(x + e, 3)}, 59.5, 60.6))["P"][0] in ("with", "cannotTell")
+
+
+@pytest.mark.parametrize("power", (1, 2, 3, 0))
+def test_a_soft_start_in_noise_stays_in_its_band(power):
+    """(the line through it begins later than it did: 2 of 5 bands left it out)"""
+    out = 0
+    for seed in range(30):
+        y = 10 * W.soft(T, 60, power, 1.6) + np.random.default_rng(seed).normal(0, .3, len(T))
+        x = fit_at(y)
+        out += not x.lo - 1e-9 <= 60 <= x.hi + 1e-9
+    assert out <= 1
+
+
+def test_what_begins_under_its_last_digit_began_earlier_than_it_is_seen():
+    """(the cosine of a pitch, written to 1e-6: it was ordered after the limiter that moved later)"""
+    y = np.round(.97 - .001 * np.minimum(after() * DT / 2, 1) ** 4, 6)
+    x = fit_at(y)
+    assert x.lo <= 60 < x.hi
+
+
+def test_the_axes_of_a_burst_have_no_order():
+    r = np.random.default_rng(5)
+    more = 1 + 11 * ((np.arange(len(T)) >= K) & (np.arange(len(T)) < K + 50))
+    y = {n: r.normal(0, 1, len(T)) * more for n in "SPQ"}
+    top = float(T[K + int(np.argmax(np.abs(y["S"][K:K + 50])))])
+    got = ask(y, top - .4, top + .4, at=top)
+    assert not got["before"] and not got["after"]
+
+
+@pytest.mark.parametrize("q", (.5, .25, .1))
+def test_the_tick_of_a_coarse_last_digit_is_no_value_that_is_set(q):
+    creeps = np.round(np.arange(len(T)) / 130 + .4) * q + 20
+    tick = int(np.flatnonzero(np.diff(creeps))[4]) + 1
+    r = ask({"S": 2.0 * (np.arange(len(T)) >= tick + 3), "P": creeps}, T[tick] - .5, T[tick] + 1, states=("S",))
+    assert r["jump"] and "P" not in stands(r)
+    # ... and a value that is set in steps of ten is one
+    r = ask({"S": 2.0 * (np.arange(len(T)) >= tick + 3), "P": np.round(np.arange(len(T)) / 130 + .4) * 10}, T[tick] - .5, T[tick] + 1, states=("S",))
+    assert "P" in stands(r)
+
+
+def test_what_begins_with_the_recording_has_no_beginning_to_order_by():
+    p, s = 10 * W.soft(T, .1, 1, 4), 10 * W.soft(T, .1, 3, 4)
+    for a, b in ((s, p), (p, s)):
+        r = ask({"S": a, "P": b}, 1.5, 3.5, at=2.5)
+        assert not r["before"] and not r["after"]
+
+
+def test_a_rise_is_pointed_at_anywhere_along_it():
+    y = 100 * np.clip((T - 40) / 30, 0, 1)
+    p = 5.0 * (T >= 39)
+    r = ask({"S": y, "P": p, "Late": 5.0 * (T >= 54.5)}, 54, 56, at=55)
+    assert r["jump"]["t"] == pytest.approx(40, abs=.2) and r["looked"]["ago"] == pytest.approx(14, abs=.2)
+    # the list ends where the jump surely had begun, and looks back from there: what moved under the pointer is no answer to why it began
+    assert r["looked"]["to"] == r["jump"]["hi"] and stands(r)["P"][0] == "before" and "Late" not in stands(r)
+    # a step on the long way up is still the one that is pointed at, and between two cursors only what began there is asked about
+    assert ask({"S": y + 20 * (T >= 55), "P": p}, 54, 56, at=55)["jump"]["t"] == pytest.approx(55, abs=.1)
+    assert ask({"S": y, "P": p}, 54, 56)["none"] == "none"
+    assert ask({"S": y, "P": p}, 79, 81, at=80)["none"] == "none"
+
+
+@pytest.mark.parametrize("name", list(W.FALSE))
+def test_the_worlds_on_a_few_seeds(name):
+    wrong = []
+    for i in range(8):
+        w = W.FALSE[name](np.random.default_rng([11, i]))
+        f = {n: J.find(t, y, n in w.states, max(1.0, (w.b - w.a) / 2)) for n, (t, y) in w.sig.items()}
+        s = f.pop("S")
+        ans = H.answer(H.Asked("S", w.a, w.b, w.pointed), "S", s, f, {n: n for n in f}, {n: 0 for n in w.sig}, [])
+        wrong += W.judge(w, ans)[0]
+    assert len(wrong) <= 1, wrong
