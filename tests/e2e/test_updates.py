@@ -23,6 +23,7 @@ import urllib.request
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import start_app  # noqa: E402
 from test_features import frames  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 KIND = "windows-x64-installer"
@@ -46,8 +47,7 @@ def _start(tmp_path, browser, home_files=None, lang="en-US", setup=None, **extra
     port = _free_port()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SV_UPDATES", "SV_NO_UPDATES", "SV_OFFLINE"))}
     env.update(HOME=str(home), USERPROFILE=str(home), **extra_env)
-    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "run.py"), "--port", str(port), "--no-open"],
-                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = start_app(port, env)
     ctx = None
     try:
         url = f"http://127.0.0.1:{port}"
