@@ -23,7 +23,9 @@ const FAR = 50_000;                                  // m: a track larger than t
 export function throughLines(cz: C, behind: boolean): Lines | null {
   const c = new cz.PolylineCollection(), own = c as unknown as { _opaqueRS?: unknown }, { RenderState } = cz as unknown as { RenderState?: { fromCache?: (s: object) => unknown } };
   if (!("_opaqueRS" in own) || !RenderState?.fromCache) { c.destroy(); return null; }
-  own._opaqueRS = RenderState.fromCache({ depthMask: false, blending: cz.BlendingState.ALPHA_BLEND, depthTest: { enabled: true, func: behind ? cz.DepthFunction.GREATER : cz.DepthFunction.ALWAYS } });
+  const ours = RenderState.fromCache({ depthMask: false, blending: cz.BlendingState.ALPHA_BLEND, depthTest: { enabled: true, func: behind ? cz.DepthFunction.GREATER : cz.DepthFunction.ALWAYS } });
+  own._opaqueRS = ours;
+  if (own._opaqueRS !== ours) { c.destroy(); return null; }
   return c;
 }
 

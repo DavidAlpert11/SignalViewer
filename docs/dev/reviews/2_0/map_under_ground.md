@@ -95,3 +95,33 @@ The rule was set on the places of set a, committed (9654174ed), and then run onc
 **What changed in the rule (set on a and b together):** the depth has to last one spacing and is no longer forgiven for lasting longer (that is where the
 17.5 m came from); at least 1.4 times what is not known, 0.95 + 0.2 ln(places passed), at most 1.8. Tried and left: what the rest of a drive is off by,
 as a measure of the ground there - it took as many true ones as false ones.
+
+## Set c, run once (2027-01-01; the rule of ab017a102)
+
+| row | 139 m | 557 m | 3711 m | all |
+|---|---|---|---|---|
+| A | 10 of 270 (3.7 %) | 2 of 270 (0.7 %) | 0 of 270 (0.0 %) | 12 of 810 (1.5 %) |
+| B | 0 of 270 (0.0 %) | 2 of 270 (0.7 %) | 0 of 270 (0.0 %) | 2 of 810 (0.2 %) |
+| C | 6 of 270 (2.2 %) | 1 of 270 (0.4 %) | 0 of 270 (0.0 %) | 7 of 810 (0.9 %) |
+| D | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 0 of 270 (0.0 %) | 3 of 810 (0.4 %) |
+| E | 18 of 270 (6.7 %) | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 21 of 810 (2.6 %) |
+| F | 790 of 810 (97.5 %) | 787 of 810 (97.2 %) | 0 of 810 (0.0 %) | 1577 of 2430 (64.9 %) |
+| G | 38 of 53 (71.7 %); deep for a spacing: 35 of 46 (76 %) | 8 of 40 (20.0 %); deep for a spacing: 7 of 20 (35 %) | 0 of 31 (0.0 %); deep for a spacing: 0 of 7 (0 %) | 46 of 124 (37.1 %); deep for a spacing: 42 of 73 (58 %) |
+| H | 0 of 270 (0.0 %) | 0 of 270 (0.0 %) | 0 of 270 (0.0 %) | 0 of 810 (0.0 %) |
+| I | 11 of 270 (4.1 %) | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 14 of 810 (1.7 %) |
+
+| Limit | | |
+|---|---|---|
+| The manager's: falsely at most 1 in 50 where the line speaks (139 and 557 m) | 45 of 2700, 1.67 % | holds |
+| The manager's: F in 95 % | 97.5 % and 97.2 % | holds |
+| 1. each spacing by itself | 139 m 2.7 % (37 of 1350), 557 m 0.6 % | **missed at 139 m** |
+| 1. each row by itself | A 3.7, C 2.2, E 6.7 % at 139 m | **missed in 3 of 10** |
+| 2. G in 95 % | 72 and 20 % | **missed** |
+| 3. H never / I never | 0 / 14 of 810 | holds / **missed** |
+| 5. how well the ground is known | 95.7 / 96.4 / 94.3 % | 3.7 km short by 0.7 |
+
+**What the tightening gave: the level track of 17.5 m is no longer said. The drives are not said falsely less often** (A and E at 139 m were 2.6 and 4.8 % on set b, 3.7 and
+6.7 % here; few places, so the two sets differ by more than the change). What is left is ground data that is wrong by two to three times what its own
+shape tells, at a few places; nothing in a recording shows it. A higher threshold is not tried on c: that would be setting the rule on its own judge.
+
+**Known limits of the rule:** it asks for half a spacing under the ground; near the end of a way for what is left of it; one that stands all the time, for half of its stand.
