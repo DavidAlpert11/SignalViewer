@@ -27,7 +27,7 @@ def pieces(t: np.ndarray, way: np.ndarray, step: np.ndarray) -> Tuple[np.ndarray
 
 
 def _lasting(z: np.ndarray, at: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """For each piece with a whole spacing after it: the middle value from there on (three pieces at least), and up to which piece."""
+    """For each piece: the middle value from there on for a spacing (near the end of the way what is left of it; three pieces at least), and up to which piece."""
     n = len(z)
     end = np.maximum(np.searchsorted(at, at + PARTS - 1e-9), np.arange(n) + 3)
     end = end[end <= n] if (end <= n).any() else np.array([n])        # (a whole way shorter than that: all of it)
