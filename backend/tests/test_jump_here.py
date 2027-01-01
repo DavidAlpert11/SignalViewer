@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import accuracy_why as W  # noqa: E402
 
+from svcore import jump_begins  # noqa: E402
 from svcore import jump_here as H  # noqa: E402
 from svcore import jumps as J  # noqa: E402
 from svcore.investigate import Source  # noqa: E402
@@ -294,6 +295,8 @@ def test_a_rise_is_placed_by_its_beginning_and_not_by_the_line_through_all_of_it
     ("rounded to whole numbers", (J, "digit_of", lambda _y: 0.0))])
 def test_without_its_rule_that_kind_goes_wrong(name, rule, monkeypatch):
     monkeypatch.setattr(*rule)
+    if rule[0] is J:                                                       # (the last digit is asked for in the beginnings too)
+        monkeypatch.setattr(jump_begins, *rule[1:])
     assert unseen(name, range(12))
 
 
