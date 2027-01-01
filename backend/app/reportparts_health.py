@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 
 from app.report_words import WORDS
 from app.reportparts_base import Part, _name, table
+from svcore.closed import FileClosed
 
 # a pair's tracking and steps are said by [[tracking]] with its numbers: not repeated in What to look at
 STEPS = ("stepResponse", "stepNoSettle")
@@ -22,14 +23,14 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     from app.loops import numbers
     from svcore import autocheck
     from svcore.health import health as log_health
-    lr = store.runs.get(run_id)
-    if lr is None:
-        raise KeyError(run_id)
+    lr = store.get(run_id)
     found: List[dict] = []
     profiles: List[dict] = []
     lim = thresholds.for_run(store, run_id)
     try:
         res = log_health(lr.run, lim["values"])
+    except FileClosed:
+        raise
     except Exception as e:                                    # a log the health check was not written for: said, and
         res = {"findings": [autocheck.not_judged([], e)]}     # the rest of the automatic check still runs
     if res is not None:

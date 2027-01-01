@@ -496,10 +496,10 @@ def export_drag(req: DragRegister):
     if not re.fullmatch(r"[A-Za-z0-9-]{16,64}", req.token):
         fail(400, "A drag's token is 16-64 letters, digits or dashes.")
     now = time.time()
-    for k in [k for k, v in _drags.items() if now - v["at"] > 900]:
+    for k in [k for k, v in list(_drags.items()) if now - v["at"] > 900]:
         _drags.pop(k, None)
     while len(_drags) >= 32:
-        _drags.pop(next(iter(_drags)))
+        _drags.pop(list(_drags)[0], None)
     _drags[req.token] = {"at": now, "body": req.model_dump()}
     return {"ok": True}
 

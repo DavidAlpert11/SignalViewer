@@ -200,7 +200,7 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
     where = os.path.basename(path)
     out: Dict[str, Any] = {"file": path, "results": []}
     if store is not None and run_id is not None:
-        lr = store.runs[run_id]
+        lr = store.get(run_id)
     else:
         from app.store import Store
         store = Store()

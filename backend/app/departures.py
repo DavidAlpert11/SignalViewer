@@ -21,6 +21,7 @@ from app.names import names_of
 from app.tiers import BROKE
 from svcore.site import origin_beside
 from svcore.time_axis import unit_off
+from svcore.closed import FileClosed
 
 log = logging.getLogger(__name__)
 
@@ -363,6 +364,8 @@ def _gaps(m: _Maker) -> None:
     tied = run_gaps(m.store, m.rid, m.lang)["chain"]     # one that keeps following something else is no way of working
     try:
         nav: Dict[str, Any] = navigation(m.store, m.rid, m.lang) or {}
+    except FileClosed:
+        raise
     except Exception:
         log.warning("the navigation of the recording could not be read", exc_info=True)
         nav = {}
@@ -992,6 +995,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         try:
             # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
             chain = chain_kept(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
+        except FileClosed:
+            raise
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
@@ -1002,6 +1007,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     for step, arg in steps:
         try:
             step(m, arg) if arg is not None else step(m)    
+        except FileClosed:
+            raise
         except Exception:                                # one source that cannot read this recording does not silence the others
             log.warning("departures: %s", step.__name__, exc_info=True)
     from app.tiers import order
@@ -1015,6 +1022,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     from app.run_nav import navigation
     try:
         nav = navigation(store, rid, m.lang)
+    except FileClosed:
+        raise
     except Exception:
         nav = None
     return {"items": items, "meanwhile": " ".join(x for x in (_in_order(m, items), _meanwhile(m, items)) if x), "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None, "nav": nav}
@@ -1236,6 +1245,8 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     from app.stage_cards import cards
     try:
         tables = cards(store, rid, chain, d, lang) if chain else {}
+    except FileClosed:
+        raise
     except Exception:                                    # the answers stand without their tables
         log.warning("the stages' tables", exc_info=True)
         tables = {}

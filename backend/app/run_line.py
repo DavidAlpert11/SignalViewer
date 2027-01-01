@@ -5,6 +5,7 @@ import logging
 from typing import Any, Dict, List
 
 from svcore.time_axis import CLOCK, say_moment
+from svcore.closed import FileClosed
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +66,8 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     said_ = out.pop("navSaid")
     try:
         a = run_nav.navigation(store, rid, lang)
+    except FileClosed:
+        raise
     except Exception:                                    # the line stands without it
         log.warning("the navigation of the recording could not be read", exc_info=True)
         a = None

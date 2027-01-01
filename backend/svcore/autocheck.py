@@ -30,6 +30,7 @@ from svcore import off_state, requirements as req
 from svcore.compare import loop_angle_period
 from svcore.holes import inside, silent
 from svcore.reportparts import not_given, setpoint_pairs, span, tracking
+from svcore.closed import FileClosed
 
 MAX_OSC = 5
 MAX_PAIRS = 8
@@ -327,6 +328,8 @@ def _judge(failed: List[Dict[str, Any]], signals: List[str], check, *args):
     try:
         with np.errstate(all="ignore"):
             return check(*args)
+    except FileClosed:
+        raise
     except Exception as e:                                    # any failure of one check is that check's alone
         failed.append(not_judged(signals, e))
         return None

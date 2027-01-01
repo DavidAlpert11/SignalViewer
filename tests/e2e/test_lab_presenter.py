@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from conftest import settings_section  # noqa: E402
+from conftest import settings_section, start_app  # noqa: E402
 from test_features import ROOT, S, _csv, _free_port, open_files, sig  # noqa: E402
 
 TAB = {"name": "T", "rows": 1, "cols": 1, "plots": [{"title": "P", "signals": [{"name": "Speed", "slot": "main"}]}]}
@@ -27,9 +27,7 @@ def env(tmp_path_factory):
         {"version": 2, "name": "Servo lab", "slots": [{"id": "main", "name": "File"}], "tabs": [TAB]}), encoding="utf-8")
     (lab / "settings.json").write_text(json.dumps({"theme": "dark"}), encoding="utf-8")
     port = _free_port()
-    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "run.py"), "--port", str(port), "--no-open"],
-                            env=dict(os.environ, HOME=str(home), USERPROFILE=str(home), SV_LAB_DIR=str(lab)),
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = start_app(port, dict(os.environ, HOME=str(home), USERPROFILE=str(home), SV_LAB_DIR=str(lab)))
     url = f"http://127.0.0.1:{port}"
     for _ in range(80):
         try:
