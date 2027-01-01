@@ -481,7 +481,8 @@ def judge(w, ans, asked):
             got["the true predecessor"] = place.get(w.before) == "before"
     if w.more and w.noise <= .1:
         # (a jump of S the answer did not count is a loss of the answer, too)
-        got[f"more often than chance, {w.jumps} jumps"] = any(x["name"] == w.more and x["count"]["more"] for x in ans["before"])
+        # (said of it wherever it stands: at this one jump its place may not be told, and the words are about all of them)
+        got[f"more often than chance, {w.jumps} jumps"] = any(x["name"] == w.more and x["count"]["more"] for group in ("before", "with", "cannotTell") for x in ans[group])
     return bad, got, w.want(ans) if w.want else None, place.get(w.before or "P", "not listed")
 
 

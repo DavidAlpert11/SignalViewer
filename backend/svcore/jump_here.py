@@ -155,8 +155,9 @@ def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
         return (c[b] - c[a]) / (b - a)
     even = uneven < .02 * abs(p.size) + digit
     if not g.noise:
+        even = uneven < .006 * abs(p.size) + digit                          # (with no noise a copy is even to the digit, and two that only happen to lie so are not)
         # neither has a noise to know it by (any the candidate has is its own): then by its form
-        return "" if not even or f.noise > digit + .01 * abs(p.size) else "maybe" if digit else "yes"
+        return "" if not even or f.noise > digit + .01 * abs(p.size) else "maybe" if uneven > .1 * digit + 1e-6 * abs(p.size) and digit else "yes"
     for lo, hi in ((p.lo - 12 * p.rise, p.lo - .6 * p.rise), (p.t + 1.7 * p.rise, p.t + 13 * p.rise)):
         i0, i1 = np.searchsorted(f.t, [max(lo, gt[0], f.t[0]), min(hi, gt[-1], f.t[-1])])
         if i1 - i0 >= 20:
@@ -175,7 +176,7 @@ def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
         best = max(best, abs(float(u @ v)) / den if den else 0.0)
     # what S does while nothing happens would be lost in the candidate's last digit: its form is all there is
     hidden = g.noise / np.sqrt(max(1.0, p.rise / g.dt / 2)) * abs(p.size / s.size) < 1.5 * digit
-    return "yes" if best > .6 else "maybe" if hidden and even else ""
+    return "yes" if best > .6 else "maybe" if even and (hidden or best > .4) or uneven < .05 * abs(p.size) and best > .4 else ""
 
 
 # ------------------------------------------------------------------ (d) the other jumps, against chance
@@ -371,10 +372,10 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             busy.append({"id": i, "name": names[i], "n": len(f), "seconds": float(f.t[-1] - f.t[0])})
             continue
         told = {q: order(f.fit(q), s, f.dt, g.dt) for q in near}                                  # type: ignore[arg-type]
-        # the one that speaks for it: of its large ones (a spike counts half), the last before or beside the jump; else the first after
+        # the one that speaks for it: of its large ones (a spike counts half), the one in its very moment, else the last before it, else one that cannot be told; else the first after
         weight = {q: abs(f.fit(q).size) * (.5 if f.fit(q).kind == "spike" else 1) for q in near}    # type: ignore[union-attr]
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
-        lead = [q for q in large if told[q][0] != "after"]
+        lead = next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("with", "before", "cannotTell")) if x), [])
         q = lead[-1] if lead else large[0]
         p = f.fit(q)
         assert p is not None

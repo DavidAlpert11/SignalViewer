@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 K = 6.0                 # times the usual difference
-SCALE_POINTS = 16384    # samples the usual difference is read from (blocks spread over the recording)
+SCALE_POINTS = 8192     # samples the usual difference is read from (blocks spread over the recording)
 GRID = 36               # starts and ends of a rise that are tried at once
 SURE = 11.0             # a start is ruled out when it fits worse by this (3.3 standard errors)
 SPIKE = 5               # samples: up and back within so many is a spike
@@ -262,8 +262,10 @@ def _search(out: Jumps, y: np.ndarray, floor: float, widest: float) -> None:
             keep[q + 1:q + 1 + int(np.searchsorted(peak[q + 1:q + 12], peak[q] + up_for[q], "right"))] = False
     # and one long rise, of which noise let two parts be seen, is one
     near = np.flatnonzero((up[1:] == up[:-1]) & (first[1:] - last[:-1] <= 2 * widest / max(out.dt, 1e-300)) & (up_for[1:] == 0) & (up_for[:-1] == 0) & keep[1:] & keep[:-1])
+    turn = np.concatenate([[0], np.flatnonzero(up[1:] != up[:-1]) + 1, [len(up)]])
     for q in near[:2000]:
-        if _one_rise(y, out, int(peak[q]), int(peak[q + 1]), int(max(win[q], win[q + 1])), int(peak[q - 1]) if q else 0, int(peak[q + 2]) if q + 2 < len(peak) else n, ((big[q], win[q]), (big[q + 1], win[q + 1]))):
+        h = int(np.searchsorted(turn, q, "right"))                        # its neighbours the other way bound the climb; those the same way may be parts of it
+        if _one_rise(y, out, int(peak[q]), int(peak[q + 1]), int(max(win[q], win[q + 1])), int(peak[turn[h - 1] - 1]) if turn[h - 1] else 0, int(peak[turn[h]]) if turn[h] < len(up) else n, ((big[q], win[q]), (big[q + 1], win[q + 1]))):
             first[q + 1], keep[q] = first[q], False
             if big[q] > big[q + 1]:
                 peak[q + 1], big[q + 1], win[q + 1] = peak[q], big[q], win[q]
@@ -355,14 +357,15 @@ def _one_rise(y: np.ndarray, f: Jumps, a: int, b: int, m: int, left: int, right:
     if c - w < 0 or c + w > len(y):
         return False
     speed = abs(float(y[c:c + w].mean() - y[c - w:c].mean())) / w
-    if any(high > 2 * speed * n + 8 * f.noise * np.sqrt(2 / max(1, n)) + 2.5 * digit_of(y[a:b + 1]) for high, n in parts):
+    digit = digit_of(y[a:b + 1])
+    if any(high > 2 * speed * n + 8 * f.noise * np.sqrt(2 / max(1, n)) + 2.5 * digit for high, n in parts):
         return False                                                      # a step of its own, not the same climb
     half = (b - a) // 2
     if half < 2:
         return speed * (b - a) > 0 and w > 2 * m
     moved = (y[b - half:b].mean() - y[a:a + half].mean()) * (1 if y[c:c + w].mean() > y[c - w:c].mean() else -1)
     foreseen = speed * half
-    return bool(w > m and (moved > .5 * foreseen or foreseen < 4 * f.noise * np.sqrt(2 / half)))
+    return bool(w > m and (moved > .5 * foreseen or foreseen < max(4 * f.noise * np.sqrt(2 / half), 2 * digit)))
 
 
 def _back_at_once(y: np.ndarray, peak: np.ndarray, win: np.ndarray, rough: np.ndarray) -> np.ndarray:
@@ -645,8 +648,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
-    if ramp and not was and size and f.noise * line / abs(size) > .5 * f.dt:
-        lo -= f.noise * line / abs(size)                                  # as long as it takes to rise by one noise: a soft beginning is not seen sooner
+    soft = min(2 * f.noise / abs(size), .1) * line if ramp and not was and size else 0.0
+    lo -= soft if soft > .5 * f.dt else 0.0                               # as long as it takes to rise by two noises: a soft beginning is not seen sooner
     spread = np.sqrt(e / max(1, s1 - s0 - 2))
     if len(after_) and spread > 0 and abs(size) < 5 * spread * np.sqrt(1 / max(1, len(before)) + 1 / len(after_)):
         return None
