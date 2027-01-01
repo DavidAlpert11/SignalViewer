@@ -10,6 +10,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - **התשובה על הקו:** לפתוח את examples/homework/step_measured.csv: המשפט מעל הגרף הריק, ולחיצה על "להראות על הסיגנל". גם בבדיקות, וגם בדוח.
 - **"למה הן שונות?":** במעטפות ריצה > תוצאות, לסמן שני צירופים בטבלה וללחוץ "למה הן שונות?". האפליקציה מריצה שילובים שלהם ואומרת איזה קלט גרם להבדל, כמה, ואילו שתי ריצות מוכיחות.
 - **מה בולט:** המשפט שמעל הקלטה מוצא כמעט כל תקלה ששתלנו, סופר כמה פעמים היא חזרה, ופותח בשינוי רמה שנשאר במקום "שום דבר לא בולט".
+- **הדקה הראשונה:** לפתוח קובץ, להקליד נתיב ו-Enter; "להראות את התוצאה" בדוגמה פותח את הדוח עצמו, והעריכה בלחיצה אחת.
 - עוד לא ב-main: "למה הסיגנל הזה קפץ כאן?", והמפה שרואים בה גובה במבט ראשון.
 
 ## State
@@ -18,14 +19,13 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 **The last commit wholly green: 480cb0d1c** (run 53085343545, 21 of 21). Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
-1. **Land the four branches in work** (all on GitHub; each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read).
+1. **Land the three branches in work** (all on GitHub; each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read).
 
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
-| `agent/first-minute` | a typed path opens; the keyboard goes on; a report opens read | Shaked; Gal reads | built; the whole check (run 53088729209) and the reading run. Then merge |
 | `agent/map-glance` | height at the first glance, calm ground (`MAP_2_0.md`, M1 + M2) | a senior builder; Adi read it twice: *merge* after mends that are in | left: +8.8 MB after five openings in the full mode (test_map_memory, limit 8). Then the whole check, merge |
 | `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal; Adi reads | left: the order of time in real files (mission_run, pumps), row 16 on fresh seeds (1.3 % against 1 %), eleven points of the reading. Then Adi verifies, the whole check, merge |
-| `agent/server-speaks` | browser tests say what the server said; two requests at once compared | Shaked; Gal reads | being built |
+| `agent/server-speaks` | browser tests say what the server said; two requests at once; a file that is closed | Shaked; Adi read it | left: ten points (three places that collide; a verdict of the report kept after a signal was changed: says pass, is fail; a closed file answers 500 and goes on working). Its own check found 18 tests where the server had answered 500 unseen. Then the whole check, merge |
 
 2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
