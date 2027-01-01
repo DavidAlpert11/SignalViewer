@@ -105,13 +105,42 @@ def test_more_area_packs_are_picked_up(tmp_path, monkeypatch):
     assert [p["name"] for p in basemap._packs()] == ["israel", "testland"]
     assert abs(float(basemap.ground_at(np.array([33.1]), np.array([30.1]))[0]) - 1000) < 1
     assert any(p["n"] == "Testville" and p["h"] == "בדיקה" for p in basemap.places()["places"])
-    # the road is drawn (main-road orange) where the pack says, at zoom 11
+    # the road is drawn where the pack says, at zoom 11: lighter than the ground beside it
     from PIL import Image
     fx, fy = _tile_xy(33.1, 30.1, 11)
     img = np.asarray(Image.open(io.BytesIO(basemap.render_tile("offline_topo", 11, int(fx), int(fy)))).convert("RGB")).astype(int)
     row = int((fy - int(fy)) * 256)
-    band = img[max(0, row - 3):row + 4].reshape(-1, 3)
-    assert ((band[:, 0] > 190) & (band[:, 1] > 90) & (band[:, 1] < 160) & (band[:, 2] < 110)).sum() > 50
+    band, beside = img[max(0, row - 3):row + 4].sum(axis=2), np.median(img[max(0, row - 30):max(0, row - 10)].sum(axis=2))
+    assert np.median(band.max(axis=0)) > beside + 12
+
+
+@pytest.mark.parametrize("style", ["offline_topo", "offline_topo_dark"])
+@pytest.mark.parametrize("z", [9, 11, 13, 15, 17, 18])
+def test_the_drawings_lines_are_quieter_than_the_data(monkeypatch, style, z):
+    """The manager on the first pictures (M2): an orange band was the strongest thing on them, in the hue of the second track and of the large error.
+    A line of the drawing has no hue of its own, is near the ground's brightness, still seen, and from near it stays a line - here as the same tile
+    with and without its lines. Places: the road along the Kinneret, a city, an airport."""
+    from PIL import Image
+    seen = 0
+    for lat, lon in ((32.7845, 35.6405), (32.0735, 34.7905), (32.005, 34.885)):
+        x, y = (int(v) for v in _tile_xy(lat, lon, z))
+        read = lambda: np.asarray(Image.open(io.BytesIO(basemap.render_tile(style, z, x, y, size=512))).convert("RGB")).astype(int)      # noqa: E731
+        real = basemap._visible
+        whole = read()
+        monkeypatch.setattr(basemap, "_visible", lambda name, *a: [] if name in ("ne_roads", "osm_roads", "osm_runways") else real(name, *a))
+        ground = read()
+        monkeypatch.setattr(basemap, "_visible", real)
+        diff = np.abs(whole - ground).max(axis=2)
+        line = diff > 8
+        if line.sum() < 200:
+            continue
+        seen += 1
+        assert np.percentile(np.ptp(whole[line], axis=1), 95) <= 26, "a hue of its own"
+        assert np.percentile(diff[line], 95) <= 48 and np.percentile(diff[line], 90) >= 12, "as quiet as the ground, and seen"
+        if z >= 15:                                             # no square of it is all line: 14 px at most, of a tile shown about as large
+            whole_squares = np.lib.stride_tricks.sliding_window_view(line, (18, 18))[::3, ::3].all(axis=(2, 3))
+            assert not whole_squares.any(), "a field, not a line"
+    assert seen >= 1
 
 
 def test_the_world_outline_is_not_drawn_where_the_detailed_grid_covers_the_tile(monkeypatch):
