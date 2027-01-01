@@ -11,6 +11,7 @@ from svcore.jump_here import GROUPS, Asked, why_here
 EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples")
 B, W, A, N, NONE = "before", "with", "after", "cannotTell", "did not move"
 RUN, GUST, P7, P8 = "gnc_end_to_end/mission_run.csv", "report_demo/mission_gust.csv", "bench/pump_run_07.parquet", "bench/pump_run_08.parquet"
+COPTER, DOUBLETS = "copter_flight.bin", "sim_vs_flight/flight_attitude_doublets.bin"
 HEAVY, PLANT, R13 = "investigate/heavy_payload.csv", "simulation/process_plant.h5", "run_013.csv"
 TURN = {n: {W} for n in ("ctrl.roll_cmd", "act.aileron_l_cmd", "act.aileron_r_cmd", "mix.roll", "6dof.p", "6dof.r", "gdn.acc_y_cmd", "gdn.course_cmd", "gdn.course", "imu.gyro_x")}
 
@@ -46,6 +47,22 @@ ASKED = [
     # a gear change: the speed of the engine falls in the sample in which the gear changes
     (R13, "RPM", 7, 8, (7.27, 7.28), {"Gear": {W}, "DriveMode": {NONE}, "EngineTemp [°C]": {NONE}}),
     (R13, "RPM", 9.5, 10.5, (10.06, 10.07), {"Gear": {W}, "DriveMode": {NONE}}),
+    # (set 2027-01-01, before the mend they ask for) a mode is written once for each change, in the sample in which the command and the attitude first differ: 34.372 s -1.30,
+    # 34.412 s 6.66. The attitude's noise is 0.25: 34.412 s is 8 or 9 of them off for the roll and for the pitch, 177.412 s 6. Before or after it: never
+    (COPTER, "ATT.Roll [deg]", 33.9, 35, (34.37, 34.412), {**{f"MODE.{n}": {W} for n in ("Mode", "ModeNum", "Rsn")}, "ATT.DesRoll [deg]": {W}, "ATT.DesPitch [deg]": {W, N}}),
+    (COPTER, "ATT.Pitch [deg]", 60, 61, (60.37, 60.412), {"MODE.Mode": {W}, "ATT.DesPitch [deg]": {W}, "ATT.DesRoll [deg]": {W}, "ATT.Roll [deg]": {W, N}}),
+    (COPTER, "ATT.Pitch [deg]", 33.9, 35, (34.37, 34.412), {"MODE.Mode": {W, N}}),
+    (COPTER, "ATT.Roll [deg]", 177, 178, (177.37, 177.412), {"MODE.Mode": {W, N}, "ATT.DesRoll [deg]": {W, N}}),
+    (COPTER, "ATT.DesPitch [deg]", 60, 61, (60.37, 60.412), {"MODE.Mode": {W}, "MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}}),
+    # why did the mode change? each of its five changes, the first 33 s after its first entry. Nothing moved 46 and 218 s but the throttle, in that very sample
+    (COPTER, "MODE.Mode", 33.9, 35, (34.412, 34.412), {"MODE.ModeNum": {W}, "MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}, "ATT.Roll [deg]": {W, N}, "ATT.DesPitch [deg]": {W, N}, "ATT.Pitch [deg]": {W, N}}),
+    (COPTER, "MODE.Mode", 46, 47, (46.412, 46.412), {"MODE.ModeNum": {W}, "CTUN.ThO": {W, N}, "ATT.Roll [deg]": {NONE}, "ATT.DesRoll [deg]": {NONE}}),
+    (COPTER, "MODE.Mode", 60, 61, (60.412, 60.412), {"MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}, "ATT.DesPitch [deg]": {W}, "ATT.Roll [deg]": {W, N}, "ATT.Pitch [deg]": {W, N}}),
+    (COPTER, "MODE.Mode", 177, 178, (177.412, 177.412), {"MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W, N}, "ATT.Roll [deg]": {W, N}}),
+    (COPTER, "MODE.Mode", 218, 219, (218.412, 218.412), {"MODE.Rsn": {W}, "CTUN.ThO": {W, N}, "ATT.Roll [deg]": {NONE}}),
+    (COPTER, "EV.Id", 241, 241.8, (241.292, 241.292), {"MODE.Mode": {NONE}}),
+    # the second flight's first change is 5.87 s after its first entry, and no command moves there
+    (DOUBLETS, "MODE.Mode", 101, 102, (101.37, 101.37), {"MODE.ModeNum": {W}, "ATT.DesRoll [deg]": {NONE}, "ATT.DesPitch [deg]": {NONE}}),
 ]
 
 

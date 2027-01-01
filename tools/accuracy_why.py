@@ -530,7 +530,8 @@ def _run(job):
         w = make(np.random.default_rng([sum(map(ord, name)), i]))
         ans, asked = ask(app, w)
         if name in more.WORLDS:
-            out.append((i, more.judge(w, ans), {}, None, None))
+            found = {f"more often than chance, {name}": any(x["name"] == w.more and x["count"]["more"] for g in more.GROUPS for x in ans[g])} if w.more else {}
+            out.append((i, more.judge(w, ans), found, w.want(ans) if w.want else None, bool(more.judge(w, ans, strict=True))))
             continue
         bad, got, want, how = judge(w, ans, asked)
         out.append((i, bad, got, want, how))
@@ -574,15 +575,17 @@ def speed(app, count=60, samples=1_000_000):
     return took, bool(ans["jump"] and len(ans["before"]) >= 5)
 
 
-# seeds under this are for building and tuning: no score is ever read from them. A scored run takes a hundred thousand that no run before it has taken
+# seeds under this, and from 8,000,000 to NEXT, are for building and tuning: no score is ever read from them. A scored run takes a hundred thousand that no run before it has taken
 TUNING = 100_000
+# the reviewer read from 7,000,000 on, and the mends after that reading were tuned from 8,000,000 on: the next scored run is the first from here
+NEXT = 9_000_000
 
 
 def unused_seeds(doc):
     """The first seed after all that ACCURACY.md says were scored."""
     with open(doc, encoding="utf-8") as fh:
         used = [int(x) for x in re.findall(r"scored on the seeds from (\d+)", fh.read())]
-    return max(used, default=0) + 100_000
+    return max(NEXT, max(used, default=0) + 100_000)
 
 
 def row(ctx, Check, only=None):
@@ -592,19 +595,19 @@ def row(ctx, Check, only=None):
     workers = max(1, min(2, (os.cpu_count() or 2) // 2))
     got = run(names, base + count, start=base, workers=workers)
     again = [n for n in names if any(bad for _i, bad, *_ in got[n])] if not ctx.quick else []
-    for n, more in run(again, base + MANY, start=base + count, workers=workers).items():
-        got[n] += more
-    out, found = [Check("the worlds", f"{len(names)} kinds, scored on the seeds from {base} (never seen before; under {TUNING}: tuning only)", "-", True)], {}
+    for n, rest in run(again, base + MANY, start=base + count, workers=workers).items():
+        got[n] += rest
+    out, found = [Check("the worlds", f"{len(names)} kinds, scored on the seeds from {base} (never seen before)", "-", True)], {}
     for n in names:
         rows = got[n]
         wrong = [(i, bad) for i, bad, *_ in rows if bad]
         right = [w for *_x, w, _h in rows if w is not None]
-        how = {}
+        how, strictly = {}, sum(h is True for *_x, h in rows)
         for *_x, h in rows:
-            if h:
+            if isinstance(h, str):
                 how[h] = how.get(h, 0) + 1
         said = ", ".join(f"{k} {100 * v / len(rows):.0f} %" for k, v in sorted(how.items(), key=lambda kv: -kv[1]))
-        out.append(Check(f"{n}: a false answer", f"{100 * len(wrong) / len(rows):.2f} % ({len(wrong)} of {len(rows)})" + (f"; P was told: {said}" if said else ""), "1 %",
+        out.append(Check(f"{n}: a false answer", f"{100 * len(wrong) / len(rows):.2f} % ({len(wrong)} of {len(rows)})" + (f"; P was told: {said}" if said else "") + (f"; with no allowance for a soft beginning {100 * strictly / len(rows):.2f} %" if n in more.WORLDS else ""), "1 %",
                          len(wrong) <= .01 * len(rows), f"answer {wrong[0][0]}: {'; '.join(wrong[0][1][:3])}" if wrong else ""))
         if right:
             out.append(Check(f"{n}: the answer the senior wrote", f"{100 * sum(right) / len(right):.1f} %", "95 %", sum(right) >= .95 * len(right)))

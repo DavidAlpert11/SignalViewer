@@ -22,6 +22,8 @@ class World:
         self.a, self.b, self.at, self.T = a, b, at, T
         self.sig, self.true, self.files = {}, {}, {}
         self.unrelated, self.made, self.states = set(), set(), set()
+        self.events, self.same, self.alone = set(), set(), {}              # written only on a change; moved in the very sample of the jump; how often it changed with no jump near
+        self.more = self.want = None                                       # the one that is before each jump (told); the right answer: f(answer) -> bool
         self.nojump = self.small = False                                  # small: under 8 noises, so "no jump" is no false answer
 
     def step(self, r, name, times, size=10, sd=.3, f=None, rise=0, t=None):
@@ -330,18 +332,108 @@ def still_then_a_lag(r):
     return w
 
 
+# ------------------------------------------------------------------ set 2027-01-01, after the second reading and before any mend: event logs, bursts
+def written(w, r, name, times):
+    """An event log: one entry for each change and nothing between, as a mode or an error code is logged."""
+    v = np.cumsum(r.integers(1, 5, len(times)))
+    w.sig[name], w.true[name] = (np.asarray(times, float), v.astype(float)), list(times[1:])
+    w.events.add(name)
+    w.states.add(name)
+
+
+def in_one_sample(r, t, near):
+    """(when it truly happened, when the log wrote it) in the sample at `near`, the first that differs: the two are one to anyone who reads the log."""
+    k, how = int(np.searchsorted(t, near)), r.integers(4)
+    u = float(r.uniform(t[k - 1], t[k]))
+    return u, u if how == 2 else float(t[k]) + (1e-6 * int(r.integers(1, 200)) if how == 3 else 0)      # (or a few microseconds after the sample it belongs to)
+
+
+def events_beside(r):
+    """S is sampled. In the very sample of each jump a mode is written; another log is written 0.05 - 0.6 s before each, and now and then with no jump near; another after."""
+    n, t = int(r.choice([1, 1, 2, 3, 7])), clock(r, 600)
+    jumps = [in_one_sample(r, t, x) for x in 20 + np.cumsum(r.uniform(25, 70, n))]
+    at = float(r.choice([u for u, _v in jumps]))
+    w = World(at - .5, at + .8, at, 600)
+    w.step(r, "S", [u for u, _v in jumps], 10, scatter(r), t=t, rise=float(r.choice([0, 0, .2, .5])))
+    extra = int(r.integers(0, 4))
+    alone = np.array([u - r.uniform(8, 15) for u, _v in jumps])[:extra]
+    begin = r.uniform(0, 3)
+    written(w, r, "Mode", [begin, *(v for _u, v in jumps)])
+    written(w, r, "Before", [begin, *np.sort(np.r_[alone, [u - r.uniform(.05, .6) for u, _v in jumps]])])
+    written(w, r, "After", [begin, *(u + r.uniform(.05, .6) for u, _v in jumps)])
+    w.same.add("Mode")
+    w.alone["Before"] = len(alone)
+    w.quiet(r, 4)
+    return w
+
+
+def asked_of_events(r):
+    """S is an event log of 2 - 9 entries, asked about any of its changes, the first one too."""
+    t = clock(r, 200)
+    jumps = [in_one_sample(r, t, x) for x in r.uniform(4, 20) + np.cumsum(r.uniform(4, 25, int(r.integers(1, 8))))]
+    u, at = jumps[int(r.integers(len(jumps)))]                            # (the signals beside it moved at u, and it was written at `at`)
+    w = World(at - r.uniform(.3, 1), at + r.uniform(.5, 1.5), at, 200)
+    written(w, r, "S", [r.uniform(0, 1), *(v for _u, v in jumps)])
+    written(w, r, "Too", [r.uniform(0, 1), *(v for _u, v in jumps)])
+    s = scatter(r)
+    w.step(r, "C", [u], 10, s, t=t, rise=float(r.choice([0, 0, .2, .5])))
+    w.step(r, "P", [at - r.uniform(.05, .6)], 10, s)
+    w.step(r, "R", [at + r.uniform(.05, .6)], 10, s)
+    w.same |= {"C", "Too"}
+    w.quiet(r, 4)
+    stands = lambda a: {x["name"]: g for g in GROUPS for x in a[g]}        # noqa: E731
+    w.want = lambda a: bool(a["jump"] and a["jump"]["kind"] == "state" and abs(a["jump"]["t"] - at) < 1e-9 and stands(a).get("Too") == "with"
+                            and stands(a).get("C") in ("with", "cannotTell") and stands(a).get("P") in ("before", "cannotTell"))
+    return w
+
+
+def chattering(length, most, others):
+    """The same busy stretches, the others on and off in them as states are."""
+    def make(r):
+        w = manoeuvre(length, most, others)(r)
+        for n in w.unrelated:
+            t, ev = w.sig[n][0], np.sort(w.true[n])
+            w.sig[n] = (t, np.searchsorted(ev, t, "right") % 2 * 1.0)
+            w.states.add(n)
+        return w
+    return make
+
+
+def burst_before(r):
+    """P goes on and off three times or more in the half second before each of 7 jumps: what is said of it is told, no limit was set."""
+    jumps = 20 + np.cumsum(r.uniform(15, 70, 7))
+    at, s = float(r.choice(jumps)), scatter(r)
+    w = World(at - .3, at + .7, at, 600)
+    w.step(r, "S", jumps, 10, s, f=50)
+    ev = np.sort(np.concatenate([u - r.uniform(.05, .5, 2 * int(r.integers(1, 3)) + 1) for u in jumps]))
+    t = clock(r, 600, 50)
+    w.sig["P"], w.true["P"] = (t, np.searchsorted(ev, t, "right") % 2 * 1.0), list(ev)
+    w.states.add("P")
+    for i in range(29):
+        w.step(r, f"C{i}", np.sort(r.uniform(5, 595, int(r.integers(2, 20)))), 10, s)
+        w.unrelated.add(f"C{i}")
+    w.more = "P"
+    return w
+
+
 WORLDS = {"a slow process": slow_process, "exactly still, then a lag, its command in the same sample": still_then_a_lag, "one side at 1 - 4 Hz": slow_one_side,
           "a smoothed copy": smoothed(), "a smoothed copy, rounded to one decimal": smoothed(True), "four in another file": two_clocks, "counters": counters,
           "a mode that changes with the cause": mode_with_the_cause, "back after 2 s": back_after_2s, "60 signals, 20 of them together": many_together,
           "second order": second_order, "rounded to whole numbers": rounded, "states": telegraph, "an uneven clock, holes": holes, "no jump, but it changes": no_jump,
           "on a moving ground": on_a_moving_ground, "two steps close together": two_steps, "a chain of lags": chain_of_lags, "nearly steady cycles": nearly_steady,
           **{f"shared manoeuvres of {s} s, to {c} changes, {n} others": manoeuvre(s, c, n) for s, c, n in ((1, 1, 10), (2, 2, 10), (3, 3, 10), (4, 4, 20), (5, 3, 20), (10, 20, 10), (20, 15, 20), (30, 10, 20))},
-          "shared manoeuvres, most in the middle, 6 s, to 6 changes, 30 others": manoeuvre(6, 6, 30, False)}
+          "shared manoeuvres, most in the middle, 6 s, to 6 changes, 30 others": manoeuvre(6, 6, 30, False),
+          "an event log beside it, written in the very sample": events_beside, "asked about an event log": asked_of_events,
+          **{f"bursts: manoeuvres of {s} s, to {c} changes, {n} others": manoeuvre(s, c, n) for s, c, n in ((1, 3, 10), (1, 5, 10), (1, 20, 10), (1.5, 2, 10), (1, 5, 30), (2, 10, 10), (3, 20, 10))},
+          "bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 others": chattering(1, 5, 10), "a burst before each of 7 jumps, 29 unrelated": burst_before}
+
+SOFT = .25              # seconds: a quarter of the shortest time that is ever looked back (1 s); a miss longer than that could put what came before on the wrong side
 
 
-def judge(w, r):
-    """What is false in this answer."""
+def judge(w, r, strict=False):
+    """What is false in this answer. strict: as it was first written, with no allowance for a soft beginning."""
     bad, j = [], r["jump"]
+    period = lambda n: 0.0 if n in w.events else float(np.median(np.diff(w.sig[n][0])))                  # noqa: E731
     told = [(g, x) for g in GROUPS for x in r[g]]
     if r["about"]["name"] != "S":
         bad.append("answered for another")
@@ -353,9 +445,10 @@ def judge(w, r):
             return ["no jump here, and its nearest is here"]
         return [] if w.small else [f"no jump where there is one ({r['none']})"]
     at = min(w.true["S"], key=lambda u: abs(u - j["t"]))
-    dt = float(np.median(np.diff(w.sig["S"][0])))
-    # (a soft beginning is hidden by the noise for a while: what counts is a band that misses by more than two samples and more than a tenth of the rise)
-    if min(at - j["lo"], j["hi"] - at) < -max(2 * dt, .1 * j["rise"]) - 1e-9:
+    dt = period("S")
+    # (a soft beginning is hidden by the noise for a while: what counts is a band that misses by more than two samples and more than a tenth of the rise - of a
+    # long rise, by more than SOFT)
+    if at < j["lo"] - dt or at > j["hi"] + 1e-9 if strict else min(at - j["lo"], j["hi"] - at) < -max(2 * dt, min(SOFT, .1 * j["rise"])) - 1e-9:
         bad.append(f"S truly at {min(at - j['lo'], j['hi'] - at):+.3f} outside its band ({j['kind']})")
     for g, x in told:
         n, c = x["name"], x["count"]
@@ -375,9 +468,14 @@ def judge(w, r):
         if not true:
             bad.append(f"{n} never moved: {g}")
             continue
+        if n in w.same and g in ("before", "after"):
+            bad.append(f"{n} was written in the very sample of the jump: {g}")
+            continue
+        if n in w.alone and c["n"] == len(w.true["S"]) and c["without"] < w.alone[n]:
+            bad.append(f"{n} changed {w.alone[n]} times with no jump after, said {c['without']}")
         # (the change that is told of: one inside the band it is told in - up and back at once is two -, else the nearest)
         u = min([v for v in true if x["change"]["lo"] - 1e-9 <= v <= x["change"]["hi"] + 1e-9] or true, key=lambda v: abs(v - x["change"]["t"]))
-        if g == "before" and u >= at or g == "after" and u < at - 1e-9 or g == "with" and abs(u - at) > dt + float(np.median(np.diff(w.sig[n][0]))) + .02:
+        if g == "before" and u >= at or g == "after" and u <= at or g == "with" and abs(u - at) > dt + period(n) + .02:
             bad.append(f"{n} came {u - at:+.3f} s: {g}")
     bad += [f"{x['name']} left out as made of S, and is not" for x in r["madeFrom"] if x["name"] not in w.made]
     return bad
