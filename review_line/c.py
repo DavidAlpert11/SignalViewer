@@ -1,0 +1,21 @@
+from h import *
+t=np.arange(0,100.,.1)
+E=lambda *a,**k:show(*a,**k)
+S=lambda t0,A=1,b=0:np.where(t<t0,b,b+A)
+y=np.zeros(1000);y[[100,300,301,500]]=9
+E('unit: limit in kPa, signal bar',csv('c1',t,**{'P [bar]':1+0.05*np.sin(t)}),[{'signal':'P','hi':104,'unit':'kPa'},{'signal':'P','hi':105,'unit':'kPa'}])
+E('unit degC->K offset',csv('c2',t,**{'T [degC]':20+5*np.sin(t)}),[{'signal':'T','hi':297,'unit':'K'}])
+E('one sample beyond, last sample; time 0',csv('c3',t,V=np.where(t>99.85,5,0.)),[{'signal':'V','hi':2}])
+E('single sample violation of t',csv('c4',t,V=np.where(np.arange(1000)==999,5,0.)),[{'signal':'V','hi':2}])
+E('all outside',csv('c5',t,V=0*t+5.),[{'signal':'V','hi':2}])
+E('settle in band from start',csv('c6',t,u=0*t+1,y=0*t+1.001),[{'kind':'settle','signal':'y','ref':'u','band':.1,'by':2}])
+E('2 rates + step twice',csv('c7',t,u=np.where((t>10)&(t<40)|(t>60),1,0.),y=np.where((t>10.5)&(t<40.5)|(t>61),1.,0.)),[{'kind':'settle','signal':'y','ref':'u','band':.1,'by':2},{'kind':'overshoot','signal':'y','ref':'u','max_pct':5}])
+E('never negative',csv('c8',t,u=S(10,-3),y=S(10,-2)),[{'kind':'settle','signal':'y','ref':'u','band':.1,'by':2},{'kind':'track','signal':'y','ref':'u','abs':.5}])
+E('never he',D+'c8.csv',[{'kind':'settle','signal':'y','ref':'u','band':.1,'by':2},{'kind':'track','signal':'y','ref':'u','abs':.5}],'he')
+E('he neg range',csv('c9',t,**{'Acc Z [m/s²]':-10-5*(np.abs(t-50)<1)}),[{'signal':'Acc Z','lo':-12,'hi':3}],'he')
+ti=1.7e9+t
+E('1970',csv('c10',ti,u=S(10),y=S(12.3)),[{'kind':'settle','signal':'y','ref':'u','band':.1,'by':2},{'kind':'settle','signal':'y','target':3,'band':.1,'by':2}])
+E('strict dup of 2 kinds: 3 fails',csv('c11',t,u=S(10),y=S(12.3)+.3*(abs(t-13)<.5)),[{'kind':'overshoot','signal':'y','ref':'u','max_pct':10},{'kind':'settle','signal':'y','ref':'u','band':.1,'by':12},{'signal':'y','hi':1.2},{'kind':'track','signal':'y','ref':'u','abs':.5}])
+E('spare tiny float',csv('c12',t,y=0*t+0.3),[{'signal':'y','hi':0.1+0.2},{'signal':'y','hi':0.30000001}])
+E('waived / t0 only',D+'c11.csv',[{'signal':'y','hi':1.2,'t0':13.2},{'signal':'y','lo':-1,'hi':1.2,'t0':20,'t1':60}])
+E('neg pct zero cross',csv('c13',t,u=10*np.sin(t/5),y=10*np.sin(t/5)+.01),[{'kind':'track','signal':'y','ref':'u','pct':5}])

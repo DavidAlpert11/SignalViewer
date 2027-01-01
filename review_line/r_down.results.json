@@ -1,0 +1,110 @@
+{
+ "configuration": {
+  "app": "1.65.1",
+  "checks": [
+   {
+    "name": "checks.json",
+    "sha256": "ea5bc47bc37c"
+   }
+  ],
+  "hash": "69d2084a",
+  "inputs": [
+   {
+    "name": "down.csv",
+    "sha256": "a933dc63abdd"
+   }
+  ],
+  "profile": null,
+  "settings": {}
+ },
+ "deficiencies": [
+  "f45caa8329"
+ ],
+ "events": [
+  {
+   "id": "E741de826",
+   "merged": 1,
+   "normative": true,
+   "rows": [
+    "f45caa8329"
+   ],
+   "run": "down.csv",
+   "t0": 12.8,
+   "t1": 12.8,
+   "worst": "f45caa8329"
+  }
+ ],
+ "opening": [
+  {
+   "id": "E741de826",
+   "kind": "failed",
+   "merged": 1,
+   "rows": [
+    "f45caa8329"
+   ],
+   "t0": 12.8,
+   "t1": 12.8
+  }
+ ],
+ "quality": {
+  "down.csv": {
+   "back": 0,
+   "doubt": false,
+   "gaps": 0,
+   "length": 99.95,
+   "longest": 0.0,
+   "missing": 0,
+   "share": 0.0,
+   "signals": 2
+  }
+ },
+ "report": {
+  "id": "TR-69d2084a",
+  "revision": 1
+ },
+ "reproduce": "signalviewer-cli report --auto down.csv --out r_down.pdf",
+ "rows": [
+  {
+   "at": 12.8,
+   "basis": "requirement",
+   "criterion": "y overshoot ≤ 0 %",
+   "first": 12.8,
+   "id": "f45caa8329",
+   "kind": "overshoot",
+   "last": 12.8,
+   "limit": 0.0,
+   "margin": -37.052,
+   "measured": 37.052,
+   "name": "No overshoot",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "the peak after the step",
+   "run": "down.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json ea5bc47b",
+   "unit": "%",
+   "verdict": "fail",
+   "window": ""
+  }
+ ],
+ "schema": 2,
+ "summary": {
+  "counts": {
+   "fail": 1,
+   "inconclusive": 0,
+   "not_evaluated": 0,
+   "pass": 0,
+   "waived": 0
+  },
+  "doubt": false,
+  "evaluated": 1,
+  "observations": 0,
+  "observations_outside": 0,
+  "partial": 0,
+  "state": "fail",
+  "total": 1
+ }
+}

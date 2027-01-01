@@ -1,0 +1,237 @@
+{
+ "configuration": {
+  "app": "1.65.1",
+  "checks": [
+   {
+    "name": "big3000000.checks.json",
+    "sha256": "e19a3e16df07"
+   }
+  ],
+  "hash": "30b12d37",
+  "inputs": [
+   {
+    "name": "big3000000.h5",
+    "sha256": "e074cde796a6"
+   }
+  ],
+  "profile": null,
+  "settings": {}
+ },
+ "deficiencies": [
+  "edd58548a3",
+  "c35952061a"
+ ],
+ "events": [
+  {
+   "id": "E26be8005",
+   "merged": 2,
+   "normative": true,
+   "rows": [
+    "edd58548a3",
+    "c35952061a"
+   ],
+   "run": "big3000000.h5",
+   "t0": 1890.0,
+   "t1": 1890.001,
+   "worst": "c35952061a"
+  },
+  {
+   "id": "E73499be7",
+   "merged": 2,
+   "normative": false,
+   "rows": [
+    "47acd59acd",
+    "6128c25f9d"
+   ],
+   "run": "big3000000.h5",
+   "t0": 0.0,
+   "t1": 0.0,
+   "worst": null
+  }
+ ],
+ "opening": [
+  {
+   "id": "E26be8005",
+   "kind": "failed",
+   "merged": 2,
+   "rows": [
+    "edd58548a3",
+    "c35952061a"
+   ],
+   "t0": 1890.0,
+   "t1": 1890.001
+  },
+  {
+   "id": "check:oscillation:u",
+   "kind": "observation",
+   "merged": 1,
+   "rows": [
+    "47acd59acd",
+    "6128c25f9d"
+   ],
+   "t0": 0.0,
+   "t1": 2999.999
+  }
+ ],
+ "quality": {
+  "big3000000.h5": {
+   "back": 0,
+   "doubt": false,
+   "gaps": 0,
+   "length": 2999.999,
+   "longest": 0.0,
+   "missing": 0,
+   "share": 0.0,
+   "signals": 2
+  }
+ },
+ "report": {
+  "id": "TR-30b12d37",
+  "revision": 1
+ },
+ "reproduce": "signalviewer-cli report --auto big3000000.h5 --out r_big.pdf",
+ "rows": [
+  {
+   "at": 1890.0,
+   "basis": "requirement",
+   "criterion": "V ≤ 1.2",
+   "first": 1890.0,
+   "id": "edd58548a3",
+   "kind": "range",
+   "last": 1890.001,
+   "limit": 1.2,
+   "margin": -0.3,
+   "measured": 1.5,
+   "name": "V",
+   "normative": true,
+   "outside_s": 0.001,
+   "partial": false,
+   "reason": "",
+   "rule": "every sample in the window",
+   "run": "big3000000.h5",
+   "severity": null,
+   "signal": "V",
+   "source": "big3000000.checks.json e19a3e16",
+   "unit": "",
+   "verdict": "fail",
+   "window": ""
+  },
+  {
+   "at": 1890.0,
+   "basis": "requirement",
+   "criterion": "V |error| ≤ 0.1",
+   "first": 1890.0,
+   "id": "c35952061a",
+   "kind": "track",
+   "last": 1890.0,
+   "limit": 0.1,
+   "margin": -1.29928,
+   "measured": 1.39928,
+   "name": "V track",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "every sample in the window",
+   "run": "big3000000.h5",
+   "severity": null,
+   "signal": "V",
+   "source": "big3000000.checks.json e19a3e16",
+   "unit": "",
+   "verdict": "fail",
+   "window": ""
+  },
+  {
+   "at": 863.938,
+   "basis": "requirement",
+   "criterion": "V ≥ -3",
+   "first": null,
+   "id": "edd58548a3",
+   "kind": "range",
+   "last": null,
+   "limit": -3.0,
+   "margin": 2.0,
+   "measured": -1.0,
+   "name": "V",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "every sample in the window",
+   "run": "big3000000.h5",
+   "severity": null,
+   "signal": "V",
+   "source": "big3000000.checks.json e19a3e16",
+   "unit": "",
+   "verdict": "pass",
+   "window": ""
+  },
+  {
+   "at": 0.0,
+   "basis": null,
+   "criterion": "",
+   "first": null,
+   "id": "47acd59acd",
+   "kind": "oscillation",
+   "last": null,
+   "limit": null,
+   "margin": null,
+   "measured": null,
+   "name": "V oscillates at 0.00333 Hz – 1.98 peak to peak, 98 % of its movement",
+   "normative": false,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "",
+   "run": "big3000000.h5",
+   "severity": null,
+   "signal": "V",
+   "source": "automatic check",
+   "unit": "",
+   "verdict": "outside",
+   "window": ""
+  },
+  {
+   "at": 0.0,
+   "basis": null,
+   "criterion": "",
+   "first": null,
+   "id": "6128c25f9d",
+   "kind": "oscillation",
+   "last": null,
+   "limit": null,
+   "margin": null,
+   "measured": null,
+   "name": "u oscillates at 0.00333 Hz – 1.98 peak to peak, 98 % of its movement",
+   "normative": false,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "",
+   "run": "big3000000.h5",
+   "severity": null,
+   "signal": "u",
+   "source": "automatic check",
+   "unit": "",
+   "verdict": "outside",
+   "window": ""
+  }
+ ],
+ "schema": 2,
+ "summary": {
+  "counts": {
+   "fail": 2,
+   "inconclusive": 0,
+   "not_evaluated": 0,
+   "pass": 1,
+   "waived": 0
+  },
+  "doubt": false,
+  "evaluated": 3,
+  "observations": 2,
+  "observations_outside": 2,
+  "partial": 0,
+  "state": "fail",
+  "total": 3
+ }
+}

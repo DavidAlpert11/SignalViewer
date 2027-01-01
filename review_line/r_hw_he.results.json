@@ -1,0 +1,188 @@
+{
+ "configuration": {
+  "app": "1.65.1",
+  "checks": [
+   {
+    "name": "checks.json",
+    "sha256": "309b43ac9de0"
+   }
+  ],
+  "hash": "b1ad8227",
+  "inputs": [
+   {
+    "name": "step_measured.csv",
+    "sha256": "46df9caa7fab"
+   }
+  ],
+  "profile": null,
+  "settings": {}
+ },
+ "deficiencies": [
+  "524b16873b",
+  "3e5d06892a"
+ ],
+ "events": [
+  {
+   "id": "Ee3c79951",
+   "merged": 2,
+   "normative": true,
+   "rows": [
+    "524b16873b",
+    "3e5d06892a"
+   ],
+   "run": "step_measured.csv",
+   "t0": 1.74,
+   "t1": 2.73,
+   "worst": "524b16873b"
+  }
+ ],
+ "opening": [
+  {
+   "id": "Ee3c79951",
+   "kind": "failed",
+   "merged": 2,
+   "rows": [
+    "524b16873b",
+    "3e5d06892a"
+   ],
+   "t0": 1.74,
+   "t1": 2.73
+  }
+ ],
+ "quality": {
+  "step_measured.csv": {
+   "back": 0,
+   "doubt": false,
+   "gaps": 0,
+   "length": 5.0,
+   "longest": 0.0,
+   "missing": 0,
+   "share": 0.0,
+   "signals": 2
+  }
+ },
+ "report": {
+  "id": "TR-b1ad8227",
+  "revision": 1
+ },
+ "reproduce": "signalviewer-cli report --auto step_measured.csv --out r_hw_he.pdf",
+ "rows": [
+  {
+   "at": 1.74,
+   "basis": "requirement",
+   "criterion": "y overshoot ≤ 10 %",
+   "first": 1.74,
+   "id": "524b16873b",
+   "kind": "overshoot",
+   "last": 1.74,
+   "limit": 10.0,
+   "margin": -10.2202,
+   "measured": 20.2202,
+   "name": "חריגה לכל היותר 10 %",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "the peak after the step",
+   "run": "step_measured.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json 309b43ac",
+   "unit": "%",
+   "verdict": "fail",
+   "window": "1 – end s"
+  },
+  {
+   "at": 1.43,
+   "basis": "requirement",
+   "criterion": "y rise time ≤ 0.4 s",
+   "first": null,
+   "id": "d60d557154",
+   "kind": "rise",
+   "last": null,
+   "limit": 0.4,
+   "margin": 0.09,
+   "measured": 0.31,
+   "name": "זמן עלייה (10 - 90 %) עד 0.4 ש'",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "10 % to 90 % of the step",
+   "run": "step_measured.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json 309b43ac",
+   "unit": "s",
+   "verdict": "pass",
+   "window": "1 – end s"
+  },
+  {
+   "at": 2.73,
+   "basis": "requirement",
+   "criterion": "y settling time ≤ 1.5 s",
+   "first": 2.73,
+   "id": "3e5d06892a",
+   "kind": "settle",
+   "last": 2.73,
+   "limit": 1.5,
+   "margin": -0.23,
+   "measured": 1.73,
+   "name": "מתייצב בתוך 2 % תוך 1.5 ש'",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "from the step until it stays inside its band",
+   "run": "step_measured.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json 309b43ac",
+   "unit": "s",
+   "verdict": "fail",
+   "window": "1 – end s"
+  },
+  {
+   "at": 5.0,
+   "basis": "requirement",
+   "criterion": "y steady-state error ≤ 0.02",
+   "first": null,
+   "id": "ba0c41a1e4",
+   "kind": "sserror",
+   "last": null,
+   "limit": 0.02,
+   "margin": 0.0145248,
+   "measured": 0.00547525,
+   "name": "שגיאה במצב מתמיד לכל היותר 0.02",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "the mean of the last part of the window",
+   "run": "step_measured.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json 309b43ac",
+   "unit": "",
+   "verdict": "pass",
+   "window": "1 – end s"
+  }
+ ],
+ "schema": 2,
+ "summary": {
+  "counts": {
+   "fail": 2,
+   "inconclusive": 0,
+   "not_evaluated": 0,
+   "pass": 2,
+   "waived": 0
+  },
+  "doubt": false,
+  "evaluated": 4,
+  "observations": 0,
+  "observations_outside": 0,
+  "partial": 0,
+  "state": "fail",
+  "total": 4
+ }
+}

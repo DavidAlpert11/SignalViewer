@@ -1,0 +1,6 @@
+exec(open("/tmp/claude-0/s/361628689404/scratchpad/map_rules/lib.py").read(),globals())
+p.set_default_timeout(40000)
+p.evaluate("window.__sv.setState({theme:'light',lang:'en',cursor:{on:false,dual:false,t1:null,t2:null},geoBase:'offline'})"); print('drawing', settle())
+print(cam("Free")); p.locator(".globe3d button[title^='Fit']").first.click(); print(settle())
+shot("p_free_drawing")
+p.evaluate("(()=>{const s=window.__sv.state();const ws=structuredClone(s.ws);const pl=ws.tabs[0].plots[0];pl.curtain=true;window.__sv.setState({ws})})()"); print(settle()); shot("p_free_curtain")

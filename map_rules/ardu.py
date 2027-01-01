@@ -1,0 +1,7 @@
+t=time.time()
+p.locator("[data-example='ardupilot']").first.click()
+p.wait_for_function("window.__svGlobe",timeout=60000); print('globe', round(time.time()-t,2))
+p.wait_for_function("window.__svGlobe.widget.scene.primitives.length>3 && window.__svGlobe.widget.scene.globe.tilesLoaded",timeout=60000); print('tiles', round(time.time()-t,2))
+shot("ardu_loaded")
+p.wait_for_timeout(5000); shot("ardu_5s"); print(st("ws.tabs.map(t=>t.name+':'+t.plots.map(p=>p.mode))"))
+print(p.evaluate("Object.keys(window).filter(k=>k.startsWith('__sv'))"))

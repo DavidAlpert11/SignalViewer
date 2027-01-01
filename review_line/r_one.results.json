@@ -1,0 +1,189 @@
+{
+ "configuration": {
+  "app": "1.65.1",
+  "checks": [
+   {
+    "name": "checks.json",
+    "sha256": "ecc3224df3a3"
+   }
+  ],
+  "hash": "d961cea8",
+  "inputs": [
+   {
+    "name": "aa.csv",
+    "sha256": "5a4b57b1502a"
+   }
+  ],
+  "profile": null,
+  "settings": {}
+ },
+ "deficiencies": [
+  "e6472462f1",
+  "77309f65aa",
+  "3f89116b06"
+ ],
+ "events": [
+  {
+   "id": "Ede06c09e",
+   "merged": 2,
+   "normative": true,
+   "rows": [
+    "3f89116b06",
+    "e6472462f1"
+   ],
+   "run": "aa.csv",
+   "t0": 10.0,
+   "t1": 12.8,
+   "worst": "e6472462f1"
+  },
+  {
+   "id": "E60c670bc",
+   "merged": 1,
+   "normative": true,
+   "rows": [
+    "77309f65aa"
+   ],
+   "run": "aa.csv",
+   "t0": 20.35,
+   "t1": 20.35,
+   "worst": "77309f65aa"
+  }
+ ],
+ "opening": [],
+ "quality": {
+  "aa.csv": {
+   "back": 0,
+   "doubt": false,
+   "gaps": 0,
+   "length": 99.95,
+   "longest": 0.0,
+   "missing": 0,
+   "share": 0.0,
+   "signals": 2
+  }
+ },
+ "report": {
+  "id": "TR-d961cea8",
+  "revision": 1
+ },
+ "reproduce": "signalviewer-cli report --doc <report.md> aa.csv --out r_one.pdf",
+ "rows": [
+  {
+   "at": 12.8,
+   "basis": "requirement",
+   "criterion": "y overshoot ≤ 10 %",
+   "first": 12.8,
+   "id": "e6472462f1",
+   "kind": "overshoot",
+   "last": 12.8,
+   "limit": 10.0,
+   "margin": -27.052,
+   "measured": 37.052,
+   "name": "y overshoot",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "the peak after the step",
+   "run": "aa.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json ecc3224d",
+   "unit": "%",
+   "verdict": "fail",
+   "window": ""
+  },
+  {
+   "at": 20.35,
+   "basis": "requirement",
+   "criterion": "y settling time ≤ 5 s",
+   "first": 20.35,
+   "id": "77309f65aa",
+   "kind": "settle",
+   "last": 20.35,
+   "limit": 5.0,
+   "margin": -5.35,
+   "measured": 10.35,
+   "name": "y settle",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "from the step until it stays inside its band",
+   "run": "aa.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json ecc3224d",
+   "unit": "s",
+   "verdict": "fail",
+   "window": "10 – end s"
+  },
+  {
+   "at": 12.8,
+   "basis": "requirement",
+   "criterion": "y ≤ 3",
+   "first": null,
+   "id": "c9005b8b23",
+   "kind": "range",
+   "last": null,
+   "limit": 3.0,
+   "margin": 1.62948,
+   "measured": 1.37052,
+   "name": "y",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "every sample in the window",
+   "run": "aa.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json ecc3224d",
+   "unit": "",
+   "verdict": "pass",
+   "window": ""
+  },
+  {
+   "at": 10.0,
+   "basis": "requirement",
+   "criterion": "y |error| ≤ 0.3",
+   "first": 10.0,
+   "id": "3f89116b06",
+   "kind": "track",
+   "last": 10.0,
+   "limit": 0.3,
+   "margin": -0.7,
+   "measured": 1.0,
+   "name": "y track",
+   "normative": true,
+   "outside_s": null,
+   "partial": false,
+   "reason": "",
+   "rule": "every sample in the window",
+   "run": "aa.csv",
+   "severity": null,
+   "signal": "y",
+   "source": "checks.json ecc3224d",
+   "unit": "",
+   "verdict": "fail",
+   "window": ""
+  }
+ ],
+ "schema": 2,
+ "summary": {
+  "counts": {
+   "fail": 3,
+   "inconclusive": 0,
+   "not_evaluated": 0,
+   "pass": 1,
+   "waived": 0
+  },
+  "doubt": false,
+  "evaluated": 4,
+  "observations": 0,
+  "observations_outside": 0,
+  "partial": 0,
+  "state": "fail",
+  "total": 4
+ }
+}

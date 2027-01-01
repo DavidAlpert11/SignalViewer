@@ -1,0 +1,71 @@
+diff --git a/tools/arch.py b/tools/arch.py
+index bfb57879c..fbc1efa2d 100644
+--- a/tools/arch.py
++++ b/tools/arch.py
+@@ -254,6 +254,56 @@ def outside_functions(source, lines):
+     return any(i <= len(rows) and rows[i - 1].strip() and not rows[i - 1].lstrip().startswith("#") for i in lines - inside)
+ 
+ 
++def outside_names(source, lines):
++    """TRIAL: the names a change outside every function gives a value to (a constant, a table, an import), or None when a changed line
++    is anything else (a class body, a decorator, a statement that runs at import): then nothing narrower than the file's name is safe"""
++    tree = ast.parse(source)
++    inside = set()
++    for n in ast.walk(tree):
++        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
++            inside |= set(range(n.lineno, (n.end_lineno or n.lineno) + 1))
++    rows, left, names = source.split("\n"), set(), set()
++    for i in lines - inside:
++        if i <= len(rows) and rows[i - 1].strip() and not rows[i - 1].lstrip().startswith("#"):
++            left.add(i)
++    for n in tree.body:
++        span = set(range(n.lineno, (n.end_lineno or n.lineno) + 1))
++        if not (span & left):
++            continue
++        if isinstance(n, (ast.Assign, ast.AnnAssign)) and all(isinstance(t, ast.Name) for t in (n.targets if isinstance(n, ast.Assign) else [n.target])):
++            names |= {t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target])}
++        elif isinstance(n, (ast.Import, ast.ImportFrom)) and not any(a.name == "*" for a in n.names):
++            names |= {(a.asname or a.name).split(".")[0] for a in n.names}
++        elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
++            pass                                                          # the file's own words
++        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
++            pass
++        else:
++            return None
++        left -= span
++    return None if left else names
++
++
++def readers(f, source, names, tm):
++    """TRIAL: the tests of the functions that read one of these names: in the file itself by the map, and in every file that says <file>.<name> or imports it"""
++    out, known = set(), tm["files"].get(f[8:], {})
++    for n in ast.walk(ast.parse(source)):
++        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(isinstance(m, ast.Name) and m.id in names for m in ast.walk(n)):
++            out |= set(known.get(n.name, ()))
++    stem = stem_of(f)
++    said = re.compile("|".join(rf"\b{re.escape(stem)}\.{re.escape(x)}\b|\bimport\b.*\b{re.escape(x)}\b" for x in names) or "$^")
++    tests_ = set()
++    for g in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n"):
++        if g.endswith(".py") and g != f and os.path.exists(os.path.join(ROOT, g)):
++            text = read(g)
++            if re.search(rf"\b{re.escape(stem)}\b", text) and said.search(text):
++                if "/tests/" in g:
++                    tests_.add(g[8:])
++                else:
++                    out |= set(tm["files"].get(g[8:], {}).get("*", ()))
++    return {f"tests/{tm['tests'][t]}" for t in out} | {t for t in tests_ if re.search(r"/test_\w+\.py$", t)}
++
++
+ def by_name(f):
+     """The tests that know a backend file by its name: those named after it or that say its name, and those that know the files that import it.
+     For a file the map does not know (made after the last measured run), and for a change outside every function, which the map cannot follow."""
+@@ -298,7 +348,8 @@ def touched(ref):
+                 continue
+             source, hit = read(f), set()
+             if outside_functions(source, lines):
+-                back |= by_name(f)
++                names = outside_names(source, lines) if os.environ.get("SV_NARROW") else None
++                back |= by_name(f) if names is None else readers(f, source, names, tm)
+             for n in ast.walk(ast.parse(source)):
+                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):
+                     hit |= set(known.get(n.name, ()))
