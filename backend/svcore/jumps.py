@@ -916,7 +916,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         lo, hi = float(t[i - 1]) - hidden - lines.t0, start + later
         before = y[max(left, i - STILL):i]
         level, size = float(y[i - 1]), level + size - float(y[i - 1])
-    elif ramp and j - i >= 2:
+    elif ramp and j - i >= 2 and not (left and i - left < FEW and f.up[k - 1] == f.up[k]):     # (the later part of one long climb has no beginning of its own to ask for)
         own_, moving, start, lo, hi, i = _asked(f, r, start, lo, hi, i)
     if ramp and not was:
         start, lo, hi, i = _seen(f, r, bool(own_), moving, level, start, lo, hi, i)
