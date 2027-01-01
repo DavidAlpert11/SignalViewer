@@ -6,8 +6,11 @@
 On 2027-01-01 a merge stopped at a conflict, `git commit -a` finished it with the marks inside, and it was pushed: main did not start for some
 minutes. So: nothing is committed for you after a conflict, and nothing is pushed with a mark in it, or red."""
 import argparse
+import os
 import subprocess
 import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def run(*a, **k):
@@ -23,6 +26,14 @@ def marks() -> str:
     return out("git", "grep", "-lE", r"^(<<<<<<< |>>>>>>> )", "--", ":!*.min.js")
 
 
+def missing(tests: str, branch=None) -> list:
+    """The test files that are neither here nor on the branch: said before anything is merged."""
+    def there(f):
+        path = os.path.normpath(os.path.join("backend", f)).replace(os.sep, "/")
+        return os.path.exists(os.path.join(ROOT, path)) or bool(branch) and not run("git", "cat-file", "-e", f"{branch}:{path}", stderr=subprocess.DEVNULL).returncode
+    return [t for t in tests.split() if not t.startswith("-") and not there(t.split("::")[0])]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("branch", nargs="?")
@@ -32,6 +43,9 @@ def main():
     p.add_argument("--push", action="store_true")
     p.add_argument("--trailer", default="", help="the lines every commit ends with")
     a = p.parse_args()
+    wrong = missing(a.tests, a.branch if not a.push else None)
+    if wrong:
+        return f"no such tests (they are read from backend/): {', '.join(wrong)}. Nothing was merged"
     if out("git", "branch", "--show-current") != "main":
         return "not on main"
     if out("git", "status", "--short", "--untracked-files=no"):
