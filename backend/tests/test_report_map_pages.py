@@ -54,8 +54,8 @@ def test_the_hebrew_words_of_the_pages_match_the_english_ones():
 
 
 def test_the_offline_map_is_drawn_past_its_datas_last_level():
-    """A4: a 200 m flight is not a stretched tile of zoom 14. The app's own tile server still ends at the data's last level
-    (its map stretches that one itself)."""
+    """A4: a 200 m flight is not a stretched tile of zoom 14. The app's own map too, since a new session
+    opens on the drawing (M2: a road was an orange band 60 m wide with stepped edges)."""
     from app import tiles
-    assert not tiles.addressable("offline_topo", 15, 0, 0) and basemap.render_tile("offline_topo", 17, 0, 0) is None
-    assert basemap.render_tile("offline_topo", 17, 77700, 52500, deep=True)
+    assert tiles.addressable("offline_topo", 18, 0, 0) and basemap.render_tile("offline_topo", 19, 0, 0) is None
+    assert basemap.render_tile("offline_topo", 17, 77700, 52500) == basemap.render_tile("offline_topo", 17, 77700, 52500, deep=True)

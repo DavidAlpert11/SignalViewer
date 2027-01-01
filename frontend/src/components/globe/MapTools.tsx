@@ -7,18 +7,18 @@ import { pairOf } from "../../relation";
 import { actions } from "../../store";
 import type { GlobeView } from "./view";
 
-export interface ToolsState { trackUp: boolean; above: boolean; level: boolean; along: boolean; canAlong: boolean; curtain: boolean; namesOn: boolean; showBox: boolean; dispOn: boolean;
+export interface ToolsState { trackUp: boolean; above: boolean; level: boolean; along: boolean; canAlong: boolean; curtain: boolean; /** what the curtain is when nobody chose */ curtainAuto: boolean; toggleCurtain: () => void; namesOn: boolean; showBox: boolean; dispOn: boolean;
   measuring: boolean; measure: (on: boolean) => void; dragged: boolean; backToFollow: () => void; detached: boolean; toggleOwn: () => void;
   /** null: nothing happened that could be shown */ events: "off" | "dots" | "names" | null; falls: ReturnType<typeof fallOffers> }
 
 export function MapNow({ view: { plot, clean }, s }: { view: GlobeView; s: ToolsState }) {
-  const t = useT(), { trackUp, above, level, along, canAlong, curtain, measuring, dragged } = s, centred = !!plot.followObject;
+  const t = useT(), { trackUp, above, along, canAlong, curtain, measuring, dragged } = s, centred = !!plot.followObject;
   return <>
       {(trackUp || centred || above) && <button className={`g3-toggle geo-up${trackUp ? " on" : ""}`} aria-pressed={trackUp} title={t(trackUp ? "mapTrackUpOnHint" : "mapTrackUpHint")}
         aria-label={t("mapTrackUp")} onClick={() => actions.updatePlot(plot.id, { mapUp: trackUp ? undefined : "track" })}>↑<span className="cam-txt"> {t("mapTrackUp")}</span></button>}
       {clean && <button className="g3-toggle map-clean on" aria-pressed title={t("mapCleanOffHint")} onClick={() => actions.updatePlot(plot.id, { clean: undefined })}>{t("mapClean")} ×</button>}
       {along && canAlong && <button className="g3-toggle map-along on" aria-pressed title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: undefined })}>{t("mapAlong")} ×</button>}
-      {curtain && !level && <button className="g3-toggle map-curtain on" aria-pressed title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: undefined })}>{t("mapCurtain")} ×</button>}
+      {curtain && !s.curtainAuto && <button className="g3-toggle map-curtain on" aria-pressed title={t("mapCurtainHint")} onClick={s.toggleCurtain}>{t("mapCurtain")} ×</button>}
     {plot.comesDown && !clean && <button className="g3-toggle map-down on" aria-pressed title={t("downHint")} onClick={() => actions.updatePlot(plot.id, { comesDown: undefined })}>{t("downTitle")} ×</button>}
     {measuring && <button className="g3-toggle map-measure on" aria-pressed title={t("g3MeasureHint")} onClick={() => s.measure(false)}>{t("g3Measure")} ×</button>}
     {dragged && centred && <button className="g3-toggle geo-back" onClick={s.backToFollow}>{t("mapBackToFollow")}</button>}
@@ -39,14 +39,14 @@ function ThirdObject({ plot, objects }: Pick<GlobeView, "plot" | "objects">) {
 }
 
 export function MapExtras({ view, s }: { view: GlobeView; s: ToolsState }) {
-  const t = useT(), { plot, objects, clean, live, scene3 } = view, { level, along, canAlong, curtain, namesOn, showBox, dispOn, measuring, detached, falls } = s;
+  const t = useT(), { plot, objects, clean, live, scene3 } = view, { along, canAlong, curtain, namesOn, showBox, dispOn, measuring, detached, falls } = s;
   return <>
     {!clean && <button className="g3-toggle map-clean" aria-pressed={false} title={t("mapCleanHint")} onClick={() => actions.updatePlot(plot.id, { clean: true })}>{t("mapClean")}</button>}
     <button className={`g3-toggle map-names${namesOn ? " on" : ""}`} aria-pressed={namesOn} disabled={clean} title={t("mapNamesHint")} onClick={() => actions.updatePlot(plot.id, { showNames: !namesOn })}>{t("mapNames")}</button>
     <button className={`g3-toggle map-rings${!clean && plot.showRings !== false ? " on" : ""}`} aria-pressed={!clean && plot.showRings !== false} disabled={clean} title={t("mapRingsHint")}
       onClick={() => actions.updatePlot(plot.id, { showRings: plot.showRings === false ? undefined : false })}>{t("mapRings")}</button>
     <button className={`g3-toggle map-along${along && canAlong ? " on" : ""}`} aria-pressed={along && canAlong} disabled={clean || !canAlong} title={t(canAlong ? "mapAlongHint" : "mapAlongNone")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: along ? undefined : true })}>{t("mapAlong")}</button>
-    <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} disabled={clean} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain === level ? undefined : !curtain })}>{t("mapCurtain")}</button>
+    <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} disabled={clean} title={t("mapCurtainHint")} onClick={s.toggleCurtain}>{t("mapCurtain")}</button>
     {([...live.moving].some(([id, mv]) => { const m = scene3.current.models.get(id), has = m && live.ownModels.get(m); return !has || mv.parts.some((q) => has.includes(q.node)); }) || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
       onClick={() => actions.updatePlot(plot.id, { partsStill: plot.partsStill ? undefined : true })}>{t("mapParts")}</button>}
     {objects.filter((o) => !o.aim).length > 2 && <ThirdObject plot={plot} objects={objects} />}

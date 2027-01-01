@@ -3,7 +3,7 @@ import { momentFull } from "../moment";
 import { actions, useApp, type MapObject, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { altAt, angleUnitOf, fmtDistance, objectAt, trackTime, type ObjTrack } from "../mapObjects";
-import { errorAlong, mayBeOne, pairOf, relation, type At } from "../relation";
+import { errorAlong, errorRamp, mayBeOne, pairOf, relation, type At } from "../relation";
 import { findPlace, shownPlaces } from "../places";
 import { fmtHud } from "../mapDefaults";
 import PairTable, { type PairStates } from "./PairTable";
@@ -136,7 +136,7 @@ export default function RelationPanel({ plot, objects, tracks, now }: { plot: Pl
         return (
           <label className="rel-err" title={t("errSurfaceHint")}>
             <input type="checkbox" checked={plot.errorSurface !== false} onChange={(ev) => actions.updatePlot(plot.id, { errorSurface: ev.target.checked ? undefined : false })} />
-            {t("errSurface")} <ColourRamp lo="0" hi={fmtDistance(e.p95, lang)} background="linear-gradient(90deg, var(--err-lo), var(--err-mid), var(--err-hi))" /> <small>({t("errScale")})</small>
+            {t("errSurface")} <ColourRamp lo="0" hi={fmtDistance(e.p95, lang)} background={errorRamp} /> <small>({t("errScale")})</small>
           </label>
         );
       })()}

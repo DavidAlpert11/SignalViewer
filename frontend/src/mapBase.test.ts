@@ -5,8 +5,8 @@ import { useApp } from "./store";
 import { reset } from "./test/fixtures";
 
 describe("the ground under the map", () => {
-  it("a new session stands on the realistic ground; a saved one keeps its own, and one from before it the drawing", async () => {
-    expect(useApp.getInitialState().geoBase).toBe("land");
+  it("a new session stands on the drawing; a saved one keeps its own - the landscape too", async () => {
+    expect(useApp.getInitialState().geoBase).toBe("auto");
     reset([]);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } })));
     const ws = structuredClone(useApp.getState().ws);

@@ -95,7 +95,7 @@ def is_site(doc: Any) -> bool:
                                       or (isinstance(doc.get("points"), list) and "sensor" in doc))
 
 
-_SITES: Dict[Tuple[str, float], Dict[str, Any]] = {}
+_SITES: Dict[Tuple[str, float], Tuple[Dict[str, Any], list]] = {}     # -> (the site, its model files as they were)
 
 
 def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
@@ -106,16 +106,18 @@ def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
         return "", {}
     try:
         key = (path, os.path.getmtime(path))
-        if key not in _SITES:
+        kept = _SITES.get(key)
+        if kept is None or any(mesh.stamp(f) != at for f, at in kept[1]):         # (a model beside it written again)
             if len(_SITES) > 200:
                 _SITES.clear()
             s = load(path)
             tops = [b["top"] for b in s["structures"]] + [q["alt"] for q in s["points"]]
+            read = [(m["file"], mesh.stamp(m["file"])) for m in s["models"]]
             for m in s["models"]:
                 v = mesh.place(mesh.load_cached(m["file"])[0], m["heading"], m["scale"], m["up"])
                 tops.append(m["alt"] + float(v[:, 2].max()))
-            _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}
-        return os.path.basename(path), _SITES[key]
+            kept = _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}, read
+        return os.path.basename(path), kept[0]              # (in hand: another request may empty the memory meanwhile)
     except (OSError, ValueError, SiteError, TypeError, KeyError, AttributeError, IndexError):      # (another tool's site.json: no recording near it opened)
         return "", {}
 
@@ -137,7 +139,8 @@ def _origin_said(recording: Optional[str]) -> Optional[Dict[str, Any]]:
         return None
     st = os.stat(recording)
     key = (recording, st.st_mtime, st.st_size)
-    if key not in _NOTES:
+    got = _NOTES.get(key, ...)
+    if got is ...:
         from svcore.csv_loader import lead_lines
         if len(_NOTES) > 200:
             _NOTES.clear()
@@ -150,7 +153,7 @@ def _origin_said(recording: Optional[str]) -> Optional[Dict[str, Any]]:
             lat, lon = float(m.group(1)) * (-1 if (m.group(2) or "").upper() == "S" else 1), float(m.group(3)) * (-1 if (m.group(4) or "").upper() == "W" else 1)
             got = [lat, lon, float(m.group(5) or 0.0) * (0.3048 if m.group(6) else 1.0)] if abs(lat) <= 90 and abs(lon) <= 180 else None
         _NOTES[key] = got
-    return {"at": _NOTES[key], "via": os.path.basename(recording), "above": False} if _NOTES[key] else None
+    return {"at": got, "via": os.path.basename(recording), "above": False} if got else None
 
 
 def origin_beside(recording: Optional[str]) -> Optional[Dict[str, Any]]:

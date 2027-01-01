@@ -353,7 +353,7 @@ def _finish(x: _Sent, codes: Dict[str, int]) -> None:
     record["exit_codes"] = codes
     record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == basics.TIMED_OUT)
     record["stopped"] = sorted(k2 for k2, c in codes.items() if c == basics.STOPPED)
-    record["times"] = {k2: v for k2, v in basics._TIMES.get(x.key, {}).items()}
+    record["times"] = dict(basics._TIMES.get(x.key, {}))        # (a copy made at once: the runs write it)
     record["finished"] = outside.now()
     watch = night.WATCHES.get(x.key)
     if watch is not None and watch.halted:

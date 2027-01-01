@@ -93,3 +93,29 @@ def test_check_auto_keeps_a_row_and_history_prints_the_trend(tmp_path, capsys):
     assert main(["history", str(tmp_path / "b.csv"), "--good"]) == 0
     out = capsys.readouterr().out
     assert "2 recordings of this kind" in out and "good" in out and "since b.csv" in out
+
+
+def test_a_signal_read_as_a_state_since_then_is_no_longer_above_the_good_runs(tmp_path):
+    """The row of an open recording was kept whatever its signals were read as: a state was "22.15, above 8.849 - 11.16" (a reading of 2027-01-01)."""
+    from app.store import store
+    t = np.arange(400) / 100
+    p = tmp_path / "r.csv"
+    p.write_text("time,speed,other\n" + "".join(f"{x},{10 + np.sin(x)},{x * 2}\n" for x in t))
+    run = TestClient(app).post("/api/files/open", json={"paths": [str(p)]}).json()["opened"][0]["id"]
+    was = dict(store.read_as)
+    try:
+        assert "speed" in ah.row_of(store, run)["stats"]
+        store.set_read_as({"speed": "state"})
+        now = ah.row_of(store, run)
+        assert "speed" not in now["stats"] and "other" in now["stats"]
+    finally:
+        store.set_read_as(was)
+        store.remove(run)
+
+
+def test_a_closed_recording_has_no_findings_and_says_so():
+    from app.reportparts_health import findings
+    from app.store import store
+    from svcore.closed import FileClosed
+    with pytest.raises(FileClosed):
+        findings(store, "gone0000")

@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from app import thresholds
-from app.objecttrack import ObjectTrackRequest, track_of
+from app.objecttrack import ObjectTrackRequest, altitude, track_of
 from svcore import chain, outcomes
 
 
@@ -51,7 +51,7 @@ def of_track(store: Any, lat: str, lon: str, alt: Optional[str], aims: Sequence[
     for a in aims:
         try:
             given.append({"id": a["id"], "role": a["role"], "lat": _place(store, a["lat"]), "lon": _place(store, a["lon"]),
-                          "alt": store.signal(a["alt"]) if a.get("alt") else None})
+                          "alt": altitude(store, a["alt"])[:2] if a.get("alt") else None})
         except KeyError:
             continue                                                         # its signal is no longer open: the others stay
     ok = np.isfinite(la) & np.isfinite(lo)

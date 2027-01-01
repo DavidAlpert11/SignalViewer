@@ -95,7 +95,8 @@ def compared(store, rids: Sequence[str], ref: str = "", align: str = "") -> Opti
     if pr is None:
         return None
     tf = tolerances_file(store, rids)
-    key = (pr, tf, os.path.getmtime(tf) if tf else 0, align, id(store))
+    # (what the recordings hold now and where they stand in time: a signal scaled after a first look was still said to pass)
+    key = (pr, tf, os.path.getmtime(tf) if tf else 0, align, id(store), tuple((store.data_key(r), float(store.get(r).run.time_offset or 0.0)) for r in pr))
     if key in _CACHE:
         return _CACHE[key]
     raw: Dict[str, Any] = {}

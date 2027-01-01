@@ -18,9 +18,10 @@ import pandas as pd
 
 from svcore import study as studies
 from svcore import table_match
+from svcore.recent import Recent
 
 KEY, OFF, SOURCE = "ready_tables", "tables_not_counted", "_source"
-_READ: Dict[str, pd.DataFrame] = {}
+_READ = Recent(6)
 
 
 @dataclass
@@ -95,9 +96,7 @@ def rows_of(r: Ready, folder: str, names: Sequence[str], columns: Optional[Seque
         df = table_match.rows(r.entry, folder)
         low = {c.lower(): c for c in names if c not in df.columns}
         df = df.rename(columns={c: low.pop(str(c).lower()) for c in df.columns if c not in names and str(c).lower() in low and c not in (r.entry.get("unlike") or [])})
-        while len(_READ) >= 6:
-            _READ.pop(next(iter(_READ)))
-        _READ[key] = df
+        _READ.put(key, df)
     out = df if columns is None else df[[c for c in df.columns if c in columns]]
     return out.assign(**{"round": pd.NA, "state": "done", SOURCE: r.id})
 

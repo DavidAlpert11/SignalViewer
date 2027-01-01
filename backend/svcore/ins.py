@@ -68,10 +68,11 @@ of time - the docs say so and the trust report keeps the numbers.
 import hashlib
 import json
 import math
-from collections import OrderedDict
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+
+from svcore.recent import Recent
 
 Signal = Tuple[np.ndarray, np.ndarray]
 
@@ -82,8 +83,7 @@ POS_FRAMES = ("ned", "enu", "ecef", "lla")
 VEL_FRAMES = ("ned", "enu", "body", "ecef")
 G0 = 9.80665
 
-_CACHE: "OrderedDict[str, Dict]" = OrderedDict()
-_CACHE_MAX = 3
+_CACHE = Recent(3)
 PASSES_MAX = 4        # with 15 states, smoothed: forward-backward again from the start it found, at most
 CHUNK_S = 5.0          # the closed-loop filter feeds the attitude and gyro bias back this often (s)
 
@@ -198,14 +198,7 @@ def solve(signals: List[Signal], params: Dict) -> Dict:
     """The whole solution (cached): t, p (3, n) NED metres from the reference, v (3, n) NED m/s, R (3, 3, n)
     body -> NED, ref (lat, lon, alt) or None, info (what the report says)."""
     key = _key(signals, params)
-    if key in _CACHE:
-        _CACHE.move_to_end(key)
-        return _CACHE[key]
-    sol = _solve(signals, params)
-    _CACHE[key] = sol
-    while len(_CACHE) > _CACHE_MAX:
-        _CACHE.popitem(last=False)
-    return sol
+    return _CACHE.once(key, lambda: _solve(signals, params))
 
 
 def _solve(signals: List[Signal], params: Dict) -> Dict:

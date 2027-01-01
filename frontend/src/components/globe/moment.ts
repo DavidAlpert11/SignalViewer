@@ -164,8 +164,8 @@ function placeObject(v: MomentView, now: Now, one: One) {
   const g = tr.ground ? lerp(tr.ground[lo], tr.ground[hi]) : NaN;
   const agl = Number.isFinite(g) && plot.ground !== "grid" ? h - g : null;      // (no place: no ground is known)
   if (d.label) { d.label.position = drawn; d.named = namesOn; d.label.show = d.named && !d.joined; }
-  const { gs, vs } = ratesAt(o, tr, tNow);
-  states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, drawn, lat: p.lat, lon: p.lon, alt: h, agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
+  const { gs, vs } = ratesAt(o, tr, tNow), rec = tr.alt ? lerp(tr.alt[lo], tr.alt[hi]) : NaN;
+  states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, drawn, lat: p.lat, lon: p.lon, alt: h, rec: Number.isFinite(rec) ? rec : null, ref: o.altRef ?? "msl", agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
     pitch: tr.pitch ? cz.Math.toDegrees(pitch) : null, roll: tr.roll ? cz.Math.toDegrees(roll) : null, gs, vs });
   // P9: the drop line to the ground and the disc under it; the last 10 s
   if (d.drop && d.disc) {

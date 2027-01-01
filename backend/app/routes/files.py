@@ -491,7 +491,7 @@ def _names_answer(run_id: str) -> dict:
     from svcore import reportparts as rp
     path = recording_of(store, run_id)
     n = names_of(store, run_id)
-    run = store.runs[run_id].run
+    run = store.get(run_id).run
     ids = [f"{run_id}/{k}" for k, sg in run.signals.items() if not sg.labels]
     cut = len(run_id) + 1
     found = [{"setpoint": p["setpoint"][cut:], "measured": p["measured"][cut:], "by": p.get("by", "guess")}

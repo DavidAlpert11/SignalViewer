@@ -88,6 +88,7 @@
 .pair-table thead i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 5px; }
 .pair-table td { font-family: var(--mono); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .pair-table .pair-d { color: var(--amber); padding-inline: 5px; }
+.pair-table .pair-ref { display: block; font-size: var(--fs-xs); line-height: 1.1; }
 .pair-table .fd-plot { color: inherit; font-size: inherit; }
 .fd-apart { color: var(--amber); }
 /* FD-1: the flight's numbers under the box, two in a row, by their groups */

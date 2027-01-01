@@ -543,6 +543,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
 
   set: (p) => set(p),
   toast: (t) => {
+    const closed = t.kind === "error" ? /closed \(run (\w+)\)/.exec(t.text) : null;
+    if (closed && !get().runs.some((r) => r.id === closed[1])) return;      // an answer about a file closed here meanwhile: nothing to say
     const id = uid("m");
     // the same message again replaces the old one instead of stacking up; LK-1: so does an offer about the plots an
     // earlier one (a line added to one plot, then to another: two "to the right axis?" stood over the plots at once)

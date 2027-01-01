@@ -115,7 +115,7 @@ def test_a_formula_mathtext_cannot_read_is_drawn_by_tex(st):
 def _no_system_tex(monkeypatch):
     from app import reportdoc
     monkeypatch.setattr(reportdoc, "_math_cache", {})               # formulas drawn earlier by the computer's TeX
-    monkeypatch.setattr(TX, "_cache", {})
+    monkeypatch.setattr(TX, "_cache", type(TX._cache)(400))
     for e in TX.ENGINES + ("latex", "latexmk", "dvisvgm", "dvipng", "pdftoppm", "gs", "gswin64c", "mgs"):
         monkeypatch.setitem(TX._found, e, None)
 

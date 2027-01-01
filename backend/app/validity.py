@@ -8,6 +8,8 @@ from typing import Dict, Optional
 
 import numpy as np
 
+from app.objecttrack import altitude
+
 _CACHE: "OrderedDict[tuple, Optional[Dict]]" = OrderedDict()
 
 
@@ -16,14 +18,16 @@ def active_window(store, rid: str) -> Optional[Dict]:
     from app.sites import vehicle_drawn
     run = store.get(rid).run                   # as it is now: its data (a live one grows), its place in time, the kind of vehicle chosen since
     key = (id(store), rid, id(run), store.data_key(rid), float(run.time_offset or 0.0), repr(vehicle_drawn(store, rid)))
-    if key not in _CACHE:
-        try:
-            _CACHE[key] = _airborne(store, rid) or _armed(store, rid)
-        except Exception:                      # a recording these readers were not written for: judged whole, as before
-            _CACHE[key] = None
-        while len(_CACHE) > 64:
-            _CACHE.popitem(last=False)
-    return _CACHE.get(key)
+    if key in _CACHE:
+        return _CACHE.get(key)
+    try:
+        got = _airborne(store, rid) or _armed(store, rid)
+    except Exception:                          # a recording these readers were not written for: judged whole, as before
+        got = None
+    _CACHE[key] = got
+    while len(_CACHE) > 64:
+        _CACHE.popitem(last=False)
+    return got                                 # (the answer in hand: others may have put this one out meanwhile)
 
 
 GROUND = ("vehicle", "ship", "car", "rover")
@@ -57,7 +61,7 @@ def _above_ground(store, rid: str) -> float:
         t, la = (np.asarray(v, float) for v in store.signal(p["lat"]["id"]))
         on = []
         for k_ in ("lon", "alt"):
-            x, y = (np.asarray(v, float) for v in store.signal(p[k_]["id"]))
+            x, y = (np.asarray(v, float) for v in (altitude(store, p[k_]["id"])[:2] if k_ == "alt" else store.signal(p[k_]["id"])))
             on.append(np.interp(t, x[np.isfinite(y)], y[np.isfinite(y)]) if np.isfinite(y).any() else np.full(len(t), np.nan))
         lo, al = on
         ok = np.isfinite(la) & np.isfinite(lo) & np.isfinite(al)
@@ -82,7 +86,7 @@ def _airborne(store, rid: str) -> Optional[Dict]:
         alt_id = (c.get("picks") or {}).get("alt", {}).get("id")
         if not alt_id or c.get("pos") != "lla":
             continue
-        t, alt = store.signal(alt_id)
+        t, alt, _known = altitude(store, alt_id)
         t, alt = np.asarray(t, float), np.asarray(alt, float)
         ok = np.isfinite(alt)
         if ok.sum() < 20:

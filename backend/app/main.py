@@ -12,6 +12,7 @@ import math
 import os
 import re
 
+from svcore.closed import FileClosed
 from svcore.one_thread import load_numpy
 
 load_numpy()                      # before anything else brings numpy
@@ -33,6 +34,7 @@ from app.routes import (
     export,
     files,
     fs,
+    heights,
     jobs,
     live,
     maps,
@@ -180,6 +182,12 @@ async def _unexpected_error(request: Request, exc: Exception):
                             status_code=500)
 
 
+@app.exception_handler(FileClosed)
+async def _closed(request: Request, exc: FileClosed):
+    # an answer that came after its file was closed: no fault, and nothing in the error log (the page says nothing of a file it closed)
+    return SafeJSONResponse({"detail": f"This file was closed (run {exc.args[0]})."}, status_code=404)
+
+
 @app.exception_handler(OSError)
 async def _write_error(request: Request, exc: OSError):
     # RB-1: every failed save (a session, an export, a report, the autosave) answers the same way
@@ -216,6 +224,7 @@ app.include_router(messages.router)      # MSG3
 app.include_router(compare.router)
 app.include_router(divergence.router)    # IV5
 app.include_router(export.router)
+app.include_router(heights.router)    # M1
 app.include_router(maps.router)
 app.include_router(mesh.router)
 app.include_router(pyops.router)

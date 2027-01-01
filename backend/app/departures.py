@@ -21,6 +21,7 @@ from app.names import names_of
 from app.tiers import BROKE
 from svcore.site import origin_beside
 from svcore.time_axis import unit_off
+from svcore.closed import FileClosed
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} is {v} s late", "late_more": "so it shows the place {d} m back along the way", "late_rest": "without the delay it is {r} m off", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "too_high": ", {u} m too high", "too_low": ", {u} m too low", "order": "In time order: {list}.", "order_cmd": "the command of {s} at its limit, {v}", "order_at": "at {t} s {what}", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them (averaged over 1 s)", "posvel_what": "{s}: position against velocity",
-        "high_coarse": "The ground's height is known there only every {g}, so this is approximate.", "high_home": "Its heights are drawn as above the place where it began: read as above the sea they do not fit the ground here.", "high_corner": "Its heights are metres above its corner, and are drawn so above the ground there: with the origin's {c} m added they do not fit the ground.", "corner": "The altitude shown is its height above the corner plus the origin's {c} m.", "high_ground": "It is drawn on the ground: its heights, read as above the sea, do not fit the ground here.",
+        "high_coarse": "The ground's height is known there only every {g}, so this is approximate.", "high_guess": "Its heights begin at 0 where the ground is far under the sea, so they are read as above the place where it began. That is a guess: if they are above the sea, say so in the object's window (*Altitude is*).", "high_home": "Its heights are drawn as above the place where it began: read as above the sea they do not fit the ground here.", "high_corner": "Its heights are metres above its corner, and are drawn so above the ground there: with the origin's {c} m added they do not fit the ground.", "corner": "The altitude shown is its height above the corner plus the origin's {c} m.", "high_ground": "It is drawn on the ground: its heights, read as above the sea, do not fit the ground here.",
         "unplaced": "The positions are in metres ({list}) and nothing says where they start: they are drawn on a plain ground in metres, not on the Earth.", "ahead": "It ends before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "above": "The recording ends {h} m above where it began.", "height_only": "The height of {s} was off by up to {d} m, at {t} s.", "absent": "Not in this recording: {list}.",
         "stage_sensors": "sensors", "stage_sixdof": "a physics model", "stage_navigation": "navigation", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its {edge} recorded value",
@@ -88,7 +89,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} מאחר ב־{v} שניות", "late_more": "לכן הוא מראה את המקום {d} מ׳ אחורה בדרך", "late_rest": "בלי האיחור הוא סוטה ב־{r} מ׳", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "too_high": ", {u} מ׳ גבוה מדי", "too_low": ", {u} מ׳ נמוך מדי", "order": "לפי סדר הזמן: {list}.", "order_cmd": "הפקודה של {s} בגבול שלה, {v}", "order_at": "בשנייה {t} {what}", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם (בממוצע על שנייה)", "posvel_what": "{s}: מיקום מול מהירות",
-        "high_coarse": "גובה הקרקע שם ידוע רק כל {g}, ולכן זה בקירוב.", "high_home": "הגבהים שלו מצוירים מעל נקודת ההתחלה: אילו נמדדו מעל פני הים, הם לא היו מתאימים לגובה הקרקע כאן.", "high_corner": "הגבהים שלו נמדדים מעל הפינה שלו, וכך הם מצוירים מעל הקרקע שם: בתוספת {c} המטרים של נקודת המוצא הם לא היו מתאימים לגובה הקרקע.", "corner": "הגובה המוצג הוא הגובה מעל הפינה ועוד {c} המטרים של נקודת המוצא.", "high_ground": "הוא מצויר על הקרקע: אילו הגבהים שלו נמדדו מעל פני הים, הם לא היו מתאימים לגובה הקרקע כאן.",
+        "high_coarse": "גובה הקרקע שם ידוע רק כל {g}, ולכן זה בקירוב.", "high_guess": "הגבהים שלו מתחילים ב־0 במקום שהקרקע בו עמוק מתחת לפני הים, ולכן הם נקראים כגובה מעל נקודת ההתחלה. זה ניחוש: אם הם מעל פני הים, בחרו זאת בחלון של האובייקט (*הגובה הוא*).", "high_home": "הגבהים שלו מצוירים מעל נקודת ההתחלה: אילו נמדדו מעל פני הים, הם לא היו מתאימים לגובה הקרקע כאן.", "high_corner": "הגבהים שלו נמדדים מעל הפינה שלו, וכך הם מצוירים מעל הקרקע שם: בתוספת {c} המטרים של נקודת המוצא הם לא היו מתאימים לגובה הקרקע.", "corner": "הגובה המוצג הוא הגובה מעל הפינה ועוד {c} המטרים של נקודת המוצא.", "high_ground": "הוא מצויר על הקרקע: אילו הגבהים שלו נמדדו מעל פני הים, הם לא היו מתאימים לגובה הקרקע כאן.",
         "unplaced": "המיקומים במטרים ({list}) ושום דבר לא אומר איפה הם מתחילים: הם מצוירים על קרקע ריקה במטרים, לא על כדור הארץ.", "ahead": "היא נגמרת לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "above": "ההקלטה נגמרת {h} מ׳ מעל המקום שבו התחילה.", "height_only": "הגובה של {s} סטה עד {d} מ׳, בשנייה {t}.", "absent": "לא בהקלטה הזאת: {list}.",
         "stage_sensors": "חיישנים", "stage_sixdof": "מודל פיזיקלי", "stage_navigation": "ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח על הערך {edge} שהוקלט לו",
@@ -363,6 +364,8 @@ def _gaps(m: _Maker) -> None:
     tied = run_gaps(m.store, m.rid, m.lang)["chain"]     # one that keeps following something else is no way of working
     try:
         nav: Dict[str, Any] = navigation(m.store, m.rid, m.lang) or {}
+    except FileClosed:
+        raise
     except Exception:
         log.warning("the navigation of the recording could not be read", exc_info=True)
         nav = {}
@@ -992,6 +995,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         try:
             # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
             chain = chain_kept(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
+        except FileClosed:
+            raise
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
@@ -1002,6 +1007,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     for step, arg in steps:
         try:
             step(m, arg) if arg is not None else step(m)    
+        except FileClosed:
+            raise
         except Exception:                                # one source that cannot read this recording does not silence the others
             log.warning("departures: %s", step.__name__, exc_info=True)
     from app.tiers import order
@@ -1015,6 +1022,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     from app.run_nav import navigation
     try:
         nav = navigation(store, rid, m.lang)
+    except FileClosed:
+        raise
     except Exception:
         nav = None
     return {"items": items, "meanwhile": " ".join(x for x in (_in_order(m, items), _meanwhile(m, items)) if x), "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None, "nav": nav}
@@ -1132,7 +1141,7 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     end = next((el for el in els if el.get("kind") == "end"), None)
     h = ((chain or {}).get("answer") or {}).get("heights")
     if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
-        out.append(m.w["high_corner" if h.get("corner") and h["ref"] == "home" else "high_" + h["ref"]].format(c="%.0f" % (h.get("corner") or 0.0)))
+        out.append(m.w["high_corner" if h.get("corner") and h["ref"] == "home" else "high_guess" if h.get("guess") and h["ref"] == "home" else "high_" + h["ref"]].format(c="%.0f" % (h.get("corner") or 0.0)))
         if (h.get("step") or 0) > basemap.COARSE_M:
             out.append(m.w["high_coarse"].format(g=basemap.step_words(h["step"], m.lang)))
     elif h and h.get("corner"):
@@ -1236,6 +1245,8 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     from app.stage_cards import cards
     try:
         tables = cards(store, rid, chain, d, lang) if chain else {}
+    except FileClosed:
+        raise
     except Exception:                                    # the answers stand without their tables
         log.warning("the stages' tables", exc_info=True)
         tables = {}
