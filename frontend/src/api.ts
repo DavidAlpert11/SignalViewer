@@ -216,7 +216,7 @@ export interface RunOverview { phaseSignal: string | null; phases: { a: number; 
   flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min";
     /** it lasts to the recording's end; the samples of a pattern that repeats; the event it is part of (several signals at one moment) */ end?: boolean; period?: number; event?: number }[];
   /** NC-3: what it holds that is no fault: a level that changed and stayed, one quantity in two units */
-  notes?: { kind: "level" | "units"; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
+  notes?: { kind: "level" | "units" | "between"; /** a change that took its time: when it was there */ until?: number; /** ... and its beginning is not known to the second */ about?: boolean; /** between: how often it changed */ times?: number; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;

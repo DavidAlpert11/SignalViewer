@@ -17,6 +17,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 
+from app.run_line import changed
 from app.reportparts_base import Part, table
 from app.on_the_line import DRAWN
 from svcore import verdicts as vd
@@ -454,7 +455,11 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     if "method" in p.doc_parts:                  # small, over everything: a machine wrote this and nobody read it yet; what it is about
         p.say((ANSWER if p.foldable else "") + _identity(p, rids, j, "what") if p.among else "%s · %s" % (w["id_stamp"], _identity(p, rids, j, "what")))
     if s["state"] == "findings_only":
-        head = "%s - %s" % (w["state"]["findings_only"], w["state_obs" if any(d["items"] for d in out.values()) else "state_obs_none"])
+        some = any(d["items"] for d in out.values())
+        # a level that changed and stayed: said, never "nothing" over it (as the line over the recording)
+        moved = [] if some else [(p.store.get(r).name, x) for r in rids for x in [changed(p.store, r, p.lang)] if x]
+        said_ = " ".join(("\u2068%s\u2069" % f + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
+        head = "%s - %s" % (w["state"]["findings_only"], w["state_obs"] if some else said_ or w["state_obs_none"])
     p.say(head)
     if s["state"] != "findings_only":
         p.say(_counts(w, s) + (w["cells"] if per_run else ""))
@@ -611,7 +616,7 @@ def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict
                 first = sorted(d["items"][:3], key=lambda x: (x["t0"] is None, x["t0"] or 0.0))
                 said.append(w["each_dep"].format(n=n, list="; ".join(short_of({**x, "with": []}, p.lang) for x in first) + (" …" if n > 3 else "")))
         elif not mine:
-            said.append(w["each_none"])
+            said.append(changed(p.store, r, p.lang) or w["each_none"])
         nav = nav_line(p, d) or (unchecked("", d["navSaid"], p.lang) + "." if d["navSaid"] and not d["navSaid"]["checked"] else "")
         mark = "✖" if bad else "⚠" if n else "✔" if not mine or all(x["verdict"] == vd.PASS for x in mine) else "◐"
         go = " [%s](#%s)" % (p.S["sum_go"], heading_id(name)) if p.foldable else ""
