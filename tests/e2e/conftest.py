@@ -161,8 +161,9 @@ def pytest_runtest_logreport(report):
         report.duration = max(0, report.duration - _told.pop(report.nodeid, 0))
 
 
-STANDS = """() => { const s = window.__svStudy?.state?.(), p = s?.loopProgress; if (!s?.study) return null;
+STANDS = """() => { const s = window.__svStudy?.state?.(), p = s?.loopProgress, a = window.__svSweeps?.state?.(); if (!s?.study) return null;
   return { error: s.error, unsaved: JSON.stringify(s.study) !== s.saved, step: document.querySelector('.sw-step-btn.on')?.dataset.flow, rounds: s.study.history?.length,
+    tables: a?.studies?.map((x) => x.name), closed: a?.undoOrder?.filter((k) => k.startsWith('x:')).length,      // (closed: by a press of a tab's × since the page was loaded)
     loop: p && { running: p.running, starting: p.starting, begin: p.begin, state: p.state, error: p.error, round: p.round, points: p.points?.length, now: p.now, runs: p.runs, runner: p.runner },
     toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText), dialog: document.querySelector('[role=dialog]')?.innerText, bar: document.querySelector('.rb')?.innerText }; }"""
 

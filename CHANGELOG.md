@@ -41,6 +41,7 @@
 - **Fixed, Sweeps:** after *Re-run failed*, the round's runs and what came back stay on screen; the page no longer jumps to the next round. The examples' menu, pressed right after the start, is whole.
 - **Fixed, on a slow or busy computer:** a notice with a button no longer leaves while your pointer is on it or while the page is held; the runs you are working on stay in front when a round ends; *Insert* keeps your caret.
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
+- **Fixed, Sweeps:** when a table joins the study while you look at *Charts and maps*, the page is no longer empty until its answer comes: *Back to the picture* and the choice of a point per combination or per run stay, your choice stands, and `PgUp` / `PgDn` work.
 - **Fixed:** a template chip that was pressed shows at once that it is working.
 - **Fixed, a requirement judged in several stretches (`during`):** the worst stretch decides the number that is said; it was the first that failed.
 - **Fixed, two things asked at once:** Messages, reports, maps and tables no longer answer with an error, or from another's answer, when two screens ask together; closing a file while it is being worked on ends quietly.

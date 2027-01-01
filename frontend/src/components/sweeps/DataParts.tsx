@@ -9,11 +9,14 @@ import { colLabel, noGoal, scopeKey, showKeyOf, showWord } from "../../sweeps/vi
  *  over the charts, whose marks are the same rows. */
 export function LinePer({ study, points = false }: { study: Study; points?: boolean }) {
   const t = useT();
-  const k = study.answer?.counts, mode = k ? study.view.mode : "runs";
+  const k = study.answer?.counts;
+  // (a table that has just joined, its answer on its way: the choice stands and can be changed - it jumped to the runs, and a key pressed then was lost)
+  const coming = !k && !study.recordings && !study.evalError && study.columns.some((c) => c.role === "param" && !study.question.removed.includes(c.name));
+  const sets = !!k || coming, mode = sets ? study.view.mode : "runs";
   if (study.recordings && k && k.sets === k.rows) return null;             // a row is a recording: one way to draw them
   const tab = (id: "sets" | "runs", label: string, n: number | undefined) => (
-    <button role="tab" data-tab={id} aria-selected={mode === id} className={mode === id ? "on" : ""} disabled={id === "sets" && !k}
-      title={id === "sets" && !k ? t("sfLineSetOff") : undefined} onClick={() => useSweeps.getState().setView({ mode: id })}>
+    <button role="tab" data-tab={id} aria-selected={mode === id} className={mode === id ? "on" : ""} disabled={id === "sets" && !sets}
+      title={id === "sets" && !sets ? t("sfLineSetOff") : undefined} onClick={() => useSweeps.getState().setView({ mode: id })}>
       {label}{n !== undefined ? ` · ${n.toLocaleString()}` : ""}</button>
   );
   return (
