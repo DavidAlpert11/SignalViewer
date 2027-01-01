@@ -21,16 +21,12 @@ export const en = {
   // merged from main (ANA, ANB, LY4)
   need_plots2: "two plots or more selected (Ctrl+click their headers)",
   /* the tips shown once (hints.ts) */
-  hintChips2: "Two lines selected: right-click a selected chip, or Operations ▾ above the plots - A − B, mean, RMS…",
   mvTop: "Refresh, Clear and Live are in File ▾ now. Refresh comes back to the top row when a file changes on the disk. Messages comes to the side with a file that has messages.",
   mvRuns: "Runs matrix and Cases come here with a second recording - or by their names in Ctrl+K.",
   mvLine: "State lane and Step response stand here for signals that call for them. For any other: right-click the line ▸ Display, or Ctrl+K.",
   mvInst: "Instruments stand here for a file with an attitude or a speed - or by name in Ctrl+K.",
-  hintSpan: "Two cursors: right-click between them (or the plot's ⋯) - a note on the span, what changed, more.",
-  hintMade: "A new signal: right-click its chip ▸ ƒ shows how it is made and edits it.",
-  hintTwoFiles: "Two or more recordings open: the plots colour by recording. Compare shows them side by side.",
-  hintShowMe: "Show me", hintNever: "No more tips", hintCompare: "Compare", tipsAgainDone: "The tips will show again.",
-  setTips: "Tips", setTipsHint: "A short tip the first time you do something that opens more", setTipsAgain: "Show the tips again",
+  hintNever: "No more tips", tipsAgainDone: "The tips will show again.",
+  setTips: "Tips", setTipsHint: "Notes said once: where something moved, and asking for a real photo on the map", setTipsAgain: "Show the tips again",
   /* the stage bar's selection (two or more chips Ctrl+clicked) */
   selN: "{n} lines selected", selOps: "Operations", selOpsHint: "A − B, mean, RMS… of the selected lines - the same as their right-click",
   selFirstHint: "Make this signal from the selected lines (into their plot)", selClear: "Clear the selection (Esc)",
