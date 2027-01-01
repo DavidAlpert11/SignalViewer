@@ -1,10 +1,10 @@
 /* CC4: what to do with the span between the two cursors - a note, What changed?, Where else - in one place:
    the plot's ⋯ menu and its right-click menu (the same lines). It was a bar of its own in the plot's head. */
 import { unfold } from "./fewer";
-import { actions, activeTab, onTimeAxis, rangeKey, useApp, type MenuItem, type Range } from "./store";
+import { actions, activeTab, onTimeAxis, rangeKey, signalName, useApp, type MenuItem, type Range } from "./store";
 import { translate } from "./i18n";
 import { momentText } from "./moment";
-import { openWhatChanged } from "./investigation";
+import { openWhatChanged, openWhyHere } from "./investigation";
 import { listRecordings } from "./recordings";
 import { askWhereElse, cursorSpan } from "./whereElse";
 
@@ -56,8 +56,8 @@ export function spanAnalyseItems(plotId: string): MenuItem[] {
 }
 
 /** The span's lines, first in a time plot's menus - under a title with the span; without a span one greyed row says how
- *  to get one (DS2: a greyed item teaches). */
-export function spanMenuItems(plotId: string, under?: string): MenuItem[] {
+ *  to get one (DS2: a greyed item teaches). `under`: the line under the pointer, at the moment `at`. */
+export function spanMenuItems(plotId: string, under?: string, at?: number): MenuItem[] {
   const span = cursorSpan();
   const lang = useApp.getState().lang;
   const tr = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
@@ -67,6 +67,7 @@ export function spanMenuItems(plotId: string, under?: string): MenuItem[] {
     { label: tr("mnSpanHead", { a: n(span.a), b: n(span.b) }), run: () => {}, heading: true },
     { cmd: "span-note", label: `✎ ${tr("selNote")}`, run: () => actions.addNoteOnSpan() },
     { cmd: "span-changed", label: `? ${tr("selWhatChanged")}`, run: () => openWhatChanged(span) },
+    ...(under && (at === undefined || (at >= span.a && at <= span.b)) ? [{ cmd: "span-why", label: `? ${tr("whAsk", { name: signalName(useApp.getState().runs, under, false) })}`, title: tr("whAskHint"), run: () => openWhyHere(under, { span }) }] : []),
     { cmd: "span-similar", label: `⌕ ${tr("weAsk")}`, run: () => { askWhereElse(plotId, under); } },
     { cmd: "span-more", label: tr("mnSpanMore"), run: () => {}, items: spanAnalyseItems(plotId) },
     { label: "", run: () => {}, sep: true },

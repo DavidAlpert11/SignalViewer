@@ -537,6 +537,54 @@ def test_two_cameras(g3multi):
     assert "drag to move" in pg.locator(".g3-cam-hint").inner_text()
 
 
+def test_a_key_pressed_while_the_camera_flies_is_not_lost(g3multi):
+    """2027-01-01 (red once on GitHub: 0, then an arrow, and the map stood still): a flight - Fit everything, to an object - held the camera to its
+    end, and what was pressed meanwhile was taken back by its next picture. Each pair here is pressed at once, in the flight's first moment."""
+    pg = g3multi
+    P = "window.__sv.state().ws.tabs[0].plots[0]"
+    HD = "(() => { const c = window.__svGlobe.widget.camera, p = c.positionCartographic; return { h: c.heading * 180 / Math.PI, lat: p.latitude * 180 / Math.PI, alt: p.height }; })()"
+    turn = lambda a, b: (b - a + 540) % 360 - 180                               # noqa: E731
+    step = lambda alt: max(20, alt / 6) / 111000                                # noqa: E731  (an arrow's: a sixth of the height, in degrees)
+    def flying():
+        return pg.evaluate("window.__svGlobe.widget.scene.tweens.length") > 0
+    pg.locator(".globe3d").focus()
+    camera_rests(pg)
+    pg.keyboard.press("0"); camera_rests(pg)
+    whole = pg.evaluate(HD)
+    pg.keyboard.press("f"); camera_rests(pg)
+    on_a = pg.evaluate(HD)
+    # Fit everything and a step forward: everything in view, a step further north
+    pg.keyboard.press("0"); assert flying()
+    pg.keyboard.press("ArrowUp"); camera_rests(pg)
+    now = pg.evaluate(HD)
+    assert now["lat"] - whole["lat"] == pytest.approx(step(whole["alt"]), rel=0.1), (whole, now)
+    # Fit everything and nearer
+    pg.keyboard.press("f"); camera_rests(pg)
+    pg.keyboard.press("0"); assert flying()
+    pg.keyboard.press("+"); camera_rests(pg)
+    assert pg.evaluate(HD)["alt"] < 0.85 * whole["alt"]
+    # Fit everything and back on the object: on the object, by one flight, not two at once
+    pg.keyboard.press("0"); assert flying()
+    pg.keyboard.press("f"); assert not flying()
+    camera_rests(pg)
+    assert pg.evaluate(f"{P}.followObject") == "A"
+    assert pg.evaluate(CAM)["a"] > 0.999
+    # on the object and a look to the left: 10 degrees from where it looked (from everything, the way to A turns nothing)
+    pg.keyboard.press("0"); camera_rests(pg)
+    pg.keyboard.press("f"); camera_rests(pg)
+    plain = pg.evaluate(HD)["h"]
+    pg.keyboard.press("0"); camera_rests(pg)
+    pg.keyboard.press("f"); pg.keyboard.press("ArrowLeft"); camera_rests(pg)
+    assert turn(plain, pg.evaluate(HD)["h"]) == pytest.approx(-10, abs=1.5), (plain, on_a)
+    assert pg.evaluate(CAM)["a"] > 0.999
+    # free again and a step at once: no flight, and the step stays
+    was = pg.evaluate(HD)
+    pg.keyboard.press("f"); pg.keyboard.press("ArrowUp"); camera_rests(pg)
+    assert pg.evaluate(f"{P}.followObject") is None
+    d = pg.evaluate(HD)
+    assert abs(d["lat"] - was["lat"]) > 0.7 * step(was["alt"]), (was, d)
+
+
 def test_camera_keys_double_click_and_palette(g3multi):
     """2026-11-16: the 3D view's keys (F on the object / Free, arrows look around it or move over the ground,
     0 fits everything and sets Free), a double-click on an object puts the camera on it, Ctrl+K has the camera."""

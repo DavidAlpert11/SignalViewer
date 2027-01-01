@@ -702,6 +702,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const onCtx = (e: MouseEvent) => {
       const rect = u.over.getBoundingClientRect();
       (e as MouseEvent & { svTime?: number }).svTime = u.posToVal(e.clientX - rect.left, "x");
+      (e as MouseEvent & { svView?: number }).svView = u.posToVal(rect.width, "x") - u.posToVal(0, "x");
       const lane = laneAt(e);                          // a lane's own menu: where it is shown (PlotView)
       if (lane) (e as MouseEvent & { svLane?: string }).svLane = laneFrom.get(lane.sig) ?? lane.sig;
       // the line under the pointer (within 10 px at this moment): "Where else…" asks about it
@@ -712,6 +713,12 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         if (s.state || v === null || v === undefined) return;
         const d = Math.abs(u.valToPos(v as number, u.series[k + 1].scale!) - y);
         if (d < near) { near = d; (e as MouseEvent & { svSig?: string }).svSig = s.sig; }
+      });
+      // none so near a sample: on the upright of a jump, which is drawn between two of them
+      if (near === 10) alignedRef.current?.sigs.forEach((s, k) => {
+        const at = s.state ? [] : [i - 1, i, i + 1].map((j) => u.data[k + 1]?.[j]).filter((v) => v !== null && v !== undefined)
+          .map((v) => u.valToPos(v as number, u.series[k + 1].scale!));
+        if (near === 10 && at.length > 1 && y > Math.min(...at) - 10 && y < Math.max(...at) + 10) { near = 0; (e as MouseEvent & { svSig?: string }).svSig = s.sig; }
       });
     };
     u.over.addEventListener("contextmenu", onCtx);

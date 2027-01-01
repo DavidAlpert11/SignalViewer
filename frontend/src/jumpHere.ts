@@ -1,0 +1,158 @@
+/* Why did this signal jump here: the backend's answer (svcore/jump_here.py) in words - one place, for the view that lists it and for any other that draws it.
+   "Before" is all that is ever said. A word of strength (more often than chance) comes from the backend's rule alone. */
+import type { JumpCandidate, JumpChange, JumpHere } from "./api";
+import { fmtNum, type Lang, type useT } from "./i18n";
+import { changed, joined, ltrIn, nameIn } from "./i18n/drawn";
+import { momentText } from "./moment";
+
+type T = ReturnType<typeof useT>;
+export const GROUPS = ["before", "with", "cannotTell", "after"] as const;
+export const GROUP_KEY = { before: "whBefore", with: "whWith", after: "whAfter", cannotTell: "whCannotTell" } as const;
+
+const n3 = (v: number, lang: Lang) => ltrIn(fmtNum(v, lang, 3));
+/** A moment, with as many digits as its band leaves it. */
+const at = (v: number, lang: Lang) => momentText(v, lang);
+const roughly = (x: JumpChange) => x.why !== "sample";
+
+/** What the signal did: the headline. */
+export function jumpSaid(t: T, lang: Lang, name: string, x: JumpChange): string {
+  const p = { name: nameIn(name), t: at(x.t, lang) };
+  if (x.kind === "spike") return x.samples === 1 ? t("whSpikeOne", { ...p, size: n3(x.size, lang) }) : t("whSpike", { ...p, n: x.samples, size: n3(x.size, lang) });
+  if (x.kind === "state") return t("whState", { ...p, a: n3(x.before, lang), b: n3(x.after, lang) });
+  if (x.kind === "ramp") return t(x.size > 0 ? "whRamp" : "whRampDown", { ...p, size: n3(Math.abs(x.size), lang), rise: n3(x.rise, lang) });
+  return t("whStep", { ...p, size: n3(x.size, lang) });
+}
+
+/** Everything else there is to say of the jump itself. */
+export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
+  const j = r.jump;
+  if (!j) return [];
+  return [
+    roughly(j) ? t("whBand", { lo: at(j.lo, lang), hi: at(j.hi, lang) }) : "",
+    j.drift ? t("whDrift", { t: at(j.drift.from, lang), by: n3(j.drift.by, lang) }) : "",
+    j.cameBack ? t("whCameBack", { t: at(j.cameBack.t, lang) }) : "",
+  ].filter(Boolean);
+}
+
+/** There is nothing to ask about here, and why. */
+export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
+  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang) });
+
+/** When it moved, beside the jump. */
+export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
+  const s = n3(Math.abs(x.rel), lang);
+  if (x.group === "before" || x.group === "after") return t(x.group === "before" ? "whRelBefore" : "whRelAfter", { s });
+  if (x.why === "clock") return "";
+  // the two at one time, as far as it is known: never "0 s away", which would say that it is known
+  const apart = Math.max(Math.abs(x.relLo), Math.abs(x.relHi));
+  return x.group === "with" || x.rel === 0 ? (apart ? t("whRelWith", { s: n3(apart, lang) }) : t("whRelSame")) : t("whRelNear", { s });
+}
+
+/** Why its place cannot be told: said of whichever of the two times is known the worst. */
+export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string {
+  if (x.group !== "cannotTell" || !x.why || !r.jump) return "";
+  if (x.why === "clock") return t("whWhy_clock");
+  if (x.why === "smoothed") return t("whWhy_smoothed", { name: nameIn(r.about.name) });
+  const own = x.change.hi - x.change.lo >= r.jump.hi - r.jump.lo;
+  const c = own ? x.change : r.jump;
+  return t(`whWhy_${x.why}`, { name: nameIn(own ? x.name : r.about.name), s: n3(c.hi - c.lo, lang), lo: at(c.lo, lang), hi: at(c.hi, lang) });
+}
+
+/** Before how many of the jumps, and how often without one; with one jump there is nothing to say of it. `none`: also that it was before none of them
+ *  (on a line that is shown first; in a list, where it stands says it). */
+export function countSaid(t: T, x: JumpCandidate, none = false): string {
+  const { k, n, without, said } = x.count;
+  if (said === "one" || n < 2) return "";
+  const often = without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without });
+  // a state or a set value: with how many it changed, and before how many more - the first sentence's numbers
+  const { same = 0, either = 0, more, steady } = x.count;
+  if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
+  // (before none of them: "never without one" would contradict it)
+  if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
+  const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
+  return `${head}; ${often}`;
+}
+
+const ALSO_KEY = { before: "whAlsoBefore", with: "whAlsoWith", after: "whAlsoAfter", cannotTell: "whAlsoNear" } as const;
+/** What else the same signal did near the jump (its way back after a rise), how much and which way: not hidden behind the one it is listed by. */
+export const alsoSaid = (t: T, lang: Lang, x: JumpCandidate): string => (x.also.length && x.why !== "clock"
+  ? t("whAlso", { list: x.also.map((a) => t(a.rel === 0 ? "whAlsoWith" : ALSO_KEY[a.group], { size: n3(a.size, lang), s: n3(Math.abs(a.rel), lang) })).join("; ") }) : "");
+
+/** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying). */
+export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length && (x.group === "before" || x.group === "after") ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");
+
+/* ---- what to look at first: the lines the backend marked (svcore/jump_short.py), the rest folded with its counts, a repeated reason once ---- */
+
+/** The jump's old headline, what else is known of it and what was looked at: one quiet line. */
+export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
+  const j = r.jump!, k = r.looked!;
+  return joined([changed(jumpSaid(t, lang, name, j), (s) => `${s}.`), ...jumpNotes(t, lang, r),
+    ...(k.cut ? [t("whLookedCut", { name: nameIn(name), s: n3(j.t - k.begins, lang) })] : []),
+    t("whLooked", { from: at(k.from, lang), s: n3(k.seconds, lang), to: at(k.to, lang) })], " ");
+}
+
+/** The one sentence (svcore/jump_short.py chose which). */
+export function firstSaid(t: T, lang: Lang, r: JumpHere): string {
+  if (!r.jump || !r.short) return noneSaid(t, lang, r);
+  const { said, name, s, k, n, same, extra, none } = r.short;
+  if (said === "nothing") return t("whNothing");
+  return t(`whFirst_${said}`, name === null ? {} : { name: nameIn(name), s: n3(s!, lang), k: k!, n: n!, same: same!, extra: extra!, none: none! });
+}
+
+export interface TopLine { head: JumpCandidate; more: JumpCandidate[] }
+/** The lines shown in full, in their order, each with the others of the same entry. */
+export function topLines(r: JumpHere): TopLine[] {
+  const marked = GROUPS.flatMap((g) => r[g]).filter((x) => x.line);
+  return marked.filter((x) => x.lead).sort((a, b) => a.line - b.line).map((head) => ({ head, more: marked.filter((x) => !x.lead && x.line === head.line) }));
+}
+
+/** What the lines are, by what the first sentence says. */
+export const topKey = (r: JumpHere) => (r.short?.said === "chance" ? "whTopSize" : /^more|^(with|before)$/.test(r.short?.said ?? "") ? "whTop" : "whTopBeside");
+
+/** Everything that is on no line, by group: what the fold opens. */
+export const folded = (r: JumpHere) => GROUPS.map((group) => ({ group, rows: r[group].filter((x) => !x.line) })).filter((g) => g.rows.length);
+
+const FOLD_KEY = { before: "whFoldBefore", with: "whFoldWith", cannotTell: "whFoldCannotTell", after: "whFoldAfter" } as const;
+export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map(({ group, rows }) =>
+  (rows.length === 1 ? t(`${FOLD_KEY[group]}One`) : t(FOLD_KEY[group], { n: rows.length }))), ", ") });
+
+/** The others written in the same entry: how many, and of which record. */
+export function joinedSaid(t: T, n: number, name: string): string {
+  const record = nameIn(name.replace(/\s*\[[^\]]*\]$/, "").replace(/\.[^.]*$/, ""));
+  return n === 1 ? t("whJoinedOne", { record }) : t("whJoined", { n, record });
+}
+
+/** The one reason a line is there, by the rule that put it there. */
+export function reasonSaid(t: T, lang: Lang, x: JumpCandidate): string {
+  if (x.tier === 1) return countSaid(t, x);
+  if (x.tier === 2) return t(x.change.kind === "state" ? "whReasonState" : "whReasonWritten");
+  if (x.scatter === null) return t("whReasonNoScatter");
+  return x.scatter > 1000 ? t("whReasonScatterBig") : t("whReasonScatter", { x: ltrIn(fmtNum(Math.round(x.scatter), lang, 4)) });
+}
+
+/** Of one group: what would be said on line after line, said once; and what is left for each row (why it cannot be told, by its id). */
+export function groupSaid(t: T, lang: Lang, r: JumpHere, rows: JumpCandidate[]): { notes: string[]; why: Record<string, string> } {
+  const why: Record<string, string> = {};
+  const notes: string[] = [];
+  const own = (x: JumpCandidate) => !!r.jump && x.change.hi - x.change.lo >= r.jump.hi - r.jump.lo;
+  const kind = (x: JumpCandidate) => (x.group === "cannotTell" && x.why ? `${x.why}/${x.why === "clock" || x.why === "smoothed" || !own(x) ? "S" : "own"}` : "");
+  for (const k of new Set(rows.map(kind).filter(Boolean))) {
+    const xs = rows.filter((x) => kind(x) === k);
+    if (xs.length === 1) why[xs[0].id] = whySaid(t, lang, r, xs[0]);
+    else if (k.endsWith("/S")) notes.push(whySaid(t, lang, r, xs[0]));       // (of the signal asked about, or of no time: the same words for each)
+    else {
+      notes.push(t(({ noise: "whGroupNoise", gap: "whGroupGap", sample: "whGroupSample" } as const)[xs[0].why as "noise"]));
+      for (const x of xs) why[x.id] = t("whBetween", { lo: at(x.change.lo, lang), hi: at(x.change.hi, lang) });
+    }
+  }
+  // those whose bands overlap, as one list each: A with B and B with C are one
+  const sets: Set<string>[] = [];
+  for (const x of rows.filter((y) => y.together.length && (y.group === "before" || y.group === "after"))) {
+    const mine = new Set([x.name, ...x.together]);
+    for (let i = sets.length - 1; i >= 0; i--) if ([...sets[i]].some((n) => mine.has(n))) for (const n of sets.splice(i, 1)[0]) mine.add(n);
+    sets.push(mine);
+  }
+  const place = (n: string) => { const i = rows.findIndex((x) => x.name === n); return i < 0 ? rows.length : i; };   // (as the rows are listed)
+  for (const s of sets) notes.push(t("whGroupTogether", { names: joined([...s].sort((a, b) => place(a) - place(b)).map(nameIn), ", ") }));
+  return { notes, why };
+}

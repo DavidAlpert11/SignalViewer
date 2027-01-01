@@ -53,10 +53,11 @@
     "investigation": {
       "description": "signalviewer-cli parted / changed --json (the app's Where they parted / What changed): the analysis itself. Its rows are observations, one per signal compared ('outside': parted / changed, at = when; 'inside': stayed the same); a signal left out or with no data has no row. Earlier is a candidate, not a cause.",
       "type": "object", "required": ["kind", "caveat"],
-      "properties": {"kind": {"enum": ["parted", "changed"]}, "caveat": {"type": "string"}},
+      "properties": {"kind": {"enum": ["parted", "changed", "jumped"]}, "caveat": {"type": "string"}},
       "allOf": [
         {"if": {"properties": {"kind": {"const": "parted"}}}, "then": {"$ref": "#/$defs/parted"}},
-        {"if": {"properties": {"kind": {"const": "changed"}}}, "then": {"$ref": "#/$defs/changed"}}
+        {"if": {"properties": {"kind": {"const": "changed"}}}, "then": {"$ref": "#/$defs/changed"}},
+        {"if": {"properties": {"kind": {"const": "jumped"}}}, "then": {"$ref": "#/$defs/jumped"}}
       ]
     }
   },
@@ -202,6 +203,32 @@
         "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold, threshold (there)"},
         "atEnd": {"type": "object"}, "atEvent": {"type": "object"}
       }
+    },
+    "jumped": {
+      "type": "object",
+      "description": "changed --about NAME (svcore/jump_here.py): why did this one signal jump here. Its jump, or `none`: why there is none to ask about; the other signals by when they moved, only as far as the times are known (each time is a band, lo .. hi). Before is not because.",
+      "required": ["file", "name", "from", "to", "about", "jump", "none", "before", "with", "after", "cannotTell", "busy", "madeFrom", "still", "made", "others"],
+      "properties": {
+        "about": {"type": "object", "properties": {"name": {"type": "string"}}},
+        "jump": {"type": ["object", "null"], "description": "t (lo .. hi: what is known of it), kind, size, before, after (the levels), rise (s), why (what makes the band), samples (of a spike), drift (it had begun to move before), cameBack (an earlier jump it undid)"},
+        "none": {"enum": ["none", "wrap", "slow", "few", "nodata", null]},
+        "looked": {"type": ["object", "null"], "description": "from .. to; seconds before the jump; begins: where the signal itself begins; cut: it begins inside the seconds looked back, so what it did earlier is not known"},
+        "before": {"$ref": "#/$defs/moved"}, "with": {"$ref": "#/$defs/moved"}, "after": {"$ref": "#/$defs/moved"}, "cannotTell": {"$ref": "#/$defs/moved"},
+        "busy": {"type": "array", "description": "changes all the time: says nothing"},
+        "madeFrom": {"type": "array", "description": "left out: made from the signal (its recipe), or looking like it, smoothed"},
+        "still": {"type": "integer"}, "noData": {"type": "array", "items": {"type": "string"}},
+        "made": {"type": ["object", "null"], "description": "of a made signal: each input put back to what it was, the rest worked out again - share: of the jump; rest: what takes more than one of them"},
+        "short": {"type": ["object", "null"], "description": "the first sentence, as the app says it - said: more, moreWith, moreUntold, moreAfter (name moved before k of n such jumps, more often than chance; here before / with / cannot be told / after); with, before (an event or a command, one jump to judge by: may be chance); withFew, beforeFew, withMany, withManyMore, beforeSame, beforeSameMore, beforeMany, withSteady, beforeSteady (the event and its counts: same - with how many of the n jumps it changed, extra - before how many more, none - at how many neither; no more than chance is said); chance, untold (whether anything moved before cannot be told), nothing, alone (nothing else to set beside it). Each candidate says its `line` (1..3: worth a look, 0: folded), `lead`, `tier`"},
+        "others": {"type": ["object", "null"], "description": "its jumps like this one (the same way, at least half its size): n, jumps; against: the other way; byChance: the share of moments at which some one of the signals had just moved"}
+      }
+    },
+    "moved": {
+      "type": "array",
+      "items": {"type": "object", "required": ["name", "group", "why", "change", "rel", "count", "together"],
+                "properties": {"name": {"type": "string"}, "why": {"enum": ["", "sample", "gap", "noise", "clock", "smoothed"]}, "rel": {"type": "number", "description": "s from the jump"},
+                               "change": {"type": "object"}, "together": {"type": "array", "items": {"type": "string"}, "description": "cannot be told apart from these"},
+                               "also": {"type": "array", "description": "its other large changes near the jump, the nearest first: t, rel, size, and group as above"},
+                               "count": {"type": "object", "description": "before k of the n jumps; without: times it moved with no jump after; more: more often than chance (n of 3 or more, all candidates counted); every: and before each. Of a state or a value that is set also same (optional): with how many of the n jumps it changed, by the rule of the group `with`, and either: before or with"}}}
     },
     "changed": {
       "type": "object", "description": "what changed between two moments: each signal against its own usual level before --from (base)",

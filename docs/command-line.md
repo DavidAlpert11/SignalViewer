@@ -407,6 +407,7 @@ signalviewer-cli parted run_a.csv run_b.csv --plot parted.png      # also a pict
 signalviewer-cli parted sim_v1.mat sim_v2.mat --align state --state phase --ignore-below 0.01 --json
 signalviewer-cli parted ref.csv fault.csv --reference A --full-story  # A is the run that is fine; every line
 signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
+signalviewer-cli changed run_b.csv --from 41 --to 43 --about Roll    # why did Roll jump here
 ```
 
 `parted A B` compares A - B of every signal both runs have (matched by name) against a threshold of its own - the
@@ -460,6 +461,11 @@ the second run) shows most kinds. An order of events, never a cause.
 what each did: *rose*, *climbs faster*, *shakes more*, *froze*, *left its regular motion*. A swing that only goes on has not changed; with
 too few samples before `--from` it is *cannot tell*; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
+
+`--about NAME` asks about one signal: why did it jump here. It says the jump (how much, when, within what), and the other signals as *moved before it*, *with it*,
+*after it* or *which came first cannot be told*, by how well each time is known. Each has before how many of the signal's jumps it moved and how often without
+one; *more often than chance* is said from three jumps on, and only when it is so. For a made signal: how much of the jump each of its inputs makes. Exit 0: it
+jumps there; 3: it does not. `--signals` still says which signals are looked at.
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it. How the
 thresholds are set and what the analysis cannot do, in plain words: [Two runs: why do they differ?](two-runs.md#how-it-decides).

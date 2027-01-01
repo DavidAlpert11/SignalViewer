@@ -629,7 +629,7 @@ def row11(ctx):
     for view, bad in others.items():
         checks.append(Check(f"{view}: the largest and smallest sample", f"{6 - len(bad)} of 6 signals", "100 %", not bad, bad[0] if bad else ""))
     checks.append(Check("(not here) map track, error trace, envelope: backend/tests/test_needle.py; pixels: tests/e2e/test_needle.py "
-                        "(the Sweeps parallel plot, and one sample of 300,000 on the canvas of a time plot)", "-", "-", True))
+                        "(the Sweeps parallel plot); the canvas of a time plot is checked by neither", "-", "-", True))
     return checks
 
 
@@ -1271,6 +1271,12 @@ def row15(ctx):
 
 # ------------------------------------------------------------------------------------------------- times
 
+def row16(ctx):
+    """The worlds, their true answers and the judge: tools/accuracy_why.py."""
+    import accuracy_why
+    return accuracy_why.row(ctx, Check)
+
+
 def _rss_mb():
     try:
         with open("/proc/self/status", encoding="ascii") as fh:
@@ -1463,7 +1469,7 @@ ROWS = {
     "13": ("*Which input did it*: one culprit of 14; two only together", row13),
     "14": ("*Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness", row14),
     "15": ("Units converted, angles, quaternion to angles", row15),
-    "16": ("*Why did this jump here?*: about the signal asked, and no other", None),       # limits first, the build after them
+    "16": ("*Why did this jump here?*: about the signal asked, and no other", row16),
     "T1": ("An ordinary file (up to 10 MB): the first picture / the line over it", time1),
     "T2": ("The large file, first open / second open", time2),
     "T3": ("Zoom and pan on the large file, 95 % of the answers", time3),

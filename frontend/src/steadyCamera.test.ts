@@ -24,3 +24,9 @@ it("the camera's own angles, which turn it, are not asked", () => {
   steady(c as never);
   expect(c.heading).toBeCloseTo(1, 9); expect(c.pitch).toBeCloseTo(-0.5, 9); expect(turned).toBe(0);
 });
+it("a reading holds no camera: the browser keeps it with the shape of every later one, and the first map with it", () => {
+  class Cam { get heading() { return 0; } get pitch() { return 0; } get roll() { return 0; } }
+  const c = Object.assign(new Cam(), camera(1, -0.5)), later = camera(2, -0.3);
+  steady(c as never);
+  expect(Object.getOwnPropertyDescriptor(c, "heading")!.get!.call(later)).toBeCloseTo(2, 9);      // of who asks, not of who it was made for
+});
