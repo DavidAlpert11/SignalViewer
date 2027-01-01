@@ -59,6 +59,13 @@ def as_change(x: Jump) -> Change:
 
 
 # ------------------------------------------------------------------ (a) the jump
+def _goes_on(was: Optional[Jump], x: Jump, dt: float) -> bool:
+    """Whether this is only a later part of the climb before it (a long one that bends is seen in pieces), not a jump of its own."""
+    if was is None or was.kind != "ramp" or x.kind != "ramp" or was.size * x.size <= 0:
+        return was is not None and was.t == x.t
+    return x.lo <= was.t + 1.3 * was.rise + 2 * dt and abs(x.size) * was.rise <= 2 * abs(was.size) * x.rise
+
+
 def in_stretch(f: Jumps, a: float, b: float) -> List[int]:
     """Which of its jumps may have begun inside [a, b]: by the time that is told of each, not by where it was first seen (a slow rise is seen seconds after it began)."""
     if not len(f):
@@ -71,7 +78,7 @@ def in_stretch(f: Jumps, a: float, b: float) -> List[int]:
         before = f.fit(k - 1) if f.state and out and out[-1] == k - 1 else None
         if before and before.kind == "spike" and before.j == f.first[k]:   # (a state that came and went: its going is told with it)
             continue
-        if x and x.hi >= a and x.lo <= b and not (out and f.fit(out[-1]).t == x.t):      # type: ignore[union-attr]
+        if x and x.hi >= a and x.lo <= b and not (k and _goes_on(f.fit(k - 1), x, f.dt)):
             out.append(k)
     return out
 
@@ -117,7 +124,13 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
 def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
     """A candidate whose rise lies evenly round the jump of S may be S itself, smoothed (a filter with no delay). "yes": what little S does while nothing
     happens is in it too, smoothed over as long (or neither has a noise, and its form is just that); "maybe": too little beside it to look at; "": it is not."""
-    end = p.t + p.rise
+    end = max(p.t + p.rise, float(f.t[min(p.j, len(f.t) - 1)]))
+    if p.kind in ("step", "ramp") and end - p.lo < 6 * f.dt and p.lo < s.t <= end + f.dt and s.rise <= end - p.lo:
+        # three samples of a rise that began before the jump and ended after it: too few to see its form, enough to see that its middle is the jump
+        i = np.searchsorted(f.t, s.t)
+        x = f.y[max(0, i - 6):i + 6]
+        mid = float(np.interp((s.lo + s.hi) / 2, f.t, f.y))
+        return "maybe" if len(x) and .25 < abs(mid - float(np.median(x[:3]))) / max(1e-300, abs(float(np.median(x[-3:]) - np.median(x[:3])))) < .75 else ""
     if p.kind != "ramp" or not (p.lo < s.t <= end + f.dt) or s.rise > p.rise:
         return ""
     own = s.t + s.rise / 2 if s.rise else (s.lo + s.hi) / 2
@@ -152,7 +165,7 @@ def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
         return "maybe"
     x, y = f.t[i0:i1], f.y[i0:i1]
     m, best = max(1, int(p.rise / f.dt)), 0.0
-    for share in (.5, .75, 1.0):
+    for share in (.12, .25, .5, .75, 1.0):
         q = smooth(x, max(g.dt, share * p.rise / 2))
         u, v = q - np.mean(q), y - np.mean(y)
         if len(u) > 6 * m:                                                # (the slow part, that any two may share, taken away)

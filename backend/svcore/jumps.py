@@ -355,7 +355,7 @@ def _one_rise(y: np.ndarray, f: Jumps, a: int, b: int, m: int, left: int, right:
     if c - w < 0 or c + w > len(y):
         return False
     speed = abs(float(y[c:c + w].mean() - y[c - w:c].mean())) / w
-    if any(high > 2 * speed * n + 8 * f.noise * np.sqrt(2 / max(1, n)) for high, n in parts):
+    if any(high > 2 * speed * n + 8 * f.noise * np.sqrt(2 / max(1, n)) + 2.5 * digit_of(y[a:b + 1]) for high, n in parts):
         return False                                                      # a step of its own, not the same climb
     half = (b - a) // 2
     if half < 2:
@@ -653,15 +653,16 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     if abs(size) < 1.5 * spread:
         return None
     lo, hi = lo + lines.t0, hi + lines.t0
-    at = float(t[i]) if not ramp else hi if hi - lo <= 1.5 * f.dt else min(max(start + lines.t0, lo), hi)
+    at = min(max(float(t[i]), lo), hi) if not ramp else hi if hi - lo <= 1.5 * f.dt else min(max(start + lines.t0, lo), hi)
     own_step = float(t[i] - t[i - 1])
     why = "gap" if own_step > 5 * f.dt and hi - lo <= 2 * own_step else "sample" if hi - lo <= 2.5 * max(f.dt, own_step) else "noise"
     rise = end + lines.t0 - at if ramp else 0.0
+    climb = float(np.polyfit(t[i:j + 1] - t[i], y[i:j + 1], 1)[0]) if ramp and line > 1.5 * f.widest and j - i > 2 else 0.0
     digit = digit_of(y[max(0, i - 50):j + 50])
     if digit and abs(size) < 1.5 * digit and len(np.unique(y[max(0, i - 2000):j + 2000])) > 3:
         return None                                                       # its last digit turned
     return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i),
-                slow=bool(ramp and not was and line > 1.5 * f.widest and abs(size) / line * f.widest < 3 * f.noise))
+                slow=bool(ramp and not was and line > 1.5 * f.widest and abs(climb) * f.widest < 4 * f.noise))
 
 
 def drift_before(f: Jumps, jump: Jump, k: int, most: float = 60.0) -> Optional[dict]:

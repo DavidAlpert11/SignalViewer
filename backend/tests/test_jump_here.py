@@ -259,3 +259,52 @@ def test_a_signal_that_jumps_thousands_of_times_is_not_said_to_jump_once():
     y = 10.0 * ((t // 1.0) % 2) + np.random.default_rng(2).normal(0, .1, len(t))
     r = H.why_here(Source(signal=lambda _i: (t, y), signals=lambda _r: {"S": None}), H.Asked("r/S", 100.5, 101.5, runs=["r"]))
     assert r["others"]["n"] == 1500 and r["others"]["steady"]
+
+
+# ------------------------------------------------------------------ the kinds the rules were not built on (tools/accuracy_why_more.py)
+def unseen(name, seeds):
+    false = []
+    for i in seeds:
+        w = W.more.WORLDS[name](np.random.default_rng([sum(map(ord, name)), i]))
+        false += W.more.judge(w, ask(w)[0])
+    return false
+
+
+@pytest.mark.parametrize("name", list(W.more.WORLDS))
+def test_each_kind_of_the_second_reading(name):
+    assert unseen(name, range(3)) == []
+
+
+@pytest.mark.parametrize("name", ["exactly still, then a lag, its command in the same sample", "a slow process"])
+def test_a_rise_placed_by_the_line_through_all_of_it_goes_wrong(name, monkeypatch):
+    for rule in ("_still", "_begins"):                                    # (either of the two mends most of them: together they are the rule)
+        monkeypatch.setattr(J, rule, lambda *_a: None)
+    assert unseen(name, range(12))
+
+
+@pytest.mark.parametrize("name,rule", [
+    ("a smoothed copy, rounded to one decimal", (H, "made_from", lambda *_a: "")), ("shared manoeuvres of 2 s, to 2 changes, 10 others", (H, "_within", lambda t, lo, _hi: np.zeros(len(lo), bool))),
+    ("rounded to whole numbers", (J, "digit_of", lambda _y: 0.0))])
+def test_without_its_rule_that_kind_goes_wrong(name, rule, monkeypatch):
+    monkeypatch.setattr(*rule)
+    assert unseen(name, range(12))
+
+
+def test_the_way_back_is_told_beside_the_rise():
+    gust = (T >= 29.7) & (T < 30.2)
+    sig = {"S": (T, 5.0 * (T >= 30) + noise(1)), "gust": (T, 9.0 * gust + noise(2))}
+    x = H.why_here(src_of(sig), H.Asked("r/S", 29.8, 30.8, runs=["r"]))["before"][0]
+    assert x["name"] == "gust" and [round(a["rel"], 1) for a in x["also"]] == [.2]
+
+
+def test_a_gap_over_the_end_of_the_stretch_says_gap():
+    keep = (T < 30.4) | (T > 31.5)
+    sig = {"S": (T[keep], (5.0 * (T >= 31) + noise(3))[keep])}
+    r = H.why_here(src_of(sig), H.Asked("r/S", 29.8, 30.8, runs=["r"]))
+    assert r["jump"]["why"] == "gap" and r["jump"]["lo"] == pytest.approx(30.4, abs=.02) and r["jump"]["hi"] == pytest.approx(31.5, abs=.02)
+
+
+def test_a_slow_climb_that_begins_is_said_and_is_no_jump():
+    sig = {"S": (T, np.clip(T - 30, 0, 99) * .8 + noise(4, .3)), "P": (T, 5.0 * (T >= 29.9) + noise(5))}
+    r = H.why_here(src_of(sig), H.Asked("r/S", 29.5, 31, runs=["r"]))
+    assert r["jump"] is None and r["none"] in ("slow", "none") and not W.groups(r)
