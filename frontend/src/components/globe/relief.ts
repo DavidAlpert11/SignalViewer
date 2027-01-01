@@ -48,11 +48,10 @@ export function useRelief({ cz, widgetRef, scene3, allObjs, objKey, objLook, tra
       if (hung && hung.show !== all) { hung.show = all; changed = true; }
       if (changed) w.scene.requestRender();
     };
-    let seenAt = 0;
-    const offStand = feet.length ? w.scene.postRender.addEventListener(() => { const now = performance.now(); if (now - seenAt > 200 || w.scene.globe.tilesLoaded) { seenAt = now; stand(); } }) : () => {};
+    if (feet.length) S.stand = stand;
     stand();
     w.scene.requestRender();
-    return () => { if (!w.isDestroyed()) { offStand(); if (hung) w.scene.primitives.remove(hung); } };
+    return () => { S.stand = null; if (hung && !w.isDestroyed()) w.scene.primitives.remove(hung); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, curtain, along, canAlong, refObj?.id, dark]);
 }

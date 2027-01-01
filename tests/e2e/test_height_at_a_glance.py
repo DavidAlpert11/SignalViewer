@@ -12,7 +12,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import until  # noqa: E402
-from test_features import MAP_LABELS, S, env, map_drawn, open_files, pg, save_as  # noqa: E402,F401
+from test_features import MAP_LABELS, S, camera_rests, env, frames, map_drawn, open_files, pg, save_as  # noqa: E402,F401
 from test_map_calm import RELIEF, tools  # noqa: E402
 
 PLOT = "s.ws.tabs[0].plots[0]"
@@ -99,10 +99,11 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     # a clean picture has no words and no curtain; the boat as the reference has neither
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     until(pg, 20000, clean=f"{RELIEF}.length === 0 && {SAID}.length === 0")
-    pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; delete p.clean; delete p.curtain; p.primaryObject = 'C'; return ws; })")
+    with pg.expect_response(lambda r: r.url.endswith("/api/track_heights")):        # (asked anew: another reference)
+        pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; delete p.clean; delete p.curtain; p.primaryObject = 'C'; return ws; })")
     pg.locator(".g3-cam-free").click()
     pg.wait_for_function(f"{MAP_LABELS}.some((x) => x.includes('C'))", timeout=20000)
-    pg.wait_for_timeout(600)                                                      # (nothing is to come: a moment for it to come)
+    camera_rests(pg); frames(pg)
     assert pg.evaluate(RELIEF) == [] and pg.evaluate(SAID) == []
 
     # in another language the map is there with its words (its points' tags belonged to a picture taken away, and the whole map went)

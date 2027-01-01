@@ -7,7 +7,7 @@ docs/api.md walks the whole process with curl.
 Each answer is a declared type (ARCH-2): the page's types are made from them (python tools/make_api_types.py). A field with a
 default is absent from an answer that does not have it (response_model_exclude_unset): the default itself is never sent.
 """
-from typing import Dict, List, Literal, Optional
+from typing import Dict, List, Literal, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter
@@ -126,9 +126,12 @@ def _runs(ids: Optional[List[str]]) -> List[str]:
     return [r for r in store.runs if r != "derived"]
 
 
-def _read(sid):
-    t, y = store.signal(sid)
+def _floats(t, y) -> Tuple[np.ndarray, np.ndarray]:
     return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+
+
+def _read(sid):
+    return _floats(*store.signal(sid))
 
 
 def _detect(rid: str) -> Dict:
@@ -369,7 +372,7 @@ def _estimate(req: EstimateRequest) -> Dict:
     t, la, lo = (_array(tr[k], np.float64) for k in ("t", "lat", "lon"))
     assert t is not None and la is not None and lo is not None
     try:
-        sig = [(t, la), (t, lo), tuple(np.asarray(x, dtype=np.float64) for x in altitude(store, req.alt)[:2]), *[_read(v) for v in req.velocity or []]]
+        sig = [(t, la), (t, lo), _floats(*altitude(store, req.alt)[:2]), *[_read(v) for v in req.velocity or []]]
     except KeyError:
         fail(404, "A signal of this object is no longer open.")
     if len(sig) not in (3, 6):

@@ -150,6 +150,7 @@ export function keepApart(view: GlobeView, w: Widget): () => void {
     // (the view is drawn on request: a frame too soon asks for one more, or the names would stay as they were)
     if (now - last < 150) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 160); return; }
     last = now;
+    G.stand?.();
     const { moved, placed, points } = placeNames(cz, w, G, () => sizeRings(view, w));
     const far = placeDistances(view, cz, w, G, placed, points), notes = placeNotes(cz, w, G, placed), heights = placeHeights(cz, w, G, placed);
     if (moved || far || notes || heights) w.scene.requestRender();
