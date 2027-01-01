@@ -108,6 +108,7 @@ When the question is about ONE signal ("why did the roll jump at 38 s?"), name i
 signalviewer-cli changed FILE --from T0 --to T1 --about NAME --json
 ```
 
+`investigation.short` is the first thing to say (`said`, `name`, `k` of `n` jumps): say *worth a look* only for `more*`, `with` and `before` (these two: one jump, may be chance); `*Few` / `*Many` / `*Steady` are a fact with its count, not a finding; `chance`, `untold`, `alone`: name none as found.
 `investigation.jump`: `size`, `t` and the band it is known in (`lo` .. `hi`); null: it does not jump there (exit 3; `none` says why, `nearest` its nearest jump) - say that, and
 name no other signal. The others stand in `before`, `with`, `after` and `cannotTell` (`why`: sample, gap, noise, clock, smoothed). Never turn a `cannotTell` into an
 order. `count`: before `k` of its `n` jumps, `without`: times with no jump after; say *more often than chance* only when `more` is true, and with `n` of 1 say that it may be chance.

@@ -117,6 +117,7 @@ def moved_at(times, up=None):
     f = J.Jumps(np.array([0.0, 600.0]), np.zeros(2), .01)
     n = len(times)
     f.at, f.up, f.first, f.last, f.win, f.up_for, f.rough = times, np.ones(n, int) if up is None else up, np.zeros(n, int), np.zeros(n, int), np.ones(n, int), np.zeros(n, int), np.ones(n)
+    f.noise = 1.0                       # (sampled, with a noise: the made-up insides are enough for counting)
     return f
 
 
@@ -406,3 +407,18 @@ def test_a_dip_of_a_filter_before_its_rise_is_no_change_before_the_jump():
     y = 10.0 * (T >= 30)
     r = H.why_here(src_of({"S": (T, y), "M": (T, np.round(savgol_filter(y, 41, 2), 1))}), H.Asked("r/S", 29.8, 30.8, runs=["r"]))
     assert not r["before"] and not r["with"] and not r["after"]
+
+
+def test_the_command_says_first_what_the_app_says_first(capsys):
+    """One sentence, the app's own words (i18n/investigate.ts), and the full list under it all the same."""
+    from signalviewer.cli import main
+    from signalviewer.investigation import FIRST
+    with open(os.path.join(ROOT, "frontend", "src", "i18n", "investigate.ts"), encoding="utf-8") as fh:
+        app = fh.read()
+    for said, words in FIRST.items():
+        key = "whNothing" if said == "nothing" else f"whFirst_{said}"
+        assert f'{key}: "{words}"' in app, key
+    assert main(["changed", HEAVY, "--from", "38.8", "--to", "40", "--about", "Roll"]) == 0
+    said = capsys.readouterr().out
+    assert said.splitlines()[2] == "Most likely worth a look: Wind moved before it, more often than chance."
+    assert all(n in said for n in ("Wind", "Vibe_Z", "Motor3", "Battery_V", "Motor1"))

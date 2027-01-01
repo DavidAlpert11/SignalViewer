@@ -4,15 +4,15 @@ import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import { alsoSaid, countSaid, jumpNotes, jumpSaid, noneSaid, relSaid, togetherSaid, whySaid } from "./jumpHere";
+import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topLines, whySaid } from "./jumpHere";
 
 const tr = (lang: Lang) => ((k: TKey, p?: Record<string, string | number>) => translate(lang, k, p)) as Parameters<typeof countSaid>[0];
 const t = tr("en");
 const change = (o: Partial<JumpChange> = {}): JumpChange => ({ t: 30, lo: 29.99, hi: 30, kind: "step", size: 5, before: 0, after: 5, rise: 0, why: "sample", samples: 0, ...o });
 const cand = (o: Partial<JumpCandidate> = {}, c: Partial<JumpCandidate["count"]> = {}): JumpCandidate => ({ id: "r/P", name: "P", group: "before", why: "", change: change({ t: 29.7 }),
-  rel: -0.3, relLo: -0.31, relHi: -0.29, times: 1, together: [], also: [], count: { k: 3, n: 3, without: 0, cover: 0.01, chance: 0.001, every: true, more: true, steady: false, said: "every", ...c }, ...o });
+  rel: -0.3, relLo: -0.31, relHi: -0.29, times: 1, together: [], also: [], scatter: 10, written: false, line: 0, lead: false, tier: 0, count: { k: 3, n: 3, without: 0, cover: 0.01, chance: 0.001, every: true, more: true, steady: false, said: "every", ...c }, ...o });
 const answer = (o: Partial<JumpHere> = {}): JumpHere => ({ about: { id: "r/S", name: "S" }, stretch: [29, 31], looked: { from: 29, to: 31, seconds: 1, begins: 0, cut: false },
-  jump: { ...change(), noise: 0.1, times: 50, drift: null, cameBack: null }, none: null, before: [], with: [], after: [], cannotTell: [], busy: [], madeFrom: [], still: 0, noData: [], looked_at: 1, made: null, others: null, ...o });
+  jump: { ...change(), noise: 0.1, times: 50, drift: null, cameBack: null }, none: null, before: [], with: [], after: [], cannotTell: [], busy: [], madeFrom: [], still: 0, noData: [], looked_at: 1, made: null, others: null, short: null, ...o });
 
 describe("why did this jump here, in words", () => {
   it("says the jump by its kind", () => {
@@ -52,6 +52,56 @@ describe("why did this jump here, in words", () => {
     // what is at one time with the jump is said to be with it, never before or after by 0 s
     expect(alsoSaid(t, "en", cand({ also: [{ t: 30, rel: 0, size: 2, group: "cannotTell" }, { t: 29.96, rel: -0.04, size: 1, group: "with" }] }))).toBe("It also moved by 2, with it; by 1, with it.");
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Together with Q, R: which of them came first cannot be told.");
+  });
+  it("says first what was found, and nothing it does not know", () => {
+    const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n, same: 3, extra: 2, none: 9 } }));
+    expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
+    expect(said("withFew")).toBe("MODE changed in the same moment; in 9 of 10 jumps like this it was not seen to change before or with it.");
+    expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and before 2 more.");
+    expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");
+    expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
+    expect(said("withSteady")).not.toContain("worth a look");
+    expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");
+    expect(said("alone", null)).toBe("Nothing else to set beside it.");
+    expect(firstSaid(t, "en", answer({ jump: null, none: "none" }))).toBe("There is no jump in S here.");
+  });
+  it("keeps the old headline's facts in one line", () => {
+    expect(factSaid(t, "en", answer(), "S")).toBe("S jumped by 5 at 30 s. Looked from 29 s, 1 s before the jump, to 31 s.");
+  });
+  it("shows the marked lines in their order, each with the rest of its entry, and counts every other one once", () => {
+    const at = (name: string, line: number, lead: boolean, group: JumpCandidate["group"] = "with") => cand({ id: `r/${name}`, name, line, lead, group });
+    const r = answer({ with: [at("b", 2, true), at("a", 1, true), at("a2", 1, false), at("a3", 1, false), at("x", 0, false), at("y", 0, false)],
+      cannotTell: [at("c", 3, true, "cannotTell"), at("u", 0, false, "cannotTell")], after: [at("v", 0, false, "after"), at("w", 0, false, "after")] });
+    expect(topLines(r).map((l) => [l.head.name, l.more.map((x) => x.name)])).toEqual([["a", ["a2", "a3"]], ["b", []], ["c", []]]);
+    expect(foldSaid(t, folded(r))).toBe("Show the rest: 2 more moved with it, 1 cannot be told, 2 moved after it");
+    expect(foldSaid(tr("he"), folded(r))).toContain("לגבי אחד אי אפשר לדעת");
+    // every candidate is on a line or in the fold, once
+    const shown = [...topLines(r).flatMap((l) => [l.head, ...l.more]), ...folded(r).flatMap((g) => g.rows)].map((x) => x.name);
+    expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "c", "u", "v", "w", "x", "y"]);
+    expect([joinedSaid(t, 1, "MODE.Mode"), joinedSaid(t, 2, "MODE.Mode [x]")]).toEqual(["1 more from MODE", "2 more from MODE"]);
+    expect(countSaid(t, cand({}, { said: "none", k: 0, n: 10, without: 12 }), true)).toBe("Before 0 of its 10 jumps; 12 times with no jump after");
+  });
+  it("gives each line the one reason of its rule", () => {
+    expect(reasonSaid(t, "en", cand({ tier: 1 }))).toBe(countSaid(t, cand()));
+    expect(reasonSaid(t, "en", cand({ tier: 2, change: change({ kind: "state" }) }))).toBe("A mode or a state changed.");
+    expect(reasonSaid(t, "en", cand({ tier: 2 }))).toBe("A value that is set: it stands still but for its steps.");
+    expect(reasonSaid(t, "en", cand({ tier: 3, scatter: 81.14 }))).toBe("It moved 81 times its usual scatter.");
+    expect(reasonSaid(t, "en", cand({ tier: 3, scatter: 394380 }))).toBe("It moved more than 1000 times its usual scatter.");
+    expect(reasonSaid(t, "en", cand({ tier: 3, scatter: null }))).toBe("It has no scatter to set its move against.");
+  });
+  it("says a reason that repeats once for its group, and keeps each row's own times", () => {
+    const slow = (name: string, lo: number) => cand({ id: name, name, group: "cannotTell", why: "noise", change: change({ t: 30, lo, hi: 30 }) });
+    const g = groupSaid(t, "en", answer(), [slow("P", 29), slow("Q", 28), cand({ id: "c", group: "cannotTell", why: "clock" }), cand({ id: "d", group: "cannotTell", why: "clock" })]);
+    expect(g.notes).toEqual(["Noise or a slow rise hides when these began: each is known only between the two times beside it.", "It is in another file, whose clock may differ."]);
+    expect(g.why).toEqual({ P: "between 29 and 30 s", Q: "between 28 and 30 s" });
+    // of the signal asked about: the same words, once, and nothing under a row
+    const r = answer({ jump: { ...answer().jump!, lo: 29, hi: 31, why: "noise" } });
+    const mine = groupSaid(t, "en", r, [cand({ id: "P", group: "cannotTell", why: "noise" }), cand({ id: "Q", group: "cannotTell", why: "noise" })]);
+    expect([mine.notes.length, mine.why]).toEqual([1, {}]);
+    // overlapping bands: one list for those that are joined by them
+    const o = groupSaid(t, "en", answer(), [cand({ id: "A", name: "A", together: ["B"] }), cand({ id: "B", name: "B", together: ["A", "C"] }), cand({ id: "C", name: "C", together: ["B"] }), cand({ id: "D", name: "D", together: ["E"] })]);
+    expect(o.notes).toEqual(["Which of these came first cannot be told: A, B, C", "Which of these came first cannot be told: D, E"]);
   });
   it("never says that one did it", () => {
     for (const [k, v] of Object.entries(en).filter(([x]) => x.startsWith("wh"))) if (k !== "whUnseen") expect(v, k).not.toMatch(/\b(caused?|because|led|leads|due to)\b/i);

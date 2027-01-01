@@ -50,10 +50,16 @@ def test_asked_on_the_line_at_its_jump(heavy):
     assert "Roll" in plain(p.locator(".wh-section h3").inner_text())
     t = float(p.locator(".wh-jump").get_attribute("data-t"))
     assert abs(t - 38.43) < .05
-    names = p.locator(".wh-group[data-group=before] .wh-row").evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
-    assert names[:3] == ["Wind", "Vibe_Z", "Motor3"]
-    first = plain(p.locator(".wh-group[data-group=before] .wh-row").first.inner_text())
+    assert plain(p.locator(".wh-first").inner_text()) == "Most likely worth a look: Wind moved before it, more often than chance."
+    names = p.locator(".wh-top > ul > .wh-row").evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
+    assert names == ["Wind", "Vibe_Z", "Motor3"]
+    first = plain(p.locator(".wh-top > ul > .wh-row").first.inner_text())
     assert "before" in first and "Before all 3 of its jumps, more often than chance; never without one" in first
+    # the rest is folded with its count, and opens in its groups: nothing is lost
+    assert p.locator(".wh-group").count() == 0 and plain(p.locator(".wh-fold").inner_text()) == "Show the rest: 2 more moved before it"
+    p.locator(".wh-fold").click()
+    rest = p.locator(".wh-group[data-group=before] .wh-row").evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
+    assert sorted(rest) == ["Battery_V", "Motor1"]
     # no score, no arrows of who leads whom; and the fixed line
     assert p.locator(".wh-section .wc-score, .wh-section .wc-chain, .wh-section .wc-why").count() == 0
     assert "something not recorded may have moved both" in plain(p.locator(".wh-unseen").inner_text())
@@ -82,7 +88,42 @@ def test_between_two_cursors_about_the_line_and_in_hebrew(heavy):
     p.wait_for_function("Math.abs(Number(document.querySelector('.wh-jump')?.dataset.t) - 63.4) < 0.2", timeout=30000)
     set_language(p, "he")
     p.wait_for_function("document.querySelector('.wh-section h3')?.innerText.includes('קפץ כאן')")
-    assert "יותר מאשר במקרה" in plain(p.locator(".wh-group[data-group=before] .wh-row").first.inner_text())
+    assert "יותר מאשר במקרה" in plain(p.locator(".wh-top > ul > .wh-row").first.inner_text())
+    assert plain(p.locator(".wh-first").inner_text()).startswith("כדאי להסתכל קודם על ")
+    assert p.errors == []
+
+
+def test_a_mode_change_one_line_for_one_record_the_rest_by_keyboard(pg):  # noqa: F811
+    p = pg
+    d = os.path.join(p.env["data"], "why_mode")
+    os.makedirs(d, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "examples", "copter_flight.bin"), d)
+    data, p.env["data"] = p.env["data"], d
+    open_files(p, "copter_flight.bin")
+    p.env["data"] = data
+    p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name === 'ATT.Roll [deg]').id;
+      window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 33.9, b: 35 } }); }""")
+    answered(p)
+    assert plain(p.locator(".wh-first").inner_text()) == "MODE.Mode changed in the same moment; in 8 of 10 jumps like this it was not seen to change before or with it."
+    assert "worth a look" not in plain(p.locator(".wh-top h4").inner_text()).lower()
+    top = p.locator(".wh-top > ul > .wh-row")
+    assert "With 1 of its 10 jumps, before 1 more" in plain(top.first.inner_text())
+    assert top.count() == 3 and top.first.get_attribute("data-name") == "MODE.Mode"
+    more = top.first.locator(".wh-more")
+    assert plain(more.inner_text()) == "2 more from MODE" and "MODE.Mode" in plain(more.get_attribute("aria-label")) and top.first.locator(".wh-row").count() == 0
+    more.focus()
+    p.keyboard.press("Enter")
+    assert top.first.locator(".wh-row").evaluate_all("(xs) => xs.map((x) => x.dataset.name)") == ["MODE.ModeNum", "MODE.Rsn"]
+    fold = p.locator(".wh-fold")
+    said = plain(fold.inner_text())
+    fold.focus()
+    p.keyboard.press("Enter")
+    assert fold.get_attribute("aria-expanded") == "true"
+    # every count in the line is the number of rows it opens
+    counts = [int(n) for n in re.findall(r"\d+", said)]
+    assert counts == [p.locator(f".wh-group[data-group={g}] .wh-row").count() for g in ("with", "cannotTell", "after")]
+    noise = plain(p.locator(".wh-group[data-group=cannotTell]").inner_text())
+    assert noise.count("Noise or a slow rise hides when these began") == 1
     assert p.errors == []
 
 
