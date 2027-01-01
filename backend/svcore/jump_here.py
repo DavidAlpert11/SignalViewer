@@ -479,9 +479,14 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         # the one that speaks for it: of its large ones (a spike counts half), the one in its very moment, else the last before it, else one that cannot be told; else the first after
         weight = {q: abs(x.size) * (.5 if x.kind == "spike" else 1) for q, x in near.items()}
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
-        # (... and one that may be in its very moment, as far as that is known, comes before what the signal did earlier: that stands under it)
-        about = [q for q in large if told[q][0] == "with"] or [q for q in large if told[q][0] == "cannotTell" and near[q].lo <= s.hi and near[q].hi >= s.lo]
-        lead = about or next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("before", "cannotTell")) if x), [])
+        # (... and one that may be in its very moment, as far as that is known, comes before what the signal did earlier, which stands under it - unless that is the strong word)
+        def tally(q: int) -> Count:
+            return count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
+        before = [q for q in large if told[q][0] == "before"]
+        about = [q for q in large if told[q][0] == "cannotTell" and near[q].lo <= s.hi and near[q].hi >= s.lo]
+        if before and about and len(jumps) > 2 and tally(before[-1])["more"]:
+            about = []
+        lead = [q for q in large if told[q][0] == "with"] or about or before or [q for q in large if told[q][0] == "cannotTell"]
         q = lead[-1] if lead else large[0]
         leap = leap_of(f, q)
         if leap is not None and leap in near:
@@ -489,7 +494,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         p = near[q]
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
         copy = ""
-        if not other_clock and told[q][0] == "before":
+        if not other_clock and (told[q][0] == "before" or told[q][0] == "cannotTell" and p.lo < s.lo and p.t < s.t):
             whole = through(f, p, s)
             copy = made_from(f, p, g, s)
             if whole and not copy:
@@ -500,7 +505,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             made.append({"id": i, "name": names[i], "how": "smoothed"})
             continue
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
-        n = count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
+        n = tally(q)
         out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": sooner(p, s, group), "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
                            "times": len(near), "count": n, "together": [],
                            # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes

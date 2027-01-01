@@ -806,7 +806,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         return None
     before, after_ = y[s0:i], y[j:s1]
     far = max(50, 3 * m, 2 * (j - i))
-    line, formed = end - start, False
+    line, asked = end - start, False
     # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
     before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
     # the noise of each sample beside its neighbours, before it: a course, however fast, is none
@@ -832,8 +832,13 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         like = min(LIKE * line, LIKE_MOST) if formed and .001 * abs(size) < rough and own < (HIDES * size) ** 2 else 0.0
         own_ = own_ or _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
         if own_:
+            asked = True
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             lo, hi = lo - like, hi + like
+            # (told to the sample: by the last one that is not after it; and one that is a hair before a sample is that sample)
+            hi = max(hi - like, float(x[max(0, int(np.searchsorted(x, hi + .01 * f.dt, "right")) - 1)]))
+            k_ = min(len(x) - 1, int(np.searchsorted(x, lo)))
+            lo = float(x[k_]) if 0 < x[k_] - lo < .1 * f.dt else lo
             if not formed and .001 * abs(size) < rough:
                 lo -= f.dt                                                # (its first sample is as good as hidden in any noise)
                 if moving:
@@ -844,7 +849,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
             start = min(float(x[min(len(x) - 1, int(np.searchsorted(x, start + .01 * f.dt, "right")))]), hi)        # (the first sample that has moved, as a step's)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
-        lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))
+        lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, asked))
         d = _kink(y, max(before_it, min(i, int(f.first[k])) - 8), min(j, n - 1), size, rough)
         if d and not lo - 1e-9 <= float(t[d]) - lines.t0 <= hi + 1e-9:
             i, start = d, float(t[d]) - lines.t0
