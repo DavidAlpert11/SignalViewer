@@ -756,7 +756,7 @@ export interface SimilarRequest {
   loose?: boolean;
 }
 
-/** A track's places (no further apart than some 100 m; null: a hole in it). */
+/** A track's places (one every 25 m or so; null: a hole in it). */
 export interface StandsBody {
   lat: (number | null)[];
   lon: (number | null)[];
