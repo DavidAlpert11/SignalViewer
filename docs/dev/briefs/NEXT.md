@@ -12,7 +12,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - **מה בולט:** המשפט שמעל הקלטה מוצא כמעט כל תקלה ששתלנו, סופר כמה פעמים היא חזרה, ופותח בשינוי רמה שנשאר במקום "שום דבר לא בולט".
 - **הדקה הראשונה:** לפתוח קובץ, להקליד נתיב ו-Enter; "להראות את התוצאה" בדוגמה פותח את הדוח עצמו, והעריכה בלחיצה אחת.
 - **המפה במבט ראשון:** לפתוח הקלטה עם מסלול (למשל הדוגמה של הרחפן, לשונית 3D): הגובה נראה מיד, הרקע רגוע, והנוף בלחיצה על Map.
-- עוד לא ב-main: "למה הסיגנל הזה קפץ כאן?".
+- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה, ומה אי אפשר לדעת. המסך עוד ארוך; הקצר בבנייה.
 
 ## State
 Session **2 of at most 12**. Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
@@ -24,7 +24,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
-| `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal (a fresh one); Adi: *fix two, then merge* | whole check green (53100712950); row 16 holds on Adi's own seeds, without margin. Being mended: a mode change in the jump's own sample was said to come after it; *why did the mode change* was refused; bursts of changes 1.7 - 2.5 % false. Then a whole check, merge |
+| `agent/why-short` | its screen: one sentence, three candidates, the rest folded | Shaked | being built (why-here itself is on main, 0f22d9b97) |
 | `agent/map-rules` | **before map-stands:** a world by rules, wholly offline, anywhere: bridges, towns, trees, ground (`MAP_2_0.md`, M7) | Tal (a fresh one) | being built; starts from map-stands' drawing code |
 | `agent/map-stands` | real buildings and woods on the offline map (`MAP_2_0.md`, M6, *The trial*) | nobody now; a fresh Tal | the trial is done and good to look at; missed: the side view in a city. **The owner: general, for any place in the world, not Israel**: an area's file by one press, nothing of one country in the package. Go on by the five conditions written there. 00f04938d |
 
@@ -55,7 +55,7 @@ What is on main and its limits: flagship 2, *why are they different*: with a wid
 - One cause behind the unstable tests: measured, there is none in the server.
 
 ## Unstable tests, not solved
-test_owner_map nothing_covers (once); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing: red again = look for another cause). Solved, watch GitHub: test_remote_runs wakes_up, test_sweeps_reach [he], test_sweeps_strip's reason.
+test_globe3d camera_keys_double_click_and_palette (once, 53120419975: after 0 = Fit everything the arrow up did not move the camera; suspect: a key pressed while the camera still flies is lost, for a user too); test_owner_map nothing_covers (once); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing: red again = look for another cause). Solved, watch GitHub: test_remote_runs wakes_up, test_sweeps_reach [he], test_sweeps_strip's reason.
 
 ## Measures
 - mission_run.csv: 1.65.1 empty plot 10 s, all tabs 18.6 s; now, once asked, the map's tab 0.9 s, all 10 s. After an empty opening the server works 0.2 s (was 3 - 5), 2 M x 6 CSV about 1 s (was 17).
