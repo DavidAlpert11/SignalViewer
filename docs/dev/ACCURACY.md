@@ -1253,3 +1253,7 @@ What misses, the smallest example:
 | 16 | 60 signals of 1 M samples, asked cold, the least of three: 1.09 s (1.09, 1.10, 1.12) | 2 s | ok |
 
 (Row 16 at that commit: the kinds and their limits of *Row 16, the wider case* were committed before the mend, and these seeds were scored once. Nearest to the limit: bursts of up to 20 changes in 1 s, 0.85 %, where a signal busy in the same second is mostly left out as the asked one smoothed; and "no jump, but it changes", 0.70 %.)
+
+**What the bursts' mend costs (the senior reviewer, other seeds, 200 each; before the mend -> after):** *more often than chance* is now also left unsaid where it was true. A true cause among 30 busy unrelated signals: 3 jumps 193 -> 85, 5 jumps 200 -> 189,
+7 jumps 200 -> 198. Where 20 of 30 signals truly lead the jump: 3 jumps 195 -> 49, 5 jumps 199 -> 14, 7 jumps 200 -> 9. The kinds above have rare neighbours and do not show this. Accepted: silence rather than a false *more often than chance*;
+the count (*before 7 of 7 of its jumps, never without one*) is on the screen all the same. One of the twelve expected answers on the real files was corrected after its run (the roll at 46.4 s was still coming back; read again and found right).
