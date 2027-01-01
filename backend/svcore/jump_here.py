@@ -9,7 +9,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from math import exp, lgamma, log
-from typing import Any, Callable, Dict, List, Optional, Tuple, TypedDict
+from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
 import numpy as np
 
@@ -395,16 +395,12 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
     return out
 
 
-def speaks(f: Jumps, near: Dict[int, Jump], told: Dict[int, Tuple[str, str]], s: Jump, strong: Callable[[int], bool]) -> Tuple[int, List[int]]:
-    """(the change that speaks for a candidate, its large ones). Of its large ones (a spike counts half): the one in the very moment of the jump, else one that may be in it, as
-    far as that is known, else the last before it - which comes first when it has the strong word -, else one that cannot be told; else the first after."""
+def speaks(f: Jumps, near: Dict[int, Jump], told: Dict[int, Tuple[str, str]]) -> Tuple[int, List[int]]:
+    """(the change that speaks for a candidate, its large ones). Of its large ones (a spike counts half): the one in the very moment of the jump, else the last that surely came before it -
+    one that only may be in its moment does not hide that, and is told beside it -, else one that cannot be told; else the first after."""
     weight = {q: abs(x.size) * (.5 if x.kind == "spike" else 1) for q, x in near.items()}
     large = [q for q in near if weight[q] >= .5 * max(weight.values())]
-    before = [q for q in large if told[q][0] == "before"]
-    about = [q for q in large if told[q][0] == "cannotTell" and near[q].lo <= s.hi and near[q].hi >= s.lo]
-    if before and about and strong(before[-1]):
-        about = []
-    lead = [q for q in large if told[q][0] == "with"] or about or before or [q for q in large if told[q][0] == "cannotTell"]
+    lead = next((ks for g in ("with", "before", "cannotTell") if (ks := [q for q in large if told[q][0] == g])), [])
     q = lead[-1] if lead else large[0]
     leap = leap_of(f, q)
     return leap if leap in near else q, large                              # type: ignore[return-value]
@@ -514,7 +510,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         told = {q: order(x, s, f.step, g.step) for q, x in near.items()}
         def tally(q: int) -> Count:
             return count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
-        q, large = speaks(f, near, told, s, lambda q: len(jumps) > 2 and tally(q)["more"])
+        q, large = speaks(f, near, told)
         p = near[q]
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
         copy = ""

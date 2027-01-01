@@ -214,3 +214,23 @@ def told_by_the_command_line(tmp_path, capsys, sig, a, b):
 def test_the_command_line_tells_a_burst(tmp_path, capsys):
     code, out = told_by_the_command_line(tmp_path, capsys, shaking(5), 61.6, 62.4)
     assert code == 3 and "There is no jump in S here: from about 6" in out and "times more than elsewhere" in out
+
+
+def asked(make, seed):
+    w = make(np.random.default_rng([12, seed]))
+    f = {n: J.find(t, y, n in w.states, max(1.0, (w.b - w.a) / 2)) for n, (t, y) in w.sig.items()}
+    s = f.pop("S")
+    return w, H.answer(H.Asked("S", w.a, w.b, w.pointed), "S", s, f, {n: n for n in f}, {n: 0 for n in w.sig}, [])
+
+
+@pytest.mark.parametrize("jumps", (1, 3))
+def test_a_change_that_may_be_in_the_jumps_moment_does_not_hide_the_one_that_was_surely_before(jumps):
+    """(P stepped by 10, and then moved by 8 about the jump: it was told as *cannot be told*, on no line, under *Whether anything moved before it cannot be told*)"""
+    both = 0
+    for seed in range(12):
+        _w, got = asked(W.moved_twice(jumps), seed)
+        g, x = stands(got)["P"]
+        assert g == "before" and x["line"] == 1 and got["short"]["said"] != "untold", seed
+        assert min([x["rel"], *(a["rel"] for a in x["also"])]) < -.1        # (its slow move may truly begin before the jump as well, and then the nearer one leads)
+        both += "cannotTell" in [a["group"] for a in x["also"]]
+    assert both >= 6                                                       # both are told (0.27 s before, the two are often seen as one rise)
