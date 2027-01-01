@@ -55,8 +55,22 @@ class CrossingAt(BaseModel):
     step: Optional[float]
 
 
+class UnderGround(BaseModel):
+    """A track that does not fit the ground: under it by more than the two can be wrong by."""
+    share: float = Field(description="how much of its time, 0 - 1")
+    by: float = Field(description="m under the ground at the worst")
+    t: float
+    lat: float
+    lon: float
+    h: float = Field(description="m above the sea, at the worst")
+    doubt: float = Field(description="m: what the ground's and the track's heights are known to there")
+    step: float = Field(description="how far apart (m) the ground heights there are")
+    spans: List[List[float]] = Field(description="from when to when")
+
+
 class HeightsAnswer(BaseModel):
     aloft: Dict[str, bool] = Field(description="by object: was it off the ground")
+    under: Dict[str, UnderGround] = Field(description="by object: where it does not fit the ground that is known")
     peak: Optional[HighestPoint] = Field(description="of the reference; null: it kept to the ground, or its height is not known")
     crossings: List[CrossingAt] = Field(description="where two tracks cross seen from above")
     left: int = Field(description="how many more crossings there are than these")

@@ -10,7 +10,7 @@ import { useApp, type MapObject } from "../../store";
 import { isCoarse } from "../globe3dParts";
 import type { GlobeView } from "./view";
 
-const NONE: TrackHeights = { aloft: {}, peak: null, crossings: [], left: 0 };
+const NONE: TrackHeights = { aloft: {}, under: {}, peak: null, crossings: [], left: 0 };
 
 export function useHeights({ plot, objects, tracks }: Pick<GlobeView, "plot" | "objects" | "tracks">, refId: string | null | undefined): TrackHeights {
   const runs = useApp((s) => s.runs), streaming = useApp((s) => s.streaming), [got, setGot] = useState(NONE);

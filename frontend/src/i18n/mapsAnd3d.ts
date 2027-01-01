@@ -98,6 +98,7 @@ export const en = {
   globeAgl: "AGL",
   hGuess: "read as above the start", hGuessHint: "A guess: the heights begin at 0 where the ground is far under the sea. Press to choose what they are above (the object's window, *Altitude is*)", hGuessNote: "Heights read as above the start (a guess)",
   hOver_msl: "above the sea", hOver_home: "above the start", hOver_agl: "above the ground", hOverPlain: "above level 0",
+  underSaid: "{p} % of {name} is under the ground we know (a grid of {d}), by up to {by}", underMore: "and {n} more", underHint: "The track and the ground do not fit here: they are known to about {k} together. Press: to the deepest place",
   peakOver: "Highest: {h} above the ground", peakPlain: "Highest: {h} above level 0", crossMore: "+{n} more crossings",
   objAltRef: "Altitude is",
   objAltMsl: "above sea level",

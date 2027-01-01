@@ -48,7 +48,7 @@ def least(places: float) -> float:
 def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, doubt_at) -> Optional[Dict]:
     """`way` (m along the ground), `over` (m over the ground that is known; negative: under it), `step` (m: how far apart the ground's heights are
     there), `doubt_at` (rows -> what is not known there, m: of the ground and of the track's height together). Every row has all of them.
-    {"under" (by row: in a stretch that does not fit), "i" (the deepest row), "doubt" (m, there), "share" (of the way)}; None: nothing to say."""
+    {"under" (by row: in a stretch that does not fit), "i" (the deepest row), "doubt" (m, there), "share" (of the time)}; None: nothing to say."""
     t, way, over, step = (np.asarray(v, dtype=np.float64) for v in (t, way, over, step))
     if len(t) < 3 or not (over < 0).any():
         return None
@@ -73,6 +73,6 @@ def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, do
     worst = int(np.argmin(np.where(sure, low, np.inf)))
     inside = np.arange(a[worst], b[worst])
     i = int(inside[np.argmin(np.abs(over[inside] - low[worst]))])              # (the middle of its piece: not one wild sample)
-    long = np.diff(way)
-    share = float((long * (rows[1:] & rows[:-1])).sum() / long.sum()) if long.sum() > step[0] else float(np.mean(rows))
+    long = np.diff(t)                                                      # (of the time: where a receiver stands its noise makes a way of its own)
+    share = float((long * (rows[1:] & rows[:-1])).sum() / max(long.sum(), 1e-9))
     return {"under": rows, "i": i, "doubt": float(doubt[worst]), "share": share}

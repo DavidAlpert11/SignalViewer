@@ -18,8 +18,9 @@ POINTS = 3000            # of a track, its extremes kept: as many as are drawn
 def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = False) -> Dict[str, Any]:
     """`objs`: {"id", "t", "lat", "lon", "alt" (above the sea; as it is drawn), "kind", "ref" (what its heights were recorded above), "aim"}, `alt` None where it
     recorded none; `plain`: no place is known, so the ground is the level 0.
-    {"aloft": {id: bool}, "peak": {...} | None, "crossings": [...], "left": how many more there are}."""
+    {"aloft": {id: bool}, "under": {id: {...}}, "peak": {...} | None, "crossings": [...], "left": how many more there are}."""
     air: Dict[str, bool] = {}
+    low: Dict[str, Dict[str, Any]] = {}
     peak: Optional[Dict[str, Any]] = None
     flown: List[Dict[str, Any]] = []
     for o in objs:
@@ -34,6 +35,10 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
         g = np.asarray(g, dtype=np.float64)
         air[o["id"]] = aloft.aloft(o["t"], o["alt"], g, o.get("kind") or "", o.get("ref") or "msl", None if plain else basemap.ground_spread(o["lat"], o["lon"]))
         flown.append(o)
+        u = None if plain else under(o["t"], o["lat"], o["lon"], o["alt"], o.get("ref") or "msl")
+        if u:
+            k = np.flatnonzero(np.diff(np.r_[0, u.pop("rows").astype(int), 0]))
+            low[o["id"]] = {**u, "spans": [[float(o["t"][a]), float(o["t"][b - 1])] for a, b in zip(k[::2], k[1::2])]}
         if o["id"] == reference and air[o["id"]]:
             top = aloft.peak(np.where(np.isfinite(o["lat"]) & np.isfinite(o["lon"]), o["alt"], np.nan), g)
             if top:
@@ -41,7 +46,7 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
                 peak = {"id": o["id"], "t": float(o["t"][i]), "lat": float(o["lat"][i]), "lon": float(o["lon"][i]), "h": float(o["alt"][i]), "over": over, "step": _step(step[i])}
     flown.sort(key=lambda o: o["id"] != reference)
     crossed, left = _crossings(flown, air, plain)
-    return {"aloft": air, "peak": peak, "crossings": crossed, "left": left}
+    return {"aloft": air, "under": low, "peak": peak, "crossings": crossed, "left": left}
 
 
 def under(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, ref: str = "msl", fetch: bool = True) -> Optional[Dict[str, Any]]:

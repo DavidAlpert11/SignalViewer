@@ -5,6 +5,7 @@ import { derivedAttitude } from "../../mapObjects";
 import { ownGlb } from "../../ownVehicle";
 import type { MapObject } from "../../store";
 import { bodyTint, HALO, MODEL_PX } from "../globe3dParts";
+import { makeHidden } from "./hidden";
 import { keepApart } from "./names";
 import type { GlobeView } from "./view";
 
@@ -20,6 +21,8 @@ export function useModels(view: GlobeView, { kindOf, setpoints }: { kindOf: (o: 
     if (S.lines) w.scene.primitives.remove(S.lines);
     if (S.parts) w.scene.primitives.remove(S.parts);
     if (S.labels) w.scene.primitives.remove(S.labels);
+    for (const c of [S.behind, S.under]) if (c) w.scene.primitives.remove(c);
+    makeHidden(cz, w, S);
     S.lines = w.scene.primitives.add(new cz.PolylineCollection());
     S.parts = w.scene.primitives.add(new cz.PolylineCollection());
     if (S.links) w.scene.primitives.remove(S.links);

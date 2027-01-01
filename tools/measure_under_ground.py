@@ -370,6 +370,63 @@ def doubt_table(which: str, per: int) -> None:
         print(f"{step} m: the real error is within it in {100 * np.mean(cover):.1f} % of the places; its middle value is {np.median(big):.1f} x e (by place 1 in 20 over {np.percentile(big, 95):.1f})")
 
 
+def examples() -> None:
+    """Every track of every recording under examples/, read as the app's map reads it, against the real ground."""
+    from app import heights_seen
+    from app.objecttrack import no_position_as_gap
+    from app.reportparts import detect_objects
+    from app.routes.export import acmi_objects
+    from app.sites import heights_drawn, heights_each
+    from app.store import Store
+    print("| Recording | Track | Heights | Ground every | Under the ground we know | Under the real ground | The error there | Said | Judged |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    seen = said = wrong = missed = none = 0
+    for folder, _d, files in sorted(os.walk(os.path.join(ROOT, "examples"))):
+        for f in sorted(files):
+            path = os.path.join(folder, f)
+            if "sweep" in path or not f.lower().endswith((".csv", ".bin", ".ulg", ".tlog", ".mcap", ".mat", ".h5", ".nmea", ".asc", ".blf", ".parquet", ".txt", ".log")):
+                continue
+            st = Store()
+            try:
+                st.open_file(path)
+                rid = [r["id"] for r in st.runs_info()][0] if hasattr(st, "runs_info") else list(st.runs)[0]
+                objs = [o for o in detect_objects(st, [rid]) if o.get("pos") == "lla" and not o.get("aim") and (o.get("picks") or {}).get("lat")]
+            except Exception as ex:
+                print(f"| {os.path.relpath(path, ROOT)} | | | | | | | | not read: {type(ex).__name__} |")
+                continue
+            if not objs:
+                none += 1
+                continue
+            ref = heights_drawn(st, rid, next((o["picks"] for o in objs if o["picks"].get("alt")), objs[0]["picks"]))
+            each = heights_each(st, rid, objs, str(ref["ref"]))
+            for o in objs:
+                pk, name = o["picks"], f"{os.path.relpath(path, os.path.join(ROOT, 'examples'))} | {o['name']}"
+                r = each.get(pk["lat"]["id"], ref["ref"])
+                if not pk.get("alt") or r == "ground":
+                    print(f"| {name} | {'on the ground' if r == 'ground' else 'none'} | | | | | no | drawn on the ground |")
+                    continue
+                w = acmi_objects([{"lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"], "altRef": r}], st, points=20_000)[0]
+                la, lo = no_position_as_gap(w["lat"], w["lon"])
+                h, t = np.asarray(w["alt"], float), np.asarray(w["t"], float)
+                ok = np.isfinite(la) & np.isfinite(h)
+                u = heights_seen.under(t, la, lo, h, r, fetch=False)
+                la, lo, h = la[ok], lo[ok], h[ok]
+                g, step = basemap.ground_and_step(la, lo, fetch=False)
+                T = real(la, lo)
+                hr = h - g[0] + T[0] if r == "home" else h
+                deep = np.array([np.median((T - hr)[max(0, i - 2):i + 3]) for i in range(len(h))]) if len(h) < 30_000 else T - hr
+                err = math.hypot(_way_error(np.random.default_rng(1), la, lo), HEIGHT_P95)
+                way = np.r_[np.hypot(np.diff(la) * M, np.diff(lo) * M * np.cos(np.radians(la[1:]))), 0]
+                true = way[deep > 3 * err].sum() >= step[0]
+                fits = not (deep > HEIGHT_P95).any()
+                seen, said = seen + 1, said + (u is not None)
+                judged = "FALSE" if u and fits else "MISSED" if true and not u else "right" if u or fits else "between: not said"
+                wrong, missed = wrong + (judged == "FALSE"), missed + (judged == "MISSED")
+                print(f"| {name} | {r} | {basemap.step_words(float(np.nanmax(step)))} | {100 * np.mean(h < g):.0f} % of the samples, {max(0, (g - h).max()):.0f} m | {100 * np.mean(T > hr):.0f} %, {max(0, deep.max()):.0f} m | {err:.0f} m | "
+                      + (f"{100 * u['share']:.0f} % of the time, by up to {u['by']:.0f} m" if u else "no") + f" | {judged} |", flush=True)
+    print(f"\n{seen} tracks with a height; said of {said}; falsely {wrong}; missed {missed}; {none} recordings with no place.")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["places", "made", "examples"])
@@ -386,3 +443,5 @@ if __name__ == "__main__":
             for what, q in (("places", ps), ("valleys", vs)):
                 q = [p for p in q if p["step"] == s]
                 print(s, len(q), what, "; e:", np.round(np.percentile([p["e"] for p in q], [5, 50, 95]), 1))
+    if a.what == "examples":
+        examples()

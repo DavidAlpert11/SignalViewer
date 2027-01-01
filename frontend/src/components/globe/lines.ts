@@ -1,15 +1,17 @@
 /* The objects' tracks (precomputed positions, two lines: whole / the part shown), their marks and names: once per data */
 import { useEffect } from "react";
 import { AIM_MARK, colorRuns, visualOrder, type TrackColors } from "../../mapObjects";
+import type { TrackHeights } from "../../api";
 import { useApp, type MapObject } from "../../store";
 import { trackPoints } from "../../thin";
-import { HALO, heightAt, passHeights, terrainAt, trackMaterial, TRACK_POINTS, type C, type Track3 } from "../globe3dParts";
+import { copyBehind, underAt } from "./hidden";
+import { HALO, heightAt, hiddenMaterial, passHeights, terrainAt, trackMaterial, TRACK_POINTS, type C, type Track3 } from "../globe3dParts";
 import type { Drawn, GlobeParts, GlobeView } from "./view";
 
 type Widget = import("cesium").CesiumWidget;
 type Cart = import("cesium").Cartesian3;
 type Color = import("cesium").Color;
-interface One { o: MapObject; tr: Track3; d: Drawn; col: Color; cols: TrackColors | undefined; /** the track's width */ tw: number }
+interface One { o: MapObject; tr: Track3; d: Drawn; col: Color; cols: TrackColors | undefined; /** the track's width */ tw: number; /** where it does not fit the ground */ low: boolean[] }
 const family = () => getComputedStyle(document.body).fontFamily;
 
 /** Heights and places of an object's track, thinned: every jump of the position or height kept (CLAUDE.md: no point left out of a picture) */
@@ -27,24 +29,26 @@ function pointsOf({ objects, tracks, live }: GlobeView, cz: C, o: MapObject, tr:
 }
 
 /** The line itself: one of one colour, or a line for each stretch of it. */
-function drawLine({ objects, tracks }: GlobeView, cz: C, S: GlobeParts, { o, d, col, cols, tw }: One) {
+function drawLine({ objects, tracks }: GlobeView, cz: C, S: GlobeParts, { o, d, col, cols, tw, low }: One) {
   const { idx, cuts, pos } = d;
   // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
   const wd = o.track === "points" ? tw * 1.6 : tw;
   const solid = objects.some((x) => x !== o && !x.aim && !x.track && x.trail !== false && tracks[x.id]);
   const mat = (c = col) => trackMaterial(cz, c, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined, solid);
-  if (o.trail !== false && pos.length > 1 && (cols || cuts.size)) {
+  if (o.trail !== false && pos.length > 1 && (cols || cuts.size || low.includes(true))) {
     // coloured: a line per stretch of one colour; the trail / the timeline's mode cut them in update (owner,
     // 2026-12-08: the trail holds with the track coloured by the modes too), a faint copy of each for the rest
     // (one colour with holes in it: a line per stretch it has a place in, by its own look)
-    const at = idx.map((i) => (cols ? cols.at[i] : o.color)), w0 = cols ? tw + 0.5 : wd;
+    const at = idx.map((i, k) => { const c = cols ? cols.at[i] : o.color; return c && low[k] ? `${c} under` : c; }), w0 = cols ? tw + 0.5 : wd;
     const look = (c: Color) => (cols ? trackMaterial(cz, c, w0) : mat(c));
     d.runs = [];
     for (const r of colorRuns(at, 0, at.length, cuts)) if (r.b - r.a > 0) {
       const end = cuts.has(r.b - 1) ? r.b : Math.min(pos.length, r.b + 1);
       if (end - r.a < 2) continue;                     // (one place between two holes has no line)
-      const c = cz.Color.fromCssColorString(r.color), seg = pos.slice(r.a, end);
-      d.runs.push({ a: r.a, b: end,
+      const under = r.color.endsWith(" under"), c = cz.Color.fromCssColorString(r.color.replace(" under", "")), seg = pos.slice(r.a, end);
+      if (under) { d.runs.push({ a: r.a, b: end, under, faint: S.under!.add({ positions: seg, width: w0 + 1, show: false, material: hiddenMaterial(cz, c.withAlpha(0.3), w0, true) }),
+        line: S.under!.add({ positions: seg, width: w0 + 1, material: hiddenMaterial(cz, c.withAlpha(0.8), w0, true) }) }); continue; }
+      d.runs.push({ a: r.a, b: end, under,
         faint: S.lines!.add({ positions: seg, width: w0 + 2 * HALO, show: false, material: look(c.withAlpha(0.3)) }),
         line: S.parts!.add({ positions: seg, width: w0 + 2 * HALO, material: look(c) }) });
     }
@@ -94,7 +98,7 @@ function drawMarks({ plot }: GlobeView, cz: C, w: Widget, S: GlobeParts, { o, tr
   d.name = o.name;
 }
 
-export function useTrackLines(view: GlobeView, { colors, refId }: { colors: Record<string, TrackColors>; refId: string | null | undefined }) {
+export function useTrackLines(view: GlobeView, { colors, refId, under }: { colors: Record<string, TrackColors>; under: TrackHeights["under"]; refId: string | null | undefined }) {
   const { cz, widgetRef, scene3, updateRef, objects, objKey, objLook, tracks, lightMode } = view;
   const tw = useApp((s) => s.mapPrefs.trackWidth);          // P8: the track's width
   useEffect(() => {
@@ -104,17 +108,22 @@ export function useTrackLines(view: GlobeView, { colors, refId }: { colors: Reco
     S.lines.removeAll();
     S.parts.removeAll();
     S.labels.removeAll();
+    S.behind?.removeAll();
+    S.under?.removeAll();
     S.drawn.clear();
     for (const o of objects) {
       const tr = tracks[o.id];
       if (!tr || !tr.t.length) continue;
-      const d = pointsOf(view, cz, o, tr, refId), one = { o, tr, d, col: cz.Color.fromCssColorString(o.color), cols: colors[o.id], tw };
+      const d = pointsOf(view, cz, o, tr, refId), one = { o, tr, d, col: cz.Color.fromCssColorString(o.color), cols: colors[o.id], tw, low: underAt(d.idx, tr.t, under[o.id]) };
       drawLine(view, cz, S, one);
       if (!lightMode && d.pos.length > 1) drawGlow(cz, S, one);
       drawMarks(view, cz, w, S, one);
       S.drawn.set(o.id, d);
     }
+    const of = new Map([...S.drawn].map(([id, d]) => [d, objects.find((o) => o.id === id)!]));
+    const follow = copyBehind(cz, S, S.drawn, (d, run) => cz.Color.fromCssColorString((d.runs && colors[of.get(d)!.id]?.at[d.idx[d.runs[run].a + 1]]) || of.get(d)!.color), tw), off = w.scene.preRender.addEventListener(follow);
     updateRef.current();
+    return () => off();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, colors, tw, lightMode]);
+  }, [cz, tracks, objKey, objLook, colors, tw, lightMode, under]);
 }

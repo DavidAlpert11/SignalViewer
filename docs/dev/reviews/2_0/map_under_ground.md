@@ -45,3 +45,41 @@ If 1 or 2 cannot both hold at a spacing, the line is not said there and the tabl
 ## The picture (looked at, 1440 x 900, before and after, software drawing)
 A track under the ground; a track above it behind a hill; a track that is fine (nothing of it may change). Free view, from the side, near and far.
 What is under the ground: dashed and faint in the track's own colour. Hidden only by a hill in front: a calm thin faint line, no dashes, no words.
+
+---
+# The result of the trial (2027-01-01; `tools/measure_under_ground.py`)
+The rule was set on the places of set a, committed (9654174ed), and then run once on set b: 90 other places at each spacing (30 valleys), 3 tracks of each row at each.
+**Said falsely / found, set b:**
+
+| row | 139 m | 557 m | 3711 m | all |
+|---|---|---|---|---|
+| A | 7 of 270 (2.6 %) | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 10 of 810 (1.2 %) |
+| B | 0 of 270 (0.0 %) | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 3 of 810 (0.4 %) |
+| C | 0 of 270 (0.0 %) | 7 of 270 (2.6 %) | 0 of 270 (0.0 %) | 7 of 810 (0.9 %) |
+| D | 4 of 270 (1.5 %) | 1 of 270 (0.4 %) | 0 of 270 (0.0 %) | 5 of 810 (0.6 %) |
+| E | 13 of 270 (4.8 %) | 4 of 270 (1.5 %) | 0 of 270 (0.0 %) | 17 of 810 (2.1 %) |
+| F | 784 of 810 (96.8 %) | 797 of 810 (98.4 %) | 0 of 810 (0.0 %) | 1581 of 2430 (65.1 %) |
+| G | 57 of 76 (75.0 %); deep for a spacing: 52 of 68 (76 %) | 18 of 57 (31.6 %); deep for a spacing: 11 of 31 (35 %) | 0 of 28 (0.0 %); deep for a spacing: 0 of 9 (0 %) | 75 of 161 (46.6 %); deep for a spacing: 63 of 108 (58 %) |
+| H | 0 of 270 (0.0 %) | 0 of 270 (0.0 %) | 0 of 270 (0.0 %) | 0 of 810 (0.0 %) |
+| I | 9 of 270 (3.3 %) | 3 of 270 (1.1 %) | 0 of 270 (0.0 %) | 12 of 810 (1.5 %) |
+
+**Against the limits**
+
+| Limit | | |
+|---|---|---|
+| 1. falsely at most 1 in 50, all of A - E | 1.04 % (42 of 4050); without 3.7 km, where nothing is said, 1.6 % (42 of 2700) | holds |
+| 1. each row at each spacing by itself | A at 139 m 2.6 %, C at 557 m 2.6 %, E at 139 m 4.8 % | **missed in 3 of 10** |
+| 2. F found in 95 % | 96.8 % at 139 m, 98.4 % at 557 m | holds |
+| 2. G found in 95 % | 75 % and 32 % | **missed** |
+| 3. H never | 0 of 810 | holds |
+| 3. I never | 12 of 810; in set a both such were said without the wild sample too (set b not looked at) | **missed** |
+| 4. the examples | 77 tracks: said of 6 (the report's demo, 18 % of its time), falsely 0, missed 0 | holds |
+| 5. how well the ground is known | the real error within it in 96.1 / 96.1 / 94.8 % of the places; its middle value 0.9 / 1.2 / 1.1 x e | 3.7 km short by 0.2 |
+
+- **3.7 km and coarser: nothing is said** (the rule written above): a whole valley is not in such heights. On set a no one threshold held both limits
+  there; the one that kept every false row under 2 % found about 75 - 80 %.
+- The false ones stand at few places, each met up to 3 times: A 3 places, E 9, C 2. So their rates are known roughly.
+- G: a level flight that only the top of a hill reaches. A hill's top is flattened in a coarse grid: 61 m under the real one was 22 m under ours. Not
+  in the data, so not said; the picture still shows it faint.
+- Set after seeing set a: the bends of each grid (2.0, 1.6, 2.3), the threshold (1.3 - 1.8), the lengths. Row C of set a was made again with more valleys before the rule was set.
+- **Not measured:** finer heights (.hgt files, Terrain Tiles kept or online, about 30 - 40 m); G and T come from related sources, so their common error (taken as 10 m) is not in the table.
