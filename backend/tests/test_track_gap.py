@@ -78,3 +78,30 @@ def test_a_place_held_until_the_next_is_one_sample():
     b[1][500] += 800 / M
     q = _gaps(a, [b[0], b[1][k], b[2][k]])
     assert [(f["n"], f["t"]) for f in q["far"]] == [(1, pytest.approx(50))] and q["d"] < 45
+
+
+def _seen(tmp_path, tracks, **more):
+    """`tracks`: {name: (class, m north of the start)} in one file, or (file, class, m north)."""
+    from app.gap_seen import seen
+    from app.store import Store
+    st, files, ask = Store(), {}, []
+    for name, q in tracks.items():
+        files.setdefault(q[0] if len(q) == 3 else "one", []).append((name, *q[-2:]))
+    for f, of in files.items():
+        tr = {n: _tr(_way(T)[0] + up, _way(T)[1]) for n, _c, up in of}
+        p = tmp_path / f"{f}.csv"
+        np.savetxt(p, np.c_[tuple([T] + [v for n in tr for v in tr[n][1:]])], delimiter=",", comments="", fmt="%.9f", header="Time," + ",".join(f"{n}.lat,{n}.lon" for n in tr))
+        st.open_file(str(p))
+        rid = list(st.runs)[-1]
+        ask += [{"id": n, "name": n, "run": rid, "cls": c, "lat": f"{rid}/{n}.lat", "lon": f"{rid}/{n}.lon"} for n, c, _up in of]
+    return [(g["id"], g["of"], round(g["d"])) for g in seen(st, ask, **more)]
+
+
+def test_only_tracks_of_one_vehicle(tmp_path):
+    assert _seen(tmp_path, {"a": ("x", "other", 0), "b": ("y", "other", 150)}, reference="a", compared="b") == []
+    assert _seen(tmp_path, {"truth": ("x2", "truth", 0), "nav": ("y2", "navigation", 150)}, reference="truth") == []
+    assert _seen(tmp_path, {"truth": ("truth", 0)}) == []
+    # two vehicles in one recording: each with the truth it goes with
+    assert sorted(_seen(tmp_path, {"lead.t": ("truth", 0), "wing.t": ("truth", 2000), "lead.n": ("navigation", 3), "wing.n": ("navigation", 2005)})) == [("lead.n", "lead.t", 3), ("wing.n", "wing.t", 5)]
+    # the truth in one file, the navigation in another
+    assert _seen(tmp_path, {"sim": ("s", "truth", 0), "ins": ("n", "navigation", 7)}, reference="sim") == [("ins", "sim", 7)]

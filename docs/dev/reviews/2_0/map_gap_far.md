@@ -41,3 +41,45 @@ the rule is set on seed 1 and judged once on seed 2.
 
 ## Cost
 Two tracks of 3,000 samples: at most 50 ms. A million samples: at most 1 s. Asked beside the first picture, which waits for nothing of it.
+
+---
+# Stage 1: who says it today, and the result (2027-01-01)
+
+## Who says a largest gap today
+| Where | The calculation | What it is |
+|---|---|---|
+| The line over the map, *What stands out*, the report's navigation sentence | `reference.compare` by `run_nav.navigation` | sideways; the solution's delay (0 - 1 s) taken out and said; against a receiver: three fixes at least, and what the distance reads there |
+| *Compare*, the error signals | `relate` (`err_horiz`, `err_vert`, `err_3d`) | as recorded, every sample; a delay and a lone fix are in it |
+| The relation box | `relation.ts` | at the cursor only, no largest; the distance in space, sideways and height under it |
+| The surface between the tracks, its scale | `errorAlong` | in space, 95 % |
+| The navigation check, [[navigation]] | `chain_nav.lla_errors` | sideways and height, as recorded, and its time |
+| Story | `story.moments` | sideways, straight through a hole |
+
+**The 26 solutions of the examples** (`tools/measure_track_gap.py today`, `same`). Against a truth (23, no delay found in any) all say one number at one moment. They part in three places:
+1. **Against a receiver** (`ardupilot_lanes`, 3 solutions): the run's line 4.3 m at 88.4 s, *Compare* and Story 5.28 m at 13 s (one noisy fix). The map says the first, as the report does.
+2. **Story goes through a hole**: the receiver of `bridge_inspection/field_test` is *24.5 m north-east at 323.1 s* there, a moment it has no place at; 3.37 m everywhere else. Also `mission_gust` (6.0 for 4.75) and `sim_run`.
+3. **Two vehicles in one recording** (made, no example has it): the run's line compares both with the first truth, *wing.nav was off by 2223 m*; of its own truth it is 5 m. The map pairs each with the truth it goes with.
+
+## The made tracks: seed 2, run once with the rule of 08601a96b
+| | Right | Limit | |
+|---|---|---|---|
+| A | 299 of 300 | 98 % | holds |
+| B, in the solution / the reference | 300 / 299 of 300 | 98 % | holds |
+| C | 251 of 259, 96.9 % | 95 % | holds; 41 had a shift too small to ask of |
+| C0, a shift said falsely | 2 of 300 | 2 % | holds |
+| D | 299 of 300 | 100 % | **missed by one** |
+| E1, E2, E3 | 300, 293, 300 of 300 | 100, 95, 98 % | holds |
+| F | 299 of 300 | 100 % | **missed by one**: not taken from inside the hole, but 7.9 m for 6.1 elsewhere, in a turn between two samples a second apart |
+| G | five cases in `test_track_gap.py`, not 300 | 100 % | holds, few |
+| H | 287 of 300, 95.7 % | 95 % | holds, just |
+| I, 20 - 30 samples | 294 of 300 | 95 % | holds |
+| I, 200,000 | 30 of 30 (only 30 were made) | 95 % | holds |
+| I, nine tenths of the samples in a tenth of the time | **43 of 300** | 95 % | **missed** |
+| Cost: 3,000 samples / a million | 24 ms / 1.4 s | 50 ms / 1 s | holds / **missed**; 0.9 s of it is `compare` itself, which the run's line pays too |
+
+- **The uneven row:** `reference.apart` says nothing between two samples of the reference much farther apart than its usual step, and there that is nine tenths of the time. The line says so
+  (*in the 10 % of its time the two share*), and over that tenth it is right in 295 of 300. Filling the rest with straight lines would invent a gap in every turn.
+- **D, A, C0:** two of them come from a delay `_own_delay` finds where none is (0.05 s at 56 m/s is 2.8 m). It is in the run's line too.
+- **Changed after seed 1:** at the ends of a track a gap seconds wide was called wild; a lap later explained a shift as well; a wild sample outside the shared time was not said.
+  A first start on seed 2 was stopped before it had written anything: a test had found one wild sample counted as two.
+- **Not made:** heights with a receiver as the reference, noise that grows, a clock that runs at another rate.

@@ -38,7 +38,7 @@ def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
     i = np.arange(n)
     one = off(np.where(i == 0, 1, np.where(i == n - 1, n - 2, i - 1)), i, np.where(i == 0, 2, np.where(i == n - 1, n - 3, i + 1)))
     usual = float(np.median(one))
-    for k in np.flatnonzero(one > 20 * usual):
+    for k in map(int, np.flatnonzero(one > 20 * usual)):
         if out[k]:
             continue
         a = k - 1                                        # what stands on either side: none that is wild itself
