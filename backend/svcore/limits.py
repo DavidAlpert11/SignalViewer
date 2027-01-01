@@ -2,15 +2,15 @@
 [lo, hi] (either may be None = no limit). The values checked are the ones on the plot
 (scale and offset applied) - what the engineer set the limit against. A missing value (NaN) is not
 checked; +inf is above any hi and -inf below any lo."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 MAX_SPANS = 500
 
 
-def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float],
-                 t0: Optional[float] = None, t1: Optional[float] = None) -> Dict:
+def _judged(t: np.ndarray, y: np.ndarray, t0: Optional[float], t1: Optional[float]) -> Tuple[np.ndarray, np.ndarray]:
+    """The samples a limit is judged on: those of the window, without the missing ones."""
     t = np.asarray(t, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
     if t0 is not None and t1 is not None:
@@ -18,6 +18,34 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
         t, y = t[i0:i1], y[i0:i1]
     ok = ~np.isnan(y)                                 # AUTO-2: an infinite value (an overflow) is outside, not skipped
     t, y = t[ok], y[ok]
+    return t, y
+
+
+def passed_sides(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float], t0: Optional[float] = None,
+                 t1: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+    """Each limit that was passed, by itself: {"hi": ..., "lo": ...} (_side) - `check_limits` counts the two together."""
+    t, y = _judged(t, y, t0, t1)
+    off = {"hi": None if hi is None else np.maximum(y - hi, 0), "lo": None if lo is None else np.maximum(lo - y, 0)}
+    return {side: _side(t, y, o) for side, o in off.items() if o is not None and o.any()}
+
+
+def _side(t: np.ndarray, y: np.ndarray, off: np.ndarray) -> Dict[str, Any]:
+    """One limit by itself, for its picture and words (app/on_the_line.py): the farthest sample (None: an infinite one), how far beyond, the
+    stretch it is in and all of them - from the sample inside before to the one after - how many, the seconds outside, the first and the last."""
+    d = np.diff((off > 0).astype(np.int8), prepend=0, append=0)
+    starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)          # (an end: the first sample inside again)
+    n, k = len(t) - 1, int(np.argmax(off))
+    r = int(np.searchsorted(starts, k, "right")) - 1
+
+    def around(a: int, b: int) -> List[float]:
+        return [float(t[max(0, a - 1)]), float(t[min(n, b)])]
+    return {"peak": [float(t[k]), float(y[k])] if np.isfinite(y[k]) else None, "by": float(off[k]), "stretch": around(starts[r], ends[r]), "outer": around(starts[0], ends[-1]),
+            "times": len(starts), "out": float(np.sum(t[np.minimum(ends, n)] - t[starts])), "first": float(t[starts[0]]), "last": float(t[min(n, ends[-1])])}
+
+
+def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float],
+                 t0: Optional[float] = None, t1: Optional[float] = None) -> Dict:
+    t, y = _judged(t, y, t0, t1)
     res: Dict[str, Any] = {"lo": lo, "hi": hi, "samples": int(len(y)), "pass": True, "violations": 0,
            "timeOutside": 0.0, "first": None, "worst": None, "worstT": None, "spans": []}
     if not len(y) or (lo is None and hi is None):

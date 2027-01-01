@@ -32,7 +32,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_met": "Met", "req_lim_line": "limit", "req_runs_met": "{k} / {n} runs", "req_times": "{n}× outside", "req_no_fail": "No run fails a requirement.",
         "req_skipped": "– not judged", "req_error": "⚠ error", "req_limit": "limit", "req_outside": "outside {n} times, first at {t} s", "req_outside1": "outside once, at {t} s",
         "n_runs": ["1 run", "{n} runs"], "n_reqs": ["1 requirement", "{n} requirements"],
-        "req_hl": "{r} not met - {m}", "req_plot": "{r} - where it failed",
+        "req_hl": "{r} not met - {m}", "req_plot": "{r} - where it failed", "ol_above": "*{head} - drawn above.*",
         # a limit left, said again from its numbers: times as the rest of the report writes them, "worst" with the signal's unit
         "req_msg": "{n} {times} outside, first at {first} s; worst {w} {side} at {t} s", "req_time": ["time", "times"],
         "req_hi": "above the upper limit", "req_lo": "below the lower limit", "req_note": " ({note})",
@@ -506,7 +506,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_met": "התקיימו", "req_lim_line": "גבול", "req_runs_met": "{k} / {n} ריצות", "req_times": "{n}× מחוץ לגבול", "req_no_fail": "אף ריצה לא נכשלת בדרישה.",
         "req_skipped": "– לא נבדקה", "req_error": "⚠ שגיאה", "req_limit": "גבול", "req_outside": "מחוץ לגבול {n} פעמים, לראשונה ב-{t} ש'", "req_outside1": "מחוץ לגבול פעם אחת, ב-{t} ש'",
         "n_runs": ["ריצה אחת", "{n} ריצות"], "n_reqs": ["דרישה אחת", "{n} דרישות"],
-        "req_hl": "{r} לא מתקיימת - {m}", "req_plot": "{r} - היכן נכשלה",
+        "req_hl": "{r} לא מתקיימת - {m}", "req_plot": "{r} - היכן נכשלה", "ol_above": "*{head} - מצויר למעלה.*",
         "req_msg": "{n} {times}, הראשונה ב-{first} ש'; החמורה {w} {side} ב-{t} ש'", "req_time": ["חריגה", "חריגות"],
         "req_hi": "מעל הגבול העליון", "req_lo": "מתחת לגבול התחתון",
         "unit_words": {"deg": "מעלות", "deg/s": "מעלות/ש'", "m/s²": "מ/ש²", "m/s": "מ/ש", "m": "מ'", "s": "ש'"},

@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from app.run_line import changed
 from app.reportparts_base import Part, table
+from app.on_the_line import DRAWN
 from svcore import verdicts as vd
 
 W: Dict[str, Dict[str, Any]] = {
@@ -765,7 +766,7 @@ _LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself
 def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
     """B6: one evidence plot on page 1 - the worst failed criterion at its moment with its limit drawn; with no criterion
     failed, the worst observation outside (the first event's); the same size and style in every report and language."""
-    from app.reportparts import _label, _sig, sig_line
+    from app.reportparts import _label, _on_the_line, _sig, _verdicts, sig_line
     w = _w(p)
     rid_of = {p.store.get(r).name: r for r in rids}
     cands = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL and r["signal"] and r["at"] is not None]
@@ -779,6 +780,12 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
         sig = r["signal"].split(",")[0]
         if not rid or sig not in p.store.get(rid).run.signals:
             continue
+        if r["basis"] == "requirement" and r["kind"] in DRAWN:      # LEAP C: drawn as Checks draws it, the same headline
+            of = [(rid, x) for _rid, res in _verdicts(p.store, [rid], p.lang)[1] for x in res]
+            one = next((x for _, x in of if x.get("_picture") and x.get("signal") == sig and str(x["name"]).replace("m/s/s", "m/s²") == r["name"]), None)
+            if one:
+                _on_the_line(p, rid, one["_picture"], [q for q in of if q[1].get("_picture") is one["_picture"]], len(rids) > 1)
+                return
         sid = "%s/%s" % (rid, sig)
         t, _y = _sig(p.store, sid)
         if not len(t):
