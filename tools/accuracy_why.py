@@ -6,9 +6,11 @@ answer what in it is false, what was found, and whether it is the answer the sen
 """
 import os
 import time
+import re
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
+import accuracy_why_more as more
 import numpy as np
 
 RATES = (10, 25, 50, 100, 400)
@@ -293,13 +295,20 @@ def at_the_start(rng, w, sd):
     w.want = lambda r: bool(r["looked"]["cut"])
 
 
+def at_their_own_start(rng, w, sd):
+    """(the world of the line above as it was first written: it was changed after its answer was seen; both stay)"""
+    _plain(rng, w, sd)
+    w.sig = {n: (t[t > 29], y[t > 29]) for n, (t, y) in w.sig.items()}
+    w.want = lambda r: bool(r["looked"]["cut"])
+
+
 PART2 = {"a common cause not recorded": common_cause, "P at 5 Hz, 0.05 s before": slow_p, "S at 5 Hz, P 0.05 s after it": slow_s,
          "ramps of 1 s, P noise 15 %, 0.1 s before": noisy_ramps, "ramps of 1 s, P noise 15 %, 0.1 s after": noisy_ramps_back,
          "a drift of 10 s that ends in the jump": long_drift, "a drift 1.1 s before the jump": short_drift, "it came back": came_back,
          "up and back in 2 samples": spike, "a state at 2 Hz": state_2hz, "P on and off all the time": toggles, "over north": north,
          "P over north": north_beside, "a gap in all": hole, "two files, clocks 0.5 s apart": two_clocks, "P is S smoothed": smoothed,
          "two that come together": together, "P 3 s before, a stretch of 1 s": far_back(1), "P 3 s before, a stretch of 5 s": far_back(5),
-         "no jump": nothing, "1 s after the recording begins": at_the_start}
+         "no jump": nothing, "1 s after the recording begins": at_the_start, "S and P begin 1 s before, the others long before": at_their_own_start}
 
 
 # ------------------------------------------------------------------ several jumps, in 10 minutes
@@ -403,6 +412,7 @@ def cases():
     out["steps, noise that wanders, 10 %"] = grid(.1, False, False, "line", "red")
     out.update({name: small()(build) for name, build in PART2.items()})
     out.update(REPEATED)
+    out.update(more.WORLDS)
     return out
 
 
@@ -517,6 +527,9 @@ def _run(job):
     for i in range(lo, hi):
         w = make(np.random.default_rng([sum(map(ord, name)), i]))
         ans, asked = ask(app, w)
+        if name in more.WORLDS:
+            out.append((i, more.judge(w, ans), {}, None, None))
+            continue
         bad, got, want, how = judge(w, ans, asked)
         out.append((i, bad, got, want, how))
     return name, out
@@ -559,14 +572,27 @@ def speed(app, count=60, samples=1_000_000):
     return took, bool(ans["jump"] and len(ans["before"]) >= 5)
 
 
+# seeds under this are for building and tuning: no score is ever read from them. A scored run takes a hundred thousand that no run before it has taken
+TUNING = 100_000
+
+
+def unused_seeds(doc):
+    """The first seed after all that ACCURACY.md says were scored."""
+    with open(doc, encoding="utf-8") as fh:
+        used = [int(x) for x in re.findall(r"scored on the seeds from (\d+)", fh.read())]
+    return max(used, default=0) + 100_000
+
+
 def row(ctx, Check, only=None):
+    import accuracy
+    base = TUNING // 2 if ctx.quick else unused_seeds(accuracy.DOC)
     count, names = 25 if ctx.quick else ANSWERS, [n for n in cases() if not only or only in n]
     workers = max(1, min(2, (os.cpu_count() or 2) // 2))
-    got = run(names, count, workers=workers)
+    got = run(names, base + count, start=base, workers=workers)
     again = [n for n in names if any(bad for _i, bad, *_ in got[n])] if not ctx.quick else []
-    for n, more in run(again, MANY, start=count, workers=workers).items():
+    for n, more in run(again, base + MANY, start=base + count, workers=workers).items():
         got[n] += more
-    out, found = [], {}
+    out, found = [Check("the worlds", f"{len(names)} kinds, scored on the seeds from {base} (never seen before; under {TUNING}: tuning only)", "-", True)], {}
     for n in names:
         rows = got[n]
         wrong = [(i, bad) for i, bad, *_ in rows if bad]
