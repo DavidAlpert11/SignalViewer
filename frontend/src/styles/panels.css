@@ -154,6 +154,7 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
   .rd-body, .rd-body.rd-write, .rd-body.rd-both { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .rd-body > .rd-split { display: none; }      /* stacked: nothing to drag sideways */
   .rd-body.rd-both { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  .rd-body.rd-show { grid-template-rows: minmax(0, 1fr); }     /* the page alone: the whole height (it got 150 px) */
   .rd-lib { max-height: 28vh; border-inline-end: 0; border-bottom: 1px solid var(--line); }
 }
 

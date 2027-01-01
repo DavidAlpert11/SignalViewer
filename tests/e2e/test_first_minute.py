@@ -101,3 +101,5 @@ def test_show_the_result_of_an_example_reads_the_report_in_the_whole_width(pg): 
     pg.wait_for_selector(".rd-body.rd-show .rd-frame", timeout=60000)
     assert pg.locator(".rd-text").count() == 0
     pg.frame_locator(".rd-frame").locator("h1").wait_for()
+    pg.set_viewport_size({"width": 900, "height": 620})          # a small window: the page still has the height
+    pg.wait_for_function("document.querySelector('.rd-frame').getBoundingClientRect().height > 350")
