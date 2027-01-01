@@ -13,6 +13,7 @@
   python tools/layers.py studies                              the files whose studies run by the tests' own clock (nightly.yml runs them with real programs)
   python tools/layers.py times e2e DIR                        the files' seconds from the junit files of a run (nightly.yml keeps them), or from its jobs' logs (*.txt)
   python tools/layers.py said e2e.xml                         a part's seconds as one line of its log
+  python tools/layers.py gone [REF]                           the tests that were there at REF (default: origin/main, where the branch left it) and are not here: read each before a merge
   python tools/layers.py from-log LOG                         tools/test_layers.json and test_map.json out of the log of measure.yml's last job (or its artifact)
 
 backend/tests/conftest.py takes its pytest hooks from here.
@@ -195,6 +196,18 @@ def said(junit):
     print("files' seconds: " + json.dumps({k: round(v, 1) for k, v in took.items()}))
 
 
+def _tests(ref) -> set:
+    """The names of the tests at a commit (None: as the files are now)."""
+    got = subprocess.run(["git", "grep", "-hoE", "def test_[A-Za-z0-9_]+", *([ref] if ref else ["--untracked"]), "--", *SUITES.values()], cwd=ROOT, capture_output=True, text=True).stdout
+    return set(got.replace("def ", "").split())
+
+
+def gone(ref) -> list:
+    """A new file written over an old one took seven tests with it, and the report said "new" (2027-01-01): a test that leaves is said."""
+    base = subprocess.run(["git", "merge-base", ref, "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() or ref
+    return sorted(_tests(base) - _tests(None))
+
+
 def sleeps():
     total = 0
     for f in glob.glob(os.path.join(ROOT, SUITES["e2e"], "*.py")):
@@ -243,6 +256,9 @@ if __name__ == "__main__":
         times(a[1], a[2])
     elif a[:1] == ["said"] and len(a) == 2:
         said(a[1])
+    elif a[:1] == ["gone"] and len(a) <= 2:
+        was = gone(a[1] if len(a) == 2 else "origin/main")
+        print("\n".join(f"GONE  {x}" for x in was) or "no test is gone")
     elif a[:1] == ["from-log"] and len(a) == 2:
         with open(a[1], encoding="utf-8") as h:
             for name, text in from_log(h.read()).items():
