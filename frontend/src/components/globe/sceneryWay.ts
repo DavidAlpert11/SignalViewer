@@ -7,7 +7,7 @@ import { TRACK_POINTS } from "../globe3dParts";
 const LEVEL = 15, M = 111_320;                          // (the tiles of things: scenery.LEVEL)
 export const LEAD_M = 100;                              // how far a live vehicle may get until the next answer
 const CLOSE_M = 200;                                    // the contract's 150 m, half a building, and a step of the track: a place further from a tile breaks nothing on it
-const SPAN_M = 700;                                     // the longest bridge, near enough: it stands or not by what is beside its other end too
+const SPAN_M = 700;                                     // how far a bridge goes out of the tile that draws all of it: half the longest, near enough
 const APART_M = 2, STEP = 1.25, FAR_M = 200, PLACES = 40_000, LINE_M = 1;
 const MARK_M = 1e5;                                     // the height of what a person put on the map: no flight's
 
@@ -216,16 +216,23 @@ export function uncleared(was: Way, lead: Lead[], now: Way): Place[] {
   return out;
 }
 
+/** A bridge: the middle of its box (lat, lon), and half of it to the north and to the east, m (scenery._boxes_of). */
+export type Span = [lat: number, lon: number, north: number, east: number];
+const toSpan = ([lat, lon, n, e]: Span, p: { lat: number; lon: number }) =>
+  long2(Math.max(0, Math.abs(turned(p.lon - lon)) * Math.cos((lat * Math.PI) / 180) * M - e), Math.max(0, Math.abs(p.lat - lat) * M - n));
+const besideOne = (spans: Span[], p: Place, within: number) => spans.some((s) => Math.min(toSpan(s, p), toSpan(s, p.from)) <= within);
+
 /** What a tile was asked with, and what the track did since. */
 export interface Told {
   tile: Tile; lead: Lead[]; /** what may stand on it at most is set by this: half a height of the track, and 2 cm more with each metre from it (scenery.RISE) */ low: number; /** how far the track was from places of the tile (fewer stand the farther it is) */ near: number[];
-  /** a bridge stands on it (not answered yet: perhaps) */ bridge: boolean;
+  /** where the bridges are that it draws (each whole, out of the tile too); null: not answered yet, perhaps there is one */ spans: Span[] | null;
+  /** the places that came while it was not answered, and how near to one a bridge may not be seen */ since: { p: Place; within: number }[];
   /** to be asked for again */ stale: boolean; /** it may stand where the track is now: not to be seen */ open: boolean;
 }
 const room = (alt: number, d: number) => alt / 2 + 0.02 * d;
 const spots = (t: Tile) => [-0.7, 0, 0.7].flatMap((y) => [-0.7, 0, 0.7].map((x) => ({ lat: t.lat + (y * t.half) / M, lon: turned(t.lon + (x * 180) / N) })));
 export function tell(way: Way, tile: Tile, lead: Lead[], reach: number): { told: Told; part: Pick<SceneryBody, "lat" | "lon" | "alt"> } {
-  // (past `reach` nothing stands; but a bridge goes on into the next tile, and both must be told of the same places)
+  // (past `reach` nothing stands; but a bridge goes on into the next tile, and is drawn by this one alone)
   const part = partFor(way, tile, reach + SPAN_M);
   let lowest = Infinity;
   part.alt.forEach((h, i) => { if (part.lat[i] !== null) lowest = Math.min(lowest, room(h ?? -Infinity, toTile(tile, part.lat[i]!, part.lon[i]!))); });
@@ -235,12 +242,18 @@ export function tell(way: Way, tile: Tile, lead: Lead[], reach: number): { told:
     part.lon.push(null, l.lon + (r * Math.cos(b)) / M / Math.cos((l.lat * Math.PI) / 180));
     part.alt.push(null, Number.isFinite(l.alt) ? l.alt : null);
   }
-  return { part, told: { tile, lead, low: lowest, near: spots(tile).map((p) => nearest(way, p.lat, p.lon, reach + 2 * tile.half)), bridge: true, stale: false, open: false } };
+  return { part, told: { tile, lead, low: lowest, near: spots(tile).map((p) => nearest(way, p.lat, p.lon, reach + 2 * tile.half)), spans: null, since: [], stale: false, open: false } };
+}
+/** Its answer came, with these bridges: one that is beside a place the track went to meanwhile is not to be seen (it was marked to be asked for again then). */
+export function answered(t: Told, spans: Span[]): void {
+  t.spans = spans;
+  t.open ||= t.since.some(({ p, within }) => besideOne(spans, p, within));
+  t.since = [];
 }
 
 /** The way is `now`, no longer `was`: which tiles have to be asked for again, and which may not be seen until then. The two ways are compared once, and each
  *  tile asked only of what differs. Asked again: a tile where the contract is broken (not seen from now on), one whose live vehicle has used half its room,
- *  one with a bridge near a new place, one the track came much nearer to or flies much lower by, and one beside a place that is gone. */
+ *  one with a bridge near a new place (not seen either when the place is beside the bridge, wherever that goes), one the track came much nearer to or flies much lower by, and one beside a place that is gone. */
 export function follow(tiles: Iterable<Told>, was: Way, now: Way, ends: Lead[], reach: number): void {
   const fresh = uncleared(was, [], now), gone = uncleared(now, [], was), left = new Map<Place, boolean>(), kept = beside(now, 60);
   const close = CLOSE_M + now.apart;
@@ -251,16 +264,17 @@ export function follow(tiles: Iterable<Told>, was: Way, now: Way, ends: Lead[], 
     for (const p of fresh) {
       const half = off(p.lat, p.lon, p.from.lat, p.from.lon) / 2, d = Math.min(toTile(tile, p.lat, p.lon), toTile(tile, p.from.lat, p.from.lon));
       if (d > reach + 2 * tile.half) continue;
-      if (d <= (t.bridge ? SPAN_M : 0) + close + half && !given(t.lead, p)) {
+      if (d <= (!t.spans || t.spans.length ? SPAN_M : 0) + close + half && !given(t.lead, p)) {
         t.stale = true;
-        if (d <= close + half) { t.open = true; break; }
+        if (d <= close + half || (t.spans && besideOne(t.spans, p, close + half))) { t.open = true; break; }
+        if (!t.spans) t.since.push({ p, within: close + half });
       }
       if (!t.stale) t.stale = room(p.alt, d) < t.low - 10 || at.some((s, i) => long2((s.lat - p.lat) * M, turned(s.lon - p.lon) * k) < 0.7 * Math.min(t.near[i], reach + 2 * tile.half) - 20);
     }
     if (t.stale) continue;
     t.stale = ends.some((e) => toTile(tile, e.lat, e.lon) <= close + LEAD_M && !t.lead.some((l) => off(e.lat, e.lon, l.lat, l.lon) <= LEAD_M / 2 && !((e.h ?? NaN) - l.alt < ((l.h ?? NaN) - l.alt) / 2)))
       || gone.some((p) => {
-        if (toTile(tile, p.lat, p.lon) > reach) return false;
+        if (toTile(tile, p.lat, p.lon) > Math.max(reach, SPAN_M + close)) return false;       // (a bridge may stand again, also at its far end)
         // (a track thinned anew goes by other places of the same line: nothing is gone)
         if (!left.has(p)) left.set(p, p.alt === MARK_M || !kept(p));
         return left.get(p)!;

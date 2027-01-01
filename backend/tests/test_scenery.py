@@ -377,11 +377,13 @@ def test_a_bridge_is_whole_whatever_each_tile_was_told(at, light):
     if at == OVER_THREE:
         assert max(len({q[0] for q in p}) for p in whole.values()) == 3
     for e, ps in whole.items():
+        L = math.hypot(e[2] - e[0], e[3] - e[1])
+        aside = (-60 * (e[3] - e[1]) / L, 60 * (e[2] - e[0]) / L)
         xys, seen = sorted({p[0] for p in ps}), set()
         for px, py in {(ps[0][1], ps[0][2]), (ps[-1][1], ps[-1][2])}:                  # (beside its first piece; beside its last)
             told = []
             for agl in (500.0, 8.0):                     # high over it: it stands; at 8 m, 60 m beside it: it may not
-                la, lo = np.full(2, (py + 60) / M + at[0]), np.array([px, px + 1]) / k + at[1]
+                la, lo = np.full(2, (py + aside[1]) / M + at[0]), np.array([px + aside[0], px + aside[0] + 1]) / k + at[1]
                 alt = basemap.ground_at(la, lo, fetch=False) + agl
                 told.append({xy: _pieces({xy: scenery.around(*xy, la, lo, alt, light)}, at).get(e, []) for xy in xys})
             told.append({xy: [] for xy in xys})          # (no answer, or a failed one)

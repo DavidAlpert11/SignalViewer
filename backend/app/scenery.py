@@ -458,9 +458,9 @@ def _road(p: np.ndarray, cls: int) -> tuple:
 
 def _bridges(q: _Tile) -> Tuple[Things, Things]:
     """A deck wherever a known road is over a known river, or over an arm of the sea or a lake with land at both its ends: pieces of the road, each end of
-    one as high as the next begins. The crossing is real; its shape is by rule. A bridge is followed from bank to bank, out of this tile too: (its
-    pieces that are of this tile, those of the same bridges that are of others)."""
-    k, mine, others = q.k, [], []
+    one as high as the next begins. The crossing is real; its shape is by rule. A bridge is followed from bank to bank, out of this tile too: (the
+    pieces that are of this tile, every piece of the bridges whose middle one is)."""
+    k, mine, whole = q.k, [], []
     roads = {_road(p, cls): (p, cls) for p, cls in q.ways}
     w = natural.EARTH / 2 ** LEVEL
     for key, (i, deep) in _depths(q.x, q.y, q).items():
@@ -507,8 +507,9 @@ def _bridges(q: _Tile) -> Tuple[Things, Things]:
             here = q.mine(mx, my)
             if here.any():
                 mine.append(t[here])
-                others.append(t[~here])
-    return _join(mine), _join(others)
+            if here[len(here) // 2]:
+                whole.append(t)
+    return _join(mine), _join(whole)
 
 
 def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
@@ -523,7 +524,7 @@ def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
     return out + ([(a, len(on))] if a is not None else [])
 
 
-_kept = Recent(KEPT)               # (a tile's things, the pieces of its bridges that are of other tiles)
+_kept = Recent(KEPT)               # (a tile's things, the whole of the bridges it gives)
 _deep = Recent(4 * KEPT)           # (small: the places of a road by a river)
 _pen = threading.Semaphore(2)    # tiles worked out at once: the ground's own are drawn beside them
 
@@ -545,7 +546,7 @@ def stand(x: int, y: int) -> Things:
 
 
 def _stand(x: int, y: int) -> Tuple[Things, Things]:
-    """... and the pieces of its bridges that are of other tiles."""
+    """... and the bridges whose middle piece is on it, each from its one end to its other, out of the tile too."""
     n = 2 ** LEVEL
     if not (0 <= x < n and 0 <= y < n) or not basemap.available():
         return NONE, NONE
@@ -554,8 +555,8 @@ def _stand(x: int, y: int) -> Tuple[Things, Things]:
         with _pen:
             basemap._load()
             q = _Tile(x, y)
-            mine, others = _bridges(q)
-            return _join([mine, _houses(q), _trees(q)]), others
+            mine, whole = _bridges(q)
+            return _join([mine, _houses(q), _trees(q)]), whole
     return _kept.once((x, y, basemap.ground_version()), make)
 
 
@@ -621,16 +622,13 @@ def clear(t: Things, lat: np.ndarray, lon: np.ndarray, agl: np.ndarray, ground: 
     return out
 
 
-def _bridges_left(t: Things, beyond: Things, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, near: float, off: float) -> np.ndarray:
-    """Which of a tile's pieces of bridges stand (one answer for each thing of `t`): a bridge with a hole in it is none, so all of it stands or nothing,
-    wherever its pieces are. Each is asked of as a whole and by itself - its own frame, its own places of the track - so that every tile it stands on
-    says the same. None of a bridge that goes on farther than `near` from the track, where the next tile would have none."""
+def _bridges_left(t: Things, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, near: float, off: float) -> Things:
+    """Those of these whole bridges that stand: a bridge with a hole in it is none, so all of it stands or nothing. Each is asked of by itself - its own
+    frame, its own places of the track. None of a bridge that goes on farther than `near` from the track, where nothing stands."""
     left = np.zeros(len(t), bool)
-    mine = np.flatnonzero(t.kind == BRIDGE)
-    all_ = _join([t[mine], beyond])
-    for e in np.unique(t.span[mine], axis=0):
-        b = all_[(all_.span == e).all(1)]
-        b = b[np.lexsort((b.at[:, 1], b.at[:, 0]))]                        # (the same order whichever tile asks)
+    for e in np.unique(t.span, axis=0):
+        mine = (t.span == e).all(1)
+        b = t[mine]
         o = (float(e[0]), float(e[1]))
         p, c = _from(lon, lat, *o), _from(b.at[:, 0], b.at[:, 1], *o)
         far = np.full(len(b), np.inf)
@@ -642,9 +640,8 @@ def _bridges_left(t: Things, beyond: Things, lat: np.ndarray, lon: np.ndarray, a
         reach = AROUND_M + STEP_M + off + max(0.0, float(b.h.max()) - LOW_M) / RISE + float(b.size.max())
         here = np.flatnonzero(((p >= c.min(0) - reach) & (p <= c.max(0) + reach)).all(1))
         g = basemap.ground_at(lat[here], lon[here], fetch=False).astype(np.float64) if len(here) else np.zeros(0)
-        if len(clear(b, lat[here], lon[here], np.where(np.isfinite(alt[here]), alt[here] - g, 0.0), g, off)) == len(b):
-            left[mine[(t.span[mine] == e).all(1)]] = True
-    return left
+        left[mine] = len(clear(b, lat[here], lon[here], np.where(np.isfinite(alt[here]), alt[here] - g, 0.0), g, off)) == len(b)
+    return t[left]
 
 
 def _places(lat: Any, lon: Any, alt: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -671,16 +668,17 @@ def _places(lat: Any, lon: Any, alt: Any) -> Tuple[np.ndarray, np.ndarray, np.nd
 def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, apart: float = 0.0, thin: float = 1.0) -> Things:
     """A tile's things that stand with a track: near it everything that may (clear), farther fewer, none past NEAR_M. `alt`: metres above the sea; not
     known: as if it were on the ground; `apart`: metres a place of the track may lie off the ones given; `thin`:
-    a share of them, everywhere alike (more would stand at once than a page may hold)."""
-    t, beyond = _stand(x, y)
+    a share of them, everywhere alike (more would stand at once than a page may hold).
+
+    A bridge is given whole by ONE tile, the one its middle piece is on, and the others it lies over say nothing of it: a page asks its tiles at different
+    moments of a live flight, and two that each gave their own pieces left half a bridge standing."""
+    t, whole = _stand(x, y)
     la, lo, z = _places(lat, lon, alt)
     if not len(t) or not len(la):
         return NONE
     near, full = (LIGHT_NEAR_M, LIGHT_FULL_M) if light else (NEAR_M, FULL_M)
     off = STEP_M ** 2 / 8 / ASIDE_M + 0.2 + apart
-    bridge = t.kind == BRIDGE
-    bridges, t = t[bridge & _bridges_left(t, beyond, la, lo, z, near, off)] if bridge.any() else NONE, t[~bridge]
-    return _join([bridges, _beside_it(t, la, lo, z, near, full, light, off, thin)])
+    return _join([_bridges_left(whole, la, lo, z, near, off), _beside_it(t[t.kind != BRIDGE], la, lo, z, near, full, light, off, thin)])
 
 
 def _beside_it(t: Things, la: np.ndarray, lo: np.ndarray, z: np.ndarray, near: float, full: float, light: bool, off: float, thin: float) -> Things:
@@ -913,7 +911,20 @@ def glb(t: Things, dark: bool, east: bool = False, light: bool = False) -> Tuple
     mesh = (np.concatenate(v), np.concatenate(col) * (NIGHT if dark else (1, 1, 1)), np.concatenate(f))
     names = t.names().tolist()
     about = {"lat": round(float(o[1]), 7), "lon": round(float(o[0]), 7), "things": len(t), **{q: names.count(q) for q in KINDS}}
+    if len(i):
+        about["spans"] = _boxes_of(t[i])
     return _bytes(mesh, about), about
+
+
+def _boxes_of(t: Things) -> List[List[float]]:
+    """Where each bridge is, which may go on out of its tile: the middle of its box (lat, lon), and half of it to the north and to the east, metres."""
+    out = []
+    for e in np.unique(t.span, axis=0):
+        c = corners(t[(t.span == e).all(1)]).reshape(-1, 2)
+        lon, lat = (c.min(0) + c.max(0)) / 2
+        half = _from(c[:, 0], c[:, 1], lon, lat).max(0)
+        out.append([round(float(lat), 7), round(float(lon), 7), math.ceil(half[1]), math.ceil(half[0])])
+    return out
 
 
 def _bytes(m: Mesh, extras: Dict[str, Any]) -> bytes:

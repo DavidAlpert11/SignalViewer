@@ -69,7 +69,8 @@ class SceneryBody(BaseModel):
 @router.post("/api/scenery", response_class=Response)
 def what_stands_there(req: SceneryBody):
     """The made-up houses, trees and bridges of one tile of the landscape, as a binary glTF (app/scenery.py): never near a track, and never read by
-    anything that gives an answer. 204: nothing stands there. Its `extras` say where its frame is, and how many of each."""
+    anything that gives an answer. 204: nothing stands there. Its `extras` say where its frame is, how many of
+    each, and where its bridges are: a bridge comes whole, from the one tile its middle is on."""
     from app import scenery
     if not len(req.lat) == len(req.lon) == len(req.alt):
         fail(400, "As many longitudes and heights as latitudes.")
