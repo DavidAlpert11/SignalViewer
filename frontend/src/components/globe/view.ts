@@ -20,7 +20,8 @@ export interface Drawn { idx: number[]; /** after which of its points it has no 
 /** The collections of the scene that more than one part draws in or asks about: built once (when the objects or their data change) and only
  *  moved as time passes - rebuilding lines, colours (materials) and labels every frame held playback below 1 fps. */
 export interface GlobeParts { models: Map<string, import("cesium").Model>; lines: import("cesium").PolylineCollection | null; parts: import("cesium").PolylineCollection | null;
-  /** what the ground hides: the tracks once more where something stands before them; where they do not fit the ground (hidden.ts) */ behind: import("cesium").PolylineCollection | null; under: import("cesium").PolylineCollection | null;
+  /** what the ground hides (hidden.ts): copies of the tracks where something stands before them, and dashed where they do not fit it; those stretches themselves */
+  behind: import("cesium").PolylineCollection | null; dashes: import("cesium").PolylineCollection | null; under: import("cesium").PolylineCollection | null;
   labels: import("cesium").LabelCollection | null; links: import("cesium").PolylineCollection | null; linkLabels: import("cesium").LabelCollection | null;
   events: import("cesium").PointPrimitiveCollection | null; eventLabels: import("cesium").LabelCollection | null; placeLabels: import("cesium").LabelCollection | null;
   measure: import("cesium").PolylineCollection | null; measurePts: import("cesium").PointPrimitiveCollection | null;
@@ -30,7 +31,7 @@ export interface GlobeParts { models: Map<string, import("cesium").Model>; lines
   /** words beside a mark, each to stand where nothing else is written (names.ts) */ notes: import("cesium").Label[]; /** heights written on the tracks (heights.ts), and what was written before them (outcomes.ts) */ heights: import("cesium").Label[]; ends: import("cesium").Label[]; tags: import("cesium").Label[];
   /** the curtain stands on the ground there is now, or is not drawn (relief.ts): asked with the names, a few times a second (names.ts) */ stand: (() => void) | null;
   drawn: Map<string, Drawn>; fitted: boolean }
-export const noParts = (): GlobeParts => ({ models: new Map(), lines: null, parts: null, behind: null, under: null, labels: null, links: null, linkLabels: null, events: null, eventLabels: null, placeLabels: null,
+export const noParts = (): GlobeParts => ({ models: new Map(), lines: null, parts: null, behind: null, dashes: null, under: null, labels: null, links: null, linkLabels: null, events: null, eventLabels: null, placeLabels: null,
   measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, notes: [], heights: [], ends: [], tags: [], stand: null, drawn: new Map(), fitted: false });
 
 export type Seen = "angle" | "above" | "side";

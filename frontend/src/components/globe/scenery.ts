@@ -234,7 +234,7 @@ export function useScenery(view: GlobeView, { on, east, colors, placesKey }: { o
   /* what stands in front of a track lets it show through: the track drawn once more, faint, only where something is nearer */
   useEffect(() => {
     const w = widgetRef.current;
-    if (!cz || !w || !any) return;
+    if (!cz || !w || !any || scene3.current.behind) return;            // (the tracks show through the ground and these houses already: hidden.ts)
     const made: { line: import("cesium").Primitive; of: string }[] = [];
     for (const o of objects) {
       const d = scene3.current.drawn.get(o.id);

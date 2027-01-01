@@ -4,8 +4,8 @@ import { AIM_MARK, colorRuns, visualOrder, type TrackColors } from "../../mapObj
 import type { TrackHeights } from "../../api";
 import { useApp, type MapObject } from "../../store";
 import { trackPoints } from "../../thin";
-import { copyBehind, underAt } from "./hidden";
-import { HALO, heightAt, hiddenMaterial, passHeights, terrainAt, trackMaterial, TRACK_POINTS, type C, type Track3 } from "../globe3dParts";
+import { copyHidden, underAt } from "./hidden";
+import { HALO, heightAt, passHeights, terrainAt, trackMaterial, TRACK_POINTS, type C, type Track3 } from "../globe3dParts";
 import type { Drawn, GlobeParts, GlobeView } from "./view";
 
 type Widget = import("cesium").CesiumWidget;
@@ -46,8 +46,7 @@ function drawLine({ objects, tracks }: GlobeView, cz: C, S: GlobeParts, { o, d, 
       const end = cuts.has(r.b - 1) ? r.b : Math.min(pos.length, r.b + 1);
       if (end - r.a < 2) continue;                     // (one place between two holes has no line)
       const under = r.color.endsWith(" under"), c = cz.Color.fromCssColorString(r.color.replace(" under", "")), seg = pos.slice(r.a, end);
-      if (under) { d.runs.push({ a: r.a, b: end, under, faint: S.under!.add({ positions: seg, width: w0 + 1, show: false, material: hiddenMaterial(cz, c.withAlpha(0.3), w0, true) }),
-        line: S.under!.add({ positions: seg, width: w0 + 1, material: hiddenMaterial(cz, c.withAlpha(0.8), w0, true) }) }); continue; }
+      if (under) { d.runs.push({ a: r.a, b: end, under, faint: S.under!.add({ positions: seg, show: false }), line: S.under!.add({ positions: seg }) }); continue; }     // (drawn by its dashed copy)
       d.runs.push({ a: r.a, b: end, under,
         faint: S.lines!.add({ positions: seg, width: w0 + 2 * HALO, show: false, material: look(c.withAlpha(0.3)) }),
         line: S.parts!.add({ positions: seg, width: w0 + 2 * HALO, material: look(c) }) });
@@ -99,7 +98,7 @@ function drawMarks({ plot }: GlobeView, cz: C, w: Widget, S: GlobeParts, { o, tr
 }
 
 export function useTrackLines(view: GlobeView, { colors, refId, under }: { colors: Record<string, TrackColors>; under: TrackHeights["under"]; refId: string | null | undefined }) {
-  const { cz, widgetRef, scene3, updateRef, objects, objKey, objLook, tracks, lightMode } = view;
+  const { cz, widgetRef, scene3, updateRef, objects, objKey, objLook, tracks, lightMode, plot } = view;
   const tw = useApp((s) => s.mapPrefs.trackWidth);          // P8: the track's width
   useEffect(() => {
     const S = scene3.current;
@@ -108,22 +107,22 @@ export function useTrackLines(view: GlobeView, { colors, refId, under }: { color
     S.lines.removeAll();
     S.parts.removeAll();
     S.labels.removeAll();
-    S.behind?.removeAll();
-    S.under?.removeAll();
+    for (const c of [S.behind, S.dashes, S.under]) c?.removeAll();
     S.drawn.clear();
     for (const o of objects) {
       const tr = tracks[o.id];
       if (!tr || !tr.t.length) continue;
-      const d = pointsOf(view, cz, o, tr, refId), one = { o, tr, d, col: cz.Color.fromCssColorString(o.color), cols: colors[o.id], tw, low: underAt(d.idx, tr.t, under[o.id]) };
+      const d = pointsOf(view, cz, o, tr, refId), one = { o, tr, d, col: cz.Color.fromCssColorString(o.color), cols: colors[o.id], tw, low: underAt(d.idx, tr.t, S.under ? under[o.id] : undefined) };
       drawLine(view, cz, S, one);
       if (!lightMode && d.pos.length > 1) drawGlow(cz, S, one);
       drawMarks(view, cz, w, S, one);
       S.drawn.set(o.id, d);
     }
-    const of = new Map([...S.drawn].map(([id, d]) => [d, objects.find((o) => o.id === id)!]));
-    const follow = copyBehind(cz, S, S.drawn, (d, run) => cz.Color.fromCssColorString((d.runs && colors[of.get(d)!.id]?.at[d.idx[d.runs[run].a + 1]]) || of.get(d)!.color), tw), off = w.scene.preRender.addEventListener(follow);
     updateRef.current();
-    return () => off();
+    if (plot.ground === "grid") return;                 // (no place is known: a plain ground hides nothing)
+    const of = new Map([...S.drawn].map(([id, d]) => [d, objects.find((o) => o.id === id)!]));
+    // (a stretch begins with the last point of the one before it: its colour is its second point's)
+    return w.scene.preRender.addEventListener(copyHidden(cz, w, S, (d, run) => (d.runs && colors[of.get(d)!.id]?.at[d.idx[d.runs[run].a + 1]]) || of.get(d)!.color, tw));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, colors, tw, lightMode, under]);
+  }, [cz, tracks, objKey, objLook, colors, tw, lightMode, under, plot.ground]);
 }

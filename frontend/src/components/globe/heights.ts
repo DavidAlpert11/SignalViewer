@@ -8,6 +8,7 @@ import { fmtDistance, visualOrder } from "../../mapObjects";
 import { shownKind } from "../../movingParts";
 import { useApp, type MapObject } from "../../store";
 import { isCoarse } from "../globe3dParts";
+import { keepUnder } from "./hidden";
 import type { GlobeView } from "./view";
 
 const NONE: TrackHeights = { aloft: {}, under: {}, peak: null, crossings: [], left: 0 };
@@ -23,7 +24,7 @@ export function useHeights({ plot, objects, tracks }: Pick<GlobeView, "plot" | "
   useEffect(() => {
     if (!any) { setGot(NONE); return; }
     let alive = true;
-    const go = () => void api.trackHeights({ objects: ask, reference: refId ?? null, plain, paper }).then((r) => { if (alive) setGot(r); }).catch(() => {});      // (none: the map as it was)
+    const go = () => void api.trackHeights({ objects: ask, reference: refId ?? null, plain, paper }).then((r) => { if (alive) setGot((was) => ({ ...r, under: keepUnder(was.under, r.under, streaming) })); }).catch(() => {});      // (none: the map as it was)
     const later = window.setTimeout(go, streaming ? 1500 : 0);          // (a recording that comes in: when it rests, not with every sample)
     return () => { alive = false; window.clearTimeout(later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

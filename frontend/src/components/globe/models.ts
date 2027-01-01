@@ -21,7 +21,6 @@ export function useModels(view: GlobeView, { kindOf, setpoints }: { kindOf: (o: 
     if (S.lines) w.scene.primitives.remove(S.lines);
     if (S.parts) w.scene.primitives.remove(S.parts);
     if (S.labels) w.scene.primitives.remove(S.labels);
-    for (const c of [S.behind, S.under]) if (c) w.scene.primitives.remove(c);
     makeHidden(cz, w, S);
     S.lines = w.scene.primitives.add(new cz.PolylineCollection());
     S.parts = w.scene.primitives.add(new cz.PolylineCollection());
