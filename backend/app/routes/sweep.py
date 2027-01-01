@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import atomic_write, b64, fail
 from app.filecheck import SUPPORTED_EXTS
+from app.open_tables import _about, _drop, _get, _keep, _recipe  # noqa: F401  (the other Sweeps routes ask here)
 from app.routes.fs import EXAMPLES
 from svcore import next_sets, sweep
 from svcore import study as studies
@@ -29,10 +30,6 @@ router = APIRouter()
 # open tables, the newest last; a few at most (a big table is hundreds of MB in memory). Since the
 # Data step keeps each table of a study apart (2026-11-02) a study holds several; the page drops the
 # ones it closes (/api/sweep/drop), and the least recently used go first when there are too many.
-_TABLES: "OrderedDict[str, Dict]" = OrderedDict()
-MAX_TABLES = 12                      # ... with their rows in memory; more are open all the same (_AWAY)
-_AWAY: Dict[str, Dict] = {}          # an open table whose rows were let go: everything of it but them, to read it again when it is asked for
-_BACK = threading.RLock()
 
 
 class OpenReq(BaseModel):
@@ -85,46 +82,6 @@ class ExportReq(BaseModel):
     extra: List[Dict[str, Any]] = []     # [{params, holds}]: a set for some condition values only (Split by)
 
 
-def _get(tid: str) -> Dict:
-    """An open table. How many are open is nobody's concern: one whose rows were let go is read again here, as it was made (its recipe) - a person's
-    fourteenth table must not cost them the decision in the first."""
-    with _BACK:
-        t = _TABLES.get(tid)
-        if t is None and tid in _AWAY:
-            away = _AWAY[tid]
-            try:
-                df = sweep.build(_recipe(away))
-            except Exception as e:                         # (its file is gone, or is another one now)
-                fail(400, f"Could not read the table again: {e}")
-            t = _TABLES[tid] = {**away, "df": df}
-            del _AWAY[tid]
-            _let_go()
-        if t is None:
-            fail(404, "This table is no longer open - open it again.")
-        _TABLES.move_to_end(tid)
-        return t
-
-
-def _about(tid: str) -> Dict:
-    """What an open table is, its rows in memory or not; {}: none."""
-    return _TABLES.get(tid) or _AWAY.get(tid) or {}
-
-
-def _let_go() -> None:
-    """The rows of the tables asked for longest ago, out of memory - only of those that can be read again from their files."""
-    def again(t: Dict) -> bool:
-        files = sweep.recipe_files(_recipe(t))
-        return bool(files) and all(os.path.exists(f) for f in files)
-    for tid in [t for t in list(_TABLES)[:-1] if len(_TABLES) > MAX_TABLES and again(_TABLES.get(t, {}))][:max(0, len(_TABLES) - MAX_TABLES)]:
-        t = _TABLES.pop(tid, None)                     # (none: another request let it go, or closed it, meanwhile)
-        _AWAY.update({tid: {k: t[k] for k in ("path", "stat", "stats", "recipe", "merged") if k in t}} if t else {})
-
-
-def _drop(tid: str) -> None:
-    _TABLES.pop(tid, None)
-    _AWAY.pop(tid, None)
-
-
 @router.post("/api/sweep/open")
 def sweep_open(req: OpenReq):
     try:
@@ -163,10 +120,8 @@ def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None
     cols = sweep.describe(df)
     tid = tid or uuid.uuid4().hex[:12]
     recipe = recipe if recipe is not None else ({"path": path} if path else {})
-    _TABLES[tid] = {"df": df, "path": path, "stat": _stat(path) if path else None, "recipe": recipe,
-                    "stats": {f: _stat(f) for f in sweep.recipe_files(recipe)}}
-    _AWAY.pop(tid, None)
-    _let_go()
+    _keep(tid, {"df": df, "path": path, "stat": _stat(path) if path else None, "recipe": recipe,
+                "stats": {f: _stat(f) for f in sweep.recipe_files(recipe)}})
     roles = {c["name"]: c["role"] for c in cols}
     return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df), **({"was": df.attrs["was"]} if df.attrs.get("was") else {}),
             "head": sweep.head(df), "summary": sweep.summary(df, roles), "seconds": round(time.perf_counter() - t0, 3)}
@@ -177,14 +132,6 @@ def how_read(df) -> Dict[str, Any]:
     from svcore.sweep.noticed import layout_said
     said = layout_said(df.attrs)
     return {"read": said} if said else {}
-
-
-def _recipe(t: Dict) -> Dict:
-    """How a table was made: a merged table's recipe, or its file with what was merged into it in place."""
-    r = t.get("recipe") or {}
-    if "merge" in r:
-        return r
-    return {"path": t.get("path") or "", **({"read": r["read"]} if r.get("read") else {}), "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
 
 
 @router.post("/api/sweep/summary")

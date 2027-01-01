@@ -48,7 +48,7 @@ def test_the_last_answers_are_kept_for_many_at_once():
 
 def test_no_memory_of_the_last_answers_is_kept_by_hand():
     """`move_to_end` / `popitem` / `pop(next(iter(` outside a lock is the fault above written again: svcore/recent.py does it under one"""
-    locked = {"svcore/recent.py", "svcore/memcache.py", "svcore/models.py", "svcore/loop_usual.py", "app/live_figure.py", "app/routes/sweep.py",
+    locked = {"svcore/recent.py", "svcore/memcache.py", "svcore/models.py", "svcore/loop_usual.py", "app/live_figure.py", "app/routes/sweep.py", "app/open_tables.py",
               "app/basemap.py", "svcore/rounds/loop_run.py", "svcore/rounds/loop_shown.py", "app/loops.py", "app/departures.py", "app/validity.py",
               "svcore/sweep/shape.py"}
     found = []
