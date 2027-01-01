@@ -56,6 +56,14 @@ def test_less_than_a_sample_between_two_bands_is_no_order(between, want):
     assert H.order(entry, b, 0, DT)[0] == "before"
 
 
+def test_two_that_stood_exactly_still_and_stepped_are_in_order_as_their_samples_are():
+    """(recorded at different moments: each band is the time between two samples, and what one of them shows before the other began is an order)"""
+    other = np.arange(0, 120, .25)                                         # (its samples are at 59.75, 60.00, 60.25)
+    f = {n: J.find(t, 5.0 * (t >= at)) for n, t, at in (("P", T, 59.95), ("S", other, 60.1))}
+    r = H.answer(H.Asked("S", 59, 61, 60), "S", f["S"], {"P": f["P"]}, {"P": "P"}, {"S": 0, "P": 0}, [])
+    assert stands(r)["P"][0] == "before" and stands(r)["P"][1]["change"]["hi"] == pytest.approx(r["jump"]["lo"])
+
+
 def test_one_sample_before_each_of_three_is_counted_and_is_more_than_chance():
     n = np.arange(len(T))
     def up(ks):
