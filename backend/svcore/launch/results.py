@@ -70,7 +70,7 @@ LOOK_S = 60.0                        # for so long the page asks again by itself
 def looking(s: studies.Study) -> Dict[int, float]:
     """The rounds whose last results are still looked for: {round: seconds since it ended}."""
     now = outside.now()
-    return {k: now - since for k, since in (LATE.get(os.path.abspath(s.path)) or {}).items() if now - since < LOOK_S} if s.path else {}
+    return {k: now - since for k, since in list((LATE.get(os.path.abspath(s.path)) or {}).items()) if now - since < LOOK_S} if s.path else {}
 
 
 class Unmatched(basics.LauncherError):

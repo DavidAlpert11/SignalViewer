@@ -21,6 +21,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.recent import Recent
+
 MAX_TRIANGLES = 400_000
 
 
@@ -207,7 +209,7 @@ def load_named(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]], 
     return v, f, cols, names
 
 
-_CACHE: Dict[Tuple[str, float], Tuple[np.ndarray, np.ndarray, Optional[List[str]]]] = {}
+_CACHE = Recent(8)
 
 
 def load_cached(path: str) -> Tuple[np.ndarray, np.ndarray]:
@@ -223,9 +225,8 @@ def load_full_cached(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[s
         return load_full(path)                             # raises the "not found"
     hit = _CACHE.get(key)
     if hit is None:
-        if len(_CACHE) >= 8:
-            _CACHE.pop(next(iter(_CACHE)))
-        hit = _CACHE[key] = load_full(path)
+        hit = load_full(path)
+        _CACHE.put(key, hit)
     return hit
 
 

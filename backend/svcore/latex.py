@@ -30,6 +30,8 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
+from svcore.recent import Recent
+
 ENGINES = ("xelatex", "lualatex", "pdflatex")
 TOOLS = ENGINES + ("latex", "latexmk", "dvisvgm", "dvipng", "pdftoppm", "gs", "gswin64c", "mgs")
 _found: Dict[str, Optional[str]] = {}
@@ -259,7 +261,7 @@ def _runaway_line(log: str, main: str) -> Optional[int]:
 
 # ------------------------------------------------------------------------------------------------ snippets
 
-_cache: Dict[Tuple[str, str, str], Any] = {}
+_cache = Recent(400)                                 # key -> (the drawing, None without TeX, or the LatexError,)
 SNIP_PRE = "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\pagestyle{empty}\n\\begin{document}\n"
 
 
@@ -284,19 +286,17 @@ def snippet(tex: str, kind: str = "math", fmt: str = "svg") -> Any:
     """A formula (kind inline / math) or a LaTeX block drawn by the computer's TeX: SVG text or PNG bytes; None when
     there is no TeX (or nothing to convert with); a LatexError (cached) when TeX could not read it."""
     key = (tex, kind, fmt)
-    if key in _cache:
-        hit = _cache[key]
-        if isinstance(hit, LatexError):
-            raise hit
-        return hit
+    kept = _cache.get(key)
+    if kept is not None:
+        if isinstance(kept[0], LatexError):
+            raise kept[0]
+        return kept[0]
     try:
         res = _snippet(tex, kind, fmt)
     except LatexError as e:
-        _cache[key] = e
+        _cache.put(key, (e,))
         raise
-    _cache[key] = res
-    if len(_cache) > 400:
-        _cache.pop(next(iter(_cache)))
+    _cache.put(key, (res,))
     return res
 
 

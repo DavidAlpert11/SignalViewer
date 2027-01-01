@@ -618,7 +618,8 @@ class Store:
         """What a recording's data is now: how it is read, its edits, its signals - the same key, the same answers."""
         run = self.get(run_id).run
         own = run_id + "/"
-        return repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in run.signals.items()], sorted((str(k), str(v)) for k, v in self.read_as.items()), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in self.transforms.items() if k.startswith(own))))
+        # (lists of their own: a signal made or edited by another request while this one looks)
+        return repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in list(run.signals.items())], sorted((str(k), str(v)) for k, v in list(self.read_as.items())), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in list(self.transforms.items()) if k.startswith(own))))
 
     def overview(self, run_id: str, rows: Optional[List[str]] = None) -> dict:
         # read by every place that says what stands out (eight times for one line): kept while the recording's data, the way it is

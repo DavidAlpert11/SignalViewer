@@ -31,7 +31,7 @@ def row_of(store, run_id: str) -> Optional[Dict[str, Any]]:
              and getattr(sg.data, "dtype", None) is not None and sg.data.dtype.kind in "fiub"]
     row = {"path": os.path.abspath(path), "name": lr.name, "mtime": os.path.getmtime(path), "key": hi.kind_key(names),
            "stats": hi.summarize((n, lr.run.signals[n].data) for n in names)}
-    for k in [k for k in _ROWS if k not in store.runs]:  # closed files: their numbers go
+    for k in [k for k in list(_ROWS) if k not in store.runs]:  # closed files: their numbers go
         _ROWS.pop(k, None)
     _ROWS[run_id] = (lr.run, row)
     return dict(row)

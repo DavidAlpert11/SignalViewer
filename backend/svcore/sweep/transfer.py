@@ -41,7 +41,6 @@ the option is picked, not guessed.
 import json
 import math
 import weakref
-from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -51,6 +50,7 @@ from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, lacks_at, not_known, prepare, weighed
 from svcore.sweep.missed import Together, same_value, several_goals
 from svcore.sweep.numbers import in_order
+from svcore.recent import Recent
 
 SEP = " / "             # TR9: a combination's label - its columns' values in order
 MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
@@ -639,8 +639,8 @@ def spec_columns(q: Dict, spec: Dict) -> List[str]:
 # the last answers, by table and question (owner, 2026-12-06: an 800 MB table - the tab, *Put in the report* and each
 # of the report's [[sweep across KEY]] parts asked the same question again, minutes each): the table held weakly, so a
 # closed table's memory goes with it
-_MEMO: "OrderedDict[str, Tuple[Any, Dict]]" = OrderedDict()
 MEMO_SIZE = 4
+_MEMO = Recent(MEMO_SIZE)
 _ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop", "order", "whole")      # what the answer depends on
 
 
@@ -653,16 +653,13 @@ def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[A
         key = ""
     hit = _MEMO.get(key) if key else None
     if hit is not None and hit[0]() is table:
-        _MEMO.move_to_end(key)
         if progress:
             progress(1, 1)
         return hit[1]
     from svcore.sweep.by_values import settled
     r = _transfer_spec(table, settled(table, q), spec, progress)          # (settled on the whole table: each value's answer sees its own rows only)
     if key:
-        _MEMO[key] = (weakref.ref(table), r)
-        while len(_MEMO) > MEMO_SIZE:
-            _MEMO.popitem(last=False)
+        _MEMO.put(key, (weakref.ref(table), r))
     return r
 
 

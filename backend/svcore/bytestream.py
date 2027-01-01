@@ -25,7 +25,7 @@ import hashlib
 import operator
 import re
 import zlib
-from collections import Counter, OrderedDict
+from collections import Counter
 from functools import reduce
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -34,6 +34,7 @@ from svcore.memcache import CACHE as MEMCACHE
 import numpy as np
 
 from svcore.offload import offloaded
+from svcore.recent import Recent
 
 MAX_TYPES = 32
 SCHEMES_1 = ("sum8", "xor8", "negsum8", "notsum8")          # the one-byte sums (fast for every frame at once)
@@ -656,7 +657,7 @@ def _type_off(b: np.ndarray, frames, rule: Dict, force: Dict) -> Optional[int]:
     return best
 
 
-_CACHE: "OrderedDict[str, Dict]" = OrderedDict()
+_CACHE = Recent(32)                                 # 1.40: the Messages page, the report and a session reopening share it
 
 
 def one_direction(signals: Sequence[Tuple[np.ndarray, np.ndarray]], value) -> List[Tuple[np.ndarray, np.ndarray]]:
@@ -707,13 +708,11 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
     t, b = join_stream(signals)
     key = hashlib.sha1(b.tobytes() + t.tobytes() + repr(sorted((k, str(v)) for k, v in params.items()
                                                              if k in ("header", "length", "type", "checksum", "dir", "stuffing"))).encode()).hexdigest()
-    if key in _CACHE:
-        _CACHE.move_to_end(key)
-        return _CACHE[key]
+    hit = _CACHE.get(key)
+    if hit is not None:
+        return hit
     out = _decode(t, b, params)                         # 1.40: in a worker process (svcore/offload.py)
-    _CACHE[key] = out
-    while len(_CACHE) > 32:                           # 1.40: the Messages page, the report and a session reopening share it
-        _CACHE.popitem(last=False)
+    _CACHE.put(key, out)
     return out
 
 

@@ -116,7 +116,9 @@ def _let_go() -> None:
         files = sweep.recipe_files(_recipe(t))
         return bool(files) and all(os.path.exists(f) for f in files)
     for tid in [t for t in list(_TABLES)[:-1] if len(_TABLES) > MAX_TABLES and again(_TABLES[t])][:max(0, len(_TABLES) - MAX_TABLES)]:
-        t = _TABLES.pop(tid)
+        t = _TABLES.pop(tid, None)
+        if t is None:                                  # (another request let it go, or closed it, meanwhile)
+            continue
         _AWAY[tid] = {k: t[k] for k in ("path", "stat", "stats", "recipe", "merged") if k in t}
 
 
@@ -404,10 +406,12 @@ _PER_TABLE: Dict[int, Dict[Any, Any]] = {}
 
 def _kept(df: pd.DataFrame, what: str, col: str, make) -> Any:
     k = id(df)
-    if k not in _PER_TABLE:                      # dropped when the table is (so an id used again starts empty)
-        _PER_TABLE[k] = {}
-        weakref.finalize(df, _PER_TABLE.pop, k, None)
-    c = _PER_TABLE[k]
+    c = _PER_TABLE.get(k)
+    if c is None:                                # dropped when the table is (so an id used again starts empty)
+        new: Dict[Any, Any] = {}
+        c = _PER_TABLE.setdefault(k, new)        # (of two that ask first, one's is kept by both)
+        if c is new:
+            weakref.finalize(df, _PER_TABLE.pop, k, None)
     if (what, col) not in c:
         c[(what, col)] = make()
     return c[(what, col)]

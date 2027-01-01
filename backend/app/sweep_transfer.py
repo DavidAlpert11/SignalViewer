@@ -1306,11 +1306,11 @@ _PIECES: Dict[Any, Tuple[Dict, str]] = {}
 
 def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, figures: bool = True) -> str:
     from svcore.sweep import transfer as _tr
-    kept = [v[1] for v in _tr._MEMO.values()]
+    kept = [v[1] for v in _tr._MEMO.values()]          # (a list of its own: others ask meanwhile)
     if not any(x is r for x in kept):
         return _piece(r, key, T, colour, figures)
-    for k_ in [k_ for k_, v in _PIECES.items() if not any(v[0] is x for x in kept)]:
-        del _PIECES[k_]                               # its answer is gone: so are its pictures
+    for k_ in [k_ for k_, v in list(_PIECES.items()) if not any(v[0] is x for x in kept)]:
+        _PIECES.pop(k_, None)                               # its answer is gone: so are its pictures
     k = (id(r), key, colour, figures, json.dumps(T, sort_keys=True, ensure_ascii=False))
     hit = _PIECES.get(k)
     if hit is not None and hit[0] is r:
