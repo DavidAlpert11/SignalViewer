@@ -16,7 +16,7 @@ outlives a task is in `docs/dev/OWNER.md`: read it before a change to a screen. 
 ROADMAP.md and update TASKS.md (current state, the open lines, the log). Update TASKS.md also
 when you stop in the middle of a task.
 
-New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
+Any agent's way in is `AGENTS.md`. New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
 (`tools/arch.py where NAME`, `tests`, `check`).
 
 ## Before changing anything
@@ -91,6 +91,8 @@ New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way
   look), or push straight to main when he says so; no pull request unless he asks. **Owner, 2026-11-21: a session
   with push access pushes each finished task to main at once, then runs the checks that touch it and fixes forward
   (a new small commit, never a rewrite of main); the whole e2e suite once at the end of the round** (skill `sv-flow`).
+  **For the 2.0 work his later order holds (2026-12-31, `NEXT_PROMPT.md`): main works always, so the checks that a change touches are green BEFORE the push,
+  and a new ability comes from its own branch after a whole check there** (skill `sv-agents`).
   Commits are authored as the owner: `David Alpert <davidalpert11@gmail.com>`. A remote branch cannot be deleted
   from a cloud session - ask him. Without push access, patches (owner, 2026-10-19): ONE file with ALL commits since
   GitHub's main (`git fetch origin`, `git rebase origin/main`, `git format-patch --stdout origin/main..HEAD`),

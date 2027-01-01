@@ -10,7 +10,7 @@ Thank you for helping. The most useful things, roughly in order:
    (`signalviewer-cli readers --example` writes one to start from). If others record the same
    format, open a pull request that adds it - see
    [Command line, Python and formats](https://davidalpert11.github.io/SignalViewer/command-line/).
-3. **A pull request** for a fix or a feature. For anything larger than a fix, open an issue first,
+3. **A pull request** for a fix or a feature (from outside; agents that work for the owner follow `AGENTS.md`). For anything larger than a fix, open an issue first,
    so we agree on where it belongs before you write it.
 
 ## Set up and run

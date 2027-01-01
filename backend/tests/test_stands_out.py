@@ -232,3 +232,13 @@ def test_looking_at_a_recording_brings_no_library_in():
             "assert scan('x', np.arange(n) / 50, y, False); assert 'scipy' not in sys.modules")
     got = subprocess.run([sys.executable, "-c", code], cwd=os.path.join(os.path.dirname(__file__), ".."), capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr
+
+
+def test_weights_made_twice_never_take_the_stretches_of_others():
+    """Two requests at a time made the same weights twice; the pair that was let go left its stretches to whatever came to its place in memory
+    (GitHub, 2027-01-01: an example that opened with an error)."""
+    y = np.random.default_rng(1).normal(size=400)
+    for k in list(range(8, 40)) * 3:
+        w = stands_out._box.__wrapped__(0, k, 2 * k + k % 3)                     # (made anew, as the second of two requests did)
+        assert np.allclose(stands_out._apply(y, w), np.correlate(y, w, "valid")), k
+        del w

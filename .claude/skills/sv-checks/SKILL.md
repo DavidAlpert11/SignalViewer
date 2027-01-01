@@ -12,8 +12,9 @@ The rules are in `/CLAUDE.md` ("After every change"); this is the practical sequ
 ```bash
 grep -vi pywebview requirements.txt > /tmp/r.txt && pip install -q -r /tmp/r.txt -r requirements-dev.txt
 cd frontend && npm ci --no-audit --no-fund && cd ..
-export SV_CHROMIUM=/opt/pw-browsers/chromium        # the pre-installed Chromium (never `playwright install`)
+export SV_CHROMIUM=/opt/pw-browsers/chromium        # Claude's cloud container: the Chromium that is there (never `playwright install` in it)
 ```
+Another machine (Python 3.9 - 3.13, Node 22): the same two installs, then `python -m playwright install chromium`, and no SV_CHROMIUM.
 
 A clean probe of the app: `HOME=<tmp> python run.py ...` (no autosave). A server started inside a tool call may die
 when the call ends: `setsid nohup ... &`. Never `pkill -f <pattern>` in a command line that contains the pattern.
