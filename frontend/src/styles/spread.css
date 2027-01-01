@@ -1,6 +1,6 @@
 /* The spread: the answer of *Why did this jump here?* drawn (components/Spread.tsx). The picture's time runs from left to right in both languages. */
 .sp { display: flex; flex-direction: column; gap: var(--sp-1_5); }
-.sp-head { margin: 0; font-size: 1.7rem; font-weight: 600; line-height: 1.25; color: var(--ink-strong); overflow-wrap: anywhere; }
+.sp-head { margin: 0; font-size: var(--fs-readout); font-weight: 600; line-height: 1.25; color: var(--ink-strong); overflow-wrap: anywhere; }
 .sp-sub { margin: 0; font-size: var(--fs-l); max-width: 90ch; }
 .sp-card { position: relative; background: var(--plot-bg); border: 1px solid var(--line); border-radius: var(--r-m); --name: 190px; --say: 300px; height: clamp(calc(var(--rows) * 92px + 26px), 62vh, calc(var(--rows) * 150px + 26px)); }
 .sp-rows { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0 0 26px; display: flex; flex-direction: column; }
@@ -17,6 +17,6 @@
 .sp-base { stroke: var(--line); }
 .sp-line line { stroke: var(--amber); stroke-width: 2; } .sp-line circle { fill: var(--amber); }
 .sp-band { fill: var(--amber-soft); } .sp-untold { stroke: var(--amber); stroke-dasharray: 5 3; fill: color-mix(in srgb, var(--amber) 22%, transparent); }
-.sp-tick { fill: var(--muted); font-size: 11.5px; }
+.sp-tick { fill: var(--muted); font-size: var(--fs-s); }
 .sp-key { display: flex; align-items: center; gap: var(--sp-1_5); margin: 0; }
 .sp-k-own, .sp-k-behind { display: inline-block; width: 22px; border-top: 2px solid var(--info); } .sp-k-behind { border-top: 1px dashed var(--muted); margin-inline-start: var(--sp-3); }

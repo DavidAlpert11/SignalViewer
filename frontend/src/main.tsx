@@ -7,7 +7,6 @@ import "./index.css";
 import "./styles/tools.css";
 import "./styles/mapobjects.css";
 import "./styles/features.css";
-import "./styles/spread.css";
 import "./styles/messages.css";
 // W0 (2026-11-13): one stylesheet per lane of the round, after the global one - a line each
 // by area, after index.css (the same order as before: welcome, Sweeps' study, app, plots, the review's touches)
@@ -17,6 +16,7 @@ import "./styles/app.css";
 import "./styles/plots.css";
 import "./styles/review.css";
 import "./styles/panels.css";   // L5: the side panels (D7+)
+import "./styles/spread.css";   // why did this jump here, drawn
 import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
