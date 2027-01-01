@@ -15,7 +15,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **2 of at most 12** in work. Stage 1 done (VISION.md, locked). Stage 2: E0, E1b, E3, E4 done; E1 (`quick_check --fast`) done, E2 in work. Stage 4 round 1 (the flagships) in work beside it, on the owner's word to go faster. **Stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**Whole check** (`gh workflow run ci -f full=true`): the last commit wholly green: **5b0b29225** (run 53037617364), with flagship 2 in it; then `agent/steady-3`, green by itself (run 53052559316). But its goal, a development that is measurably faster, is not met yet: the owner puts it first (next step 1).
+**Whole check** (`gh workflow run ci -f full=true`): the last commit wholly green: **480cb0d1c** (run 53085343545, 21 of 21), with the answer on the signal, *what stands out*, `loop.py` in parts. But its goal, a development that is measurably faster, is not met yet: the owner puts it first (next step 1).
 
 ## The branches
 1. Flagship 2, *Why are they different?*: **on main** (whole check 53033782377, 21 of 21). Limits that stay: a program off 1 run in 20; 2 runs in 10 that jump by 70 %; a majority of three beside an innocent fourth; with a wide scatter it often says *how much they depend on each other is not known*.
