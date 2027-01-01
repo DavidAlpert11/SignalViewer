@@ -276,3 +276,18 @@ def test_a_measure_is_read_back_from_its_log():
 
 def test_a_large_file_that_runs_away_is_said():
     assert arch.grown({"a.py": 2840, "b.py": 1200}, {"a.py": 3752, "b.py": 1250, "new.py": 1001}) == {"a.py": (2840, 3752)}     # (a new one over 1,000 is counted apart)
+
+
+def test_the_count_of_fixed_sleeps_only_falls(tmp_path, monkeypatch, capsys):
+    (tmp_path / "tests" / "e2e").mkdir(parents=True)
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (tmp_path / "tests" / "e2e" / "test_a.py").write_text(
+        "def test_a(pg):\n    pg.wait_for_timeout(500); time.sleep(.2)\n    pg.wait_for_timeout(wait)\n    time.sleep(2)\n")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(layers, "ROOT", str(tmp_path))
+    monkeypatch.setattr(layers, "load", lambda: {"backend": {}, "e2e": {}})
+    assert layers.sleeps() == 3                                                   # a wait of a length worked out is not one
+    monkeypatch.setattr(layers, "SLEEPS", 2)
+    assert layers.check() == 1 and "MORE FIXED SLEEPS  3" in capsys.readouterr().out
+    monkeypatch.setattr(layers, "SLEEPS", 4)
+    assert layers.check() == 0 and "set SLEEPS" in capsys.readouterr().out

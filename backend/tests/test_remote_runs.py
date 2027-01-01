@@ -120,12 +120,9 @@ def row(p, kind="running"):
 
 
 def gone(pid):
-    def dead():
-        try:
-            with open(f"/proc/{pid}/stat") as f:
-                return f.read().rpartition(")")[2].split()[0] == "Z"
-        except OSError:
-            return True
+    def dead():                                         # (ps: macOS has no /proc, and there every process was "gone" at once)
+        said = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return not said or said.startswith("Z")
     until(dead)
 
 
@@ -415,7 +412,8 @@ def test_a_computer_that_wakes_up_ends_its_own_runs(far, monkeypatch):
     gone(pid)
     until(lambda: not [x for x in subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines() if "sim.py" in x and str(far["mnt"]) in x])
     assert Path(p).read_bytes() == before and not lock(p)
-    e = json.loads(next((far["home"] / ".signalviewer" / "running").glob("*.json")).read_text())
+    # (not a new file of the manager's, `.x.tmp.json`, that it was writing as it was ended: the list does not read one either)
+    e = json.loads(next((far["home"] / ".signalviewer" / "running").glob("[!.]*.json")).read_text())
     assert e["how"] == "stopped" and "taken back" in e["error"]
 
 
@@ -561,10 +559,99 @@ def hang(tmp_path, monkeypatch, seconds):
 
 
 def alive_below(pid):
-    """The processes this one began that still run. One begun a moment before it was put to sleep tells that it started only when a busy
-    computer lets it: seen after the wake, it would pass for a run the woken manager began."""
-    rows = [x.split() for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat="], capture_output=True, text=True, check=True).stdout.splitlines()]
-    return [int(x[0]) for x in rows if int(x[1]) == pid and not x[2].startswith("Z")]
+    """The runs this one began that still go. One begun a moment before it was put to sleep tells that it started only when a busy
+    computer lets it: seen after the wake, it would pass for a run the woken manager began. Not the program that keeps the computer awake
+    (svcore/awake.py): it ends when the manager does, so of a manager that is put to sleep never (macOS: caffeinate -w). Nor a run that has not begun:
+    its shell waits for the answer (outside.begun), and a manager that sleeps gives none."""
+    rows = [x.split(None, 3) for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,command="], capture_output=True, text=True, check=True).stdout.splitlines()]
+    return [x for x in rows if int(x[1]) == pid and not x[2].startswith("Z") and "sim.py" in x[3] and not x[3].startswith("/bin/sh -c")]
+
+
+GAP = """
+import os, signal, subprocess, sys, threading
+from svcore import study_lock
+from svcore.launch import outside, remote
+path, how, tree = sys.argv[1], sys.argv[2], sys.argv[3] == "tree"
+file = study_lock.acquire(path, token="T", by=study_lock.MANAGER)
+remote.LOST_LOOK_S = 3600                              # nobody but the start itself looks
+remote.live_on(path, "T", {"id": "x", "study": path, "pid": os.getpid()})
+still, popen, asks = outside.BEFORE[0], subprocess.Popen, []
+ran = ["/bin/sh", "-c", "echo x > ran.txt; exec sleep 60"]
+
+class Starting:                                        # `seen`: the start is let go on once the one that saw the loss waits for it
+    def __init__(self, lock): self.lock, self.asked = lock, threading.Event()
+    def __enter__(self): self.lock.acquire()
+    def __exit__(self, *a): self.lock.release()
+    def acquire(self, timeout):
+        self.asked.set()
+        return self.lock.acquire(timeout=timeout)
+outside.STARTING = Starting(outside.STARTING)
+
+def ask():
+    asks.append(1)
+    if how == "killed" and len(asks) == 2:             # by somebody, as it asks
+        os.kill(os.getpid(), signal.SIGKILL)
+    still()
+outside.BEFORE[0] = ask
+
+def asleep(*a, **k):                                   # the question was answered; the computer sleeps; the study is taken back, and it wakes
+    if ran[-1] not in a[0]:
+        return popen(*a, **k)
+    if how in ("taken back", "full disk"):
+        os.unlink(file)
+    if how == "another's":
+        study_lock.atomic_write(file, '{"token": "other", "pid": 1, "host": "h"}')
+    proc = popen(*a, **k)
+    open("pid", "w").write(str(proc.pid))
+    if how == "seen":                                  # the clock's look finds it while the run is being made
+        os.unlink(file)
+        threading.Thread(target=still).start()
+        assert outside.STARTING.asked.wait(30)
+    return proc
+subprocess.Popen = asleep
+os.chdir(os.path.dirname(path))
+try:
+    outside.run(ran, ".") if not tree and how == "another's" else outside.start(ran, ".", tree=tree).wait()
+except OSError:                                        # (as the study's runs do: that one failed, and it goes on)
+    sys.exit(7)
+"""
+
+
+@pytest.mark.parametrize("how, tree", [("taken back", ""), ("taken back", "tree"), ("another's", ""), ("another's", "tree"), ("seen", "tree"), ("killed", "tree"),
+                                       pytest.param("full disk", "tree", marks=pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full"))])
+def test_what_is_being_started_as_the_study_is_lost_never_runs(tmp_path, how, tree):
+    """Two computers would run the same study: is it still mine - yes; asleep; taken back; awake, and the run starts. Nor does one that was being made
+    as another look saw the loss, or as the manager was killed, or when the loss could not be said (a full disk): and nothing is left, asleep or awake."""
+    p = tmp_path / "a.svstudy.json"
+    p.write_text("{}")
+    with open("/dev/full" if how == "full disk" else tmp_path / "said", "w") as out:
+        code = subprocess.run([sys.executable, "-c", GAP, str(p), how, tree], cwd=BACKEND, env={**os.environ, "HOME": str(tmp_path)}, start_new_session=True,
+                              stdout=out, stderr=subprocess.PIPE, timeout=60)
+    assert code.returncode in (1, -signal.SIGKILL), code.stderr.decode()[-2000:]
+    if how not in ("killed", "full disk"):
+        assert "The study was taken back" in (tmp_path / "said").read_text()
+    gone(int((tmp_path / "pid").read_text()))
+    assert not (tmp_path / "ran.txt").exists()
+
+
+def test_on_windows_too_nothing_is_started_behind_the_back_of_one_that_ends_itself(tmp_path, monkeypatch):
+    """The list of what to end (taskkill /T: its children) is made once nothing is being started."""
+    from types import SimpleNamespace
+
+    from svcore.launch import outside
+    did, asked, lock = [], threading.Event(), threading.Lock()
+    monkeypatch.setattr(outside, "STARTING", SimpleNamespace(acquire=lambda timeout: (asked.set(), lock.acquire(timeout=30))))
+    monkeypatch.setattr(study_lock, "MAKING", threading.Lock())
+    monkeypatch.setattr(remote, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(remote, "subprocess", SimpleNamespace(run=lambda args, **k: did.append(args[0])))
+    monkeypatch.setattr(remote.jobs, "write", lambda e: None)
+    monkeypatch.setattr(remote, "os", SimpleNamespace(**{k: getattr(os, k) for k in ("path", "getpid")}, _exit=lambda code: did.append("exit")))
+    with lock:                                                                # (a run is being started)
+        th = threading.Thread(target=remote._lost, args=(str(tmp_path / "a.svstudy.json"), {}))
+        th.start()
+        assert asked.wait(30) and not did
+    th.join(30)
+    assert did == ["taskkill", "exit"]
 
 
 def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypatch):
@@ -576,7 +663,10 @@ def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypa
         until(lambda: len(look(p)["points"]) >= 1 + again)
         os.kill(pid, signal.SIGSTOP)
         try:
-            until(lambda: not alive_below(pid))                                 # (the runs it had begun before it slept end meanwhile)
+            end = time.time() + 40
+            while going := alive_below(pid):                                    # (the runs it had begun before it slept end meanwhile)
+                assert time.time() < end, going
+                time.sleep(0.05)
             until(lambda: row(p))
             with monkeypatch.context() as m:
                 m.setattr(remote, "SILENT_S", 1.0)

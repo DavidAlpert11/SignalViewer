@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectAll, classify, detectObjects, parseName, type Candidate } from "./objectDetect";
+import { workOf } from "./test/work";
 
 let n = 0;
 /** A file with these signal names (ids "<run>/<name>", as the backend makes them). */
@@ -116,35 +117,39 @@ describe("detectObjects (N5)", () => {
     expect(d.incomplete).toEqual([{ runId: expect.any(String), prefix: "radar", has: ["lat"], missing: ["lon"] }]);
   });
 
-  it("is fast on 5000 names and cached", () => {
-    const names = Array.from({ length: 5000 }, (_, i) => (i % 50 === 0 ? `obj${i}.lat` : i % 50 === 1 ? `obj${i - 1}.lon` : `sys${i % 20}.sig${i}_val`));
-    let best = Infinity, r = run(names), d = detectObjects(r);   // the best of three cold runs (as below)
-    for (let k = 0; k < 12 && best >= 100; k++) {        // (again while other work has the machine: one quick run is what it can do)
-      r = run(names);
-      const t0 = performance.now();
-      d = detectObjects(r);
-      best = Math.min(best, performance.now() - t0);
-    }
-    expect(best).toBeLessThan(100);
-    expect(d.candidates).toHaveLength(100);
-    expect(detectObjects(r)).toBe(d);
-  });
-
-  it("is fast on 5000 names with positions in metres (L1)", () => {
-    const names = Array.from({ length: 5000 }, (_, i) => {
+  /** Lists of a big recording: a few positions among other names (with metres and origins: L1); an object in every two names; names that end like an axis. */
+  const LISTS: Record<string, (i: number) => string> = {
+    "a few positions": (i) => (i % 50 === 0 ? `obj${i}.lat` : i % 50 === 1 ? `obj${i - 1}.lon` : `sys${i % 20}.sig${i}_val`),
+    "positions in metres": (i) => {
       const k = Math.floor(i / 50), j = i % 50;
       return j < 3 ? `obj${k}.ned.${"xyz"[j]}` : j < 6 ? `veh${k}.pos.${["north", "east", "up"][j - 3]}` : j < 9 ? `o${k}.origin.${["lat", "lon", "alt"][j - 6]}` : `sys${i % 20}.sig${i}_val`;
+    },
+    "all objects": (i) => `obj${i >> 1}.${i % 2 ? "lon" : "lat"}`,
+    "ends like an axis": (i) => `unit${i % 40}.board${i % 7}.sensor${i}_${"xyz"[i % 3]}`,
+  };
+  const names = (of: string, count: number) => Array.from({ length: count }, (_, i) => LISTS[of](i));
+
+  // The work is counted (test/work.ts), not timed: 100 ms was 104 on a busy machine with nothing wrong. Measured 2026-12-31: 103, 183, 203, 173 steps a
+  // name. A new rule for names may raise them a little: raise the limit with it. More is a fault of the kinds this found when they were put in: each
+  // prefix looked for through all of them (1454 and 2704, all objects), a name measured against every word (413), the velocity table for every name
+  // (164), the whole path cut for every axis (196)
+  it.each([["a few positions", 130, 100], ["positions in metres", 215, 200], ["all objects", 260, 2500], ["ends like an axis", 190, 0]])(
+    "5000 names take little work: %s", (of, most, objects) => {
+      const r = run(names(of, 5000));
+      let d = detectObjects(run([]));
+      const steps = workOf(() => { d = detectObjects(r); }) / 5000;
+      expect(steps).toBeLessThan(most);
+      expect(steps).toBeGreaterThan(most / 2);                      // (it counts what it should)
+      expect(d.candidates).toHaveLength(objects);
+      expect(detectObjects(r)).toBe(d);                             // worked out once for a list
+      expect(workOf(() => { detectObjects(r); })).toBeLessThan(20);
     });
-    // the best of three cold runs (a new list each time - the result is cached by the list): fast, not
-    // "fast when the machine is idle" - it failed at 103 / 195 ms with the e2e suite running beside it
-    let best = Infinity, d = detectObjects(run(names));
-    for (let k = 0; k < 12 && best >= 100; k++) {        // (again while other work has the machine: one quick run is what it can do)
-      const r = run(names), t0 = performance.now();
-      d = detectObjects(r);
-      best = Math.min(best, performance.now() - t0);
+
+  it("twice the names, twice the work", () => {
+    for (const of of ["a few positions", "all objects", "ends like an axis"]) {
+      const [small, big] = [2500, 5000].map((k) => { const r = run(names(of, k)); return workOf(() => { detectObjects(r); }); });
+      expect(big / small, of).toBeLessThan(2.1);
     }
-    expect(best).toBeLessThan(100);
-    expect(d.candidates).toHaveLength(200);
   });
 });
 

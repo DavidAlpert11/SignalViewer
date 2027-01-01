@@ -278,6 +278,13 @@ def frames(pg, n=2):
     pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", n)
 
 
+def camera_rests(pg, timeout=60000):
+    """The 3D map's camera is where it was a quarter of a second ago: a flight to an object, a side or "everything" has ended."""
+    pg.evaluate("window.__camWas = null")
+    pg.wait_for_function("""() => { const c = window.__svGlobe.widget.camera, at = [c.positionWC.x, c.positionWC.y, c.positionWC.z, c.heading, c.pitch].map((v) => v.toFixed(3)).join();
+        const was = window.__camWas; window.__camWas = at; return was === at; }""", polling=250, timeout=timeout)
+
+
 def until(pg, js, arg=None, timeout=10000, every=200):
     """T2: poll an async page check (a fetch) until it is true - wait_for_function cannot await one."""
     t_end = time.time() + timeout / 1000

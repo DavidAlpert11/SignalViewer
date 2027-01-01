@@ -13,7 +13,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import empty_start, until  # noqa: E402
-from test_features import menu_item, env, frames  # noqa: E402,F401
+from test_features import menu_item, env, frames, camera_rests  # noqa: E402,F401
 
 
 def more(pg, bar=".map-bar"):
@@ -84,7 +84,7 @@ def test_readout_and_nothing_from_the_internet(g3):
     txt = pg.locator(".globe3d-readout").inner_text()
     assert "Alt 300.0 m" in txt and "AGL 300.0 m" in txt                  # over the sea: ground 0
     assert "Hdg 90.0°" in txt and "Pitch 20.0°" in txt and "Roll 30.0°" in txt   # R48-E3: one decimal per kind
-    pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(1500)                                              # guards "nothing happens": nothing is asked of the internet
     assert external == []
 
 
@@ -348,7 +348,7 @@ def test_on_the_object_down_to_sitting_on_it(g3move):
     pg.wait_for_function(f"(() => {{ const c = {ON}; return c.d < 4 && !c.shown; }})()", timeout=20000)   # on it, its model hidden
     for _ in range(3):
         pg.locator(".globe3d-bar .geo-zoom-in").click()                         # + never goes past it
-    pg.wait_for_timeout(300)
+    pg.wait_for_timeout(300)                                               # guards "nothing happens": + does not carry the camera past it
     c = pg.evaluate(ON)
     assert 0.5 < c["d"] < 4 and c["centre"] > 0.99, c
     # sitting on it: the flight display by default - a picture: the wheel goes through it to the map
@@ -547,14 +547,14 @@ def test_camera_keys_double_click_and_palette(g3multi):
     pg.keyboard.press("f")
     assert pg.evaluate(f"{P}.followObject") == "A"
     pg.wait_for_function(f"(() => {{ const c = {CAM}; return c.a > 0.999; }})()", timeout=20000)
-    pg.wait_for_timeout(1500)                                                   # the flight there has ended
+    camera_rests(pg)                                                            # the flight there has ended
     h0 = pg.evaluate(HD)[0]
     pg.keyboard.press("ArrowLeft")                                              # look 10° to the left, still on A
     pg.wait_for_function(f"(() => {{ const d = ((({HD})[0] - {h0}) % 360 + 540) % 360 - 180; return Math.abs(d + 10) < 1.5; }})()", timeout=5000)
     assert pg.evaluate(CAM)["a"] > 0.999
     pg.keyboard.press("0")                                                      # Fit everything: Free
     assert pg.evaluate(f"{P}.followObject") is None
-    pg.wait_for_timeout(2000)
+    camera_rests(pg)
     lat0 = pg.evaluate(HD)[1]
     pg.keyboard.press("ArrowUp")                                                # Free: forward over the ground
     pg.wait_for_function(f"Math.abs(({HD})[1] - {lat0}) > 1e-5", timeout=5000)
@@ -593,7 +593,9 @@ def test_finer_ground_arriving_does_not_blank_the_globe(g3multi):
     pg.on("request", lambda r: asked.append(r.url) if "/api/terrain/" in r.url and "version" not in r.url else None)
     pg.evaluate("window.__tp = window.__svGlobe.widget.scene.terrainProvider")
     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
-    pg.wait_for_timeout(9000)                                                   # two polls, each a newer version
+    for _ in range(2):                                                          # two polls, each a newer version
+        pg.wait_for_event("response", lambda r: "/api/terrain/version" in r.url, timeout=30000)
+    frames(pg)
     assert n["v"] >= 102
     assert pg.evaluate("window.__svGlobe.widget.scene.terrainProvider === window.__tp")
     asked.clear()
