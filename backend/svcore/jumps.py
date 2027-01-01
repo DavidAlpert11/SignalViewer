@@ -474,7 +474,7 @@ SHAPES = (lambda x, _s: (x > 0).astype(float), lambda x, _s: x, lambda x, _s: x 
           *((lambda x, s, c=c: _soft(np.minimum(c * x / s, 1))) for c in (.3, .45, .7, 1, 1.6)))
 COURSE = 12.0           # times the noise a steadier course must leave before another is believed
 NEAR_BASE = 24          # samples before it that say what it did by itself
-SURE_BEGIN = 11.0       # a beginning is ruled out when it fits worse by this
+SURE_BEGIN = 16.0       # a beginning is ruled out when it fits worse by this
 KEPT = 1.5              # bands so many times the narrowest have a say
 PAIRS = ((1, 2), (2, 3))
 NEED = 4.5              # standard errors off its level: by now it surely has begun
@@ -679,7 +679,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
-LIKE = .1              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
+LIKE = .13              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
 LIKE_MOST = .25
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
@@ -840,7 +840,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
             k_ = min(len(x) - 1, int(np.searchsorted(x, lo)))
             lo = float(x[k_]) if 0 < x[k_] - lo < .1 * f.dt else lo
             if not formed and .001 * abs(size) < rough:
-                lo -= f.dt                                                # (its first sample is as good as hidden in any noise)
+                lo -= 2 * f.dt                                            # (its first samples are as good as hidden in any noise)
                 if moving:
                     # it was on its way before: that it left that course is sure only when a tenth of what it was to move is behind it
                     q_ = int(np.searchsorted(x, lo, "right")) + s0
