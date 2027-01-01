@@ -420,7 +420,8 @@ def touched(ref):
             if outside_functions(source, lines):
                 names = outside_names(source, lines)
                 narrow = readers(f, names, tm) if names is not None else None
-                back |= by_name(f) if narrow is None else narrow
+                wide = by_name(f)
+                back |= wide if narrow is None or len(narrow) > len(wide) else narrow
             for n in ast.walk(ast.parse(source)):
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):
                     hit |= set(known.get(n.name, ()))
