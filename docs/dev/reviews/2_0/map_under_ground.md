@@ -125,3 +125,12 @@ as a measure of the ground there - it took as many true ones as false ones.
 shape tells, at a few places; nothing in a recording shows it. A higher threshold is not tried on c: that would be setting the rule on its own judge.
 
 **Known limits of the rule:** it asks for half a spacing under the ground; near the end of a way for what is left of it; one that stands all the time, for half of its stand.
+
+## What it costs (8 runs each, before and after in turn, the middle one and the range; software drawing, another builder at work, no graphics card measured)
+| | nothing under the ground: before | after | the report demo: before | after |
+|---|---|---|---|---|
+| first picture, s | 1.53 (1.50 - 1.72) | 1.54 (1.49 - 1.71) | 1.55 (1.45 - 1.80) | 1.54 (1.46 - 1.80) |
+| whole picture, s | 4.83 (4.51 - 7.19) | 4.71 (4.25 - 6.39) | 5.02 (4.27 - 6.42) | 5.05 (4.76 - 5.99) |
+| pictures a second, the camera turning | 8.27 (6.91 - 8.44) | 8.12 (6.65 - 8.56) | 8.36 (7.06 - 8.50) | 8.18 (6.87 - 8.49) |
+| the page's memory, MB | 43.5 | 43.7 | 48.9 | 49.1 |
+| the browser's memory, MB | 1257 | 1259 | 1261 | 1263 |
