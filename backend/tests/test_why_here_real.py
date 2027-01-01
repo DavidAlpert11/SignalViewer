@@ -26,11 +26,12 @@ ASKED = [
     (GUST, "ctrl.roll [deg]", 59.5, 61, (59.8, 60.0), {"ctrl.roll_cmd [deg]": {B, W, N}}),
     (GUST, "ctrl.roll_cmd [deg]", 149, 151, (149.9, 150.0), {"ctrl.speed_cmd [m/s]": {W}, "ctrl.roll [deg]": {W, A, N}}),
     (GUST, "ctrl.speed_cmd [m/s]", 169, 171, (169.9, 170.0), {"ctrl.speed [m/s]": {W, A, N}}),
-    # the pump starts at 30 s: the phase changes at 30.00, the speed and the flow are exactly 0 at 30.00 and move at 30.02
-    *((f, "RPM", a, b, (30.0, 30.02), {"Phase": {B}, "Flow [l/min]": {W}}) for f in (P7, P8) for a, b in ((29.5, 30.5), (29, 31), (28, 33), (25, 35), (20, 40), (10, 50))),
-    *((f, "Flow [l/min]", a, b, (30.0, 30.02), {"Phase": {B}, "RPM": {W}}) for f in (P7, P8) for a, b in ((29.52, 30.52), (29, 31), (25, 35))),
-    *((f, "Phase", 29, 31, (29.98, 30.0), {"RPM": {A}, "Flow [l/min]": {A}}) for f in (P7, P8)),
-    (P8, "RPM_cmd", 29, 31, (30.0, 30.02), {"RPM": {W}, "Flow [l/min]": {W}, "Phase": {B}}),
+    # the pump starts at 30 s: the phase changes at 30.00, the speed and the flow are exactly 0 at 30.00 and move at 30.02. (One sample apart is one moment: the phase and the
+    # command are written by one clock, and the ramp starts at 30.00 with a height of 0: 0, 0.967, 1.933. So *with*, and that it was seen a sample earlier is said)
+    *((f, "RPM", a, b, (30.0, 30.02), {"Phase": {W}, "Flow [l/min]": {W}}) for f in (P7, P8) for a, b in ((29.5, 30.5), (29, 31), (28, 33), (25, 35), (20, 40), (10, 50))),
+    *((f, "Flow [l/min]", a, b, (30.0, 30.02), {"Phase": {W}, "RPM": {W}}) for f in (P7, P8) for a, b in ((29.52, 30.52), (29, 31), (25, 35))),
+    *((f, "Phase", 29, 31, (29.98, 30.0), {"RPM": {W}, "Flow [l/min]": {W}}) for f in (P7, P8)),
+    (P8, "RPM_cmd", 29, 31, (30.0, 30.02), {"RPM": {W}, "Flow [l/min]": {W}, "Phase": {W}}),
     # the stop: the temperature falls by 9 in the sample in which the phase changes; the pressure falls slowly from there
     (P7, "MotorTemp [°C]", 559, 561, (559.98, 560.0), {"Phase": {W}, "RPM": {W, A, N}}),
     (P7, "Pressure [bar]", 559, 561.5, (559.9, 560.3), {"Phase": {B, W, N}}),

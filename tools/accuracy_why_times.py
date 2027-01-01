@@ -207,7 +207,8 @@ def one_sample_before_each(jumps):
         ks = np.round((20 + 15 * np.arange(jumps) + np.sort(r.uniform(0, 550 - 15 * jumps, jumps))) * f).astype(int)
         at = float(t[r.choice(ks)])
         w = World(at - .3, at + .7, at, 600)
-        out_, more = int(r.uniform(3, 8) * f), (r.uniform(5, 585, 5) * f).astype(int)
+        out_, more = int(r.uniform(3, 8) * f), (r.uniform(5, 585, 200) * f).astype(int)
+        more = more[np.abs(more[:, None] - ks[None, :]).min(1) > 10 * f][:5]   # (not while it is still out from one of its own: then it would not move before that jump)
 
         def moves(where, size):
             y = np.zeros(len(t))

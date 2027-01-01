@@ -398,7 +398,10 @@ def _spike(f: Jumps, k: int) -> Optional[Jump]:
     a, b = max(0, i - 100), min(len(t), j + 100)
     near, high = np.abs(np.concatenate([np.diff(f.y[a:i]), np.diff(f.y[j:b])])), abs(got[1] - got[0])
     others = np.sort(f.rough[(f.up_for > 0) & (f.up_for <= 2)])
-    if len(near) >= 30 and high < K * 1.4826 * float(np.median(near)) / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4]:
+    usual = K * 1.4826 * float(np.median(near)) if len(near) >= 30 else 0.0
+    # (one that stands three times clear of even that, and of its noise and its last digit, is no throw of a noise, however many there are: what is kicked at each command leaps at each)
+    clear = high > 3 * max(usual, K * 1.4826 * max(f.noise, digit_of(f.y[a:b])))
+    if high < usual / np.sqrt(j - i) or j - i <= 2 and len(others) > 5 and f.rough[k] < 1.5 * others[-4] and not (clear and len(near) >= 30):
         return None
     lo, hi = float(t[i - 1]), float(t[i])
     return Jump(hi, lo, hi, "spike", got[1] - got[0], got[0], got[1], 0.0, "gap" if hi - lo > 5 * f.dt else "sample", samples=j - i, i=i, j=j)
@@ -598,6 +601,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     n = len(t)
     # between the jumps beside it: their own levels are not this one's
     left = int(f.last[k - 1]) if k and f.last[k - 1] < f.first[k] else 0
+    if k and f.up_for[k - 1]:
+        left = max(left, min(int(f.peak[k - 1] + f.up_for[k - 1]), int(f.first[k]) - 1))           # (what follows a leap is not the leap's own way back: that is told with it)
     right = int(f.first[k + 1]) if k + 1 < len(f) and f.first[k + 1] > f.last[k] else n
     m = _grown(f, k, left, right)
     g0, g1 = max(left, int(f.first[k]) - m - 1), min(right - 1, int(f.last[k]) + m)

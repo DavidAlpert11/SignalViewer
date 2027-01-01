@@ -125,17 +125,26 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     # ... and so is the last sample at which a noisy signal still seems to stand: a little of its move may be in it already
     for entry, x in ((p, s), (s, p)):
         tie = tie or entry.lo == entry.hi and x.fitted and -TIE * dt <= x.lo - entry.hi <= HIDDEN * dt
+    gap, apart = "gap" in (p.why, s.why), max(p.hi - s.lo, s.hi - p.lo)     # they may be so far apart, at the most
+    # one sample apart is one moment: of two that are worked out in one step the one is often seen in the next, and a slope reaches a sample ahead. So it is asked of the
+    # two bands together, before whether they touch - wide ones that touch are an order
+    if not an_entry and apart <= 2.001 * dt and not gap:
+        return "with", ""
     if p.hi <= s.lo and not tie:
         return "before", ""
     if p.lo >= s.hi and not tie:
         return "after", ""
-    apart = max(p.hi - s.lo, s.hi - p.lo)                                  # they may be so far apart, at the most
-    # (two that are sampled: a sample each. An entry has none of its own: one sample, unless it was written in the very one that differs)
-    if apart <= ((2 if same or not an_entry else 1) * 1.001 + (TIE if an_entry else 0)) * dt and "gap" not in (p.why, s.why):
+    # (an entry was written at its own moment: one sample, unless that is the very one that differs)
+    if an_entry and apart <= ((2 if same else 1) * 1.001 + TIE) * dt and not gap:
         return "with", ""
-    if "gap" in (p.why, s.why):
+    if gap:
         return "cannotTell", "gap"
     return "cannotTell", p.why if p.hi - p.lo >= s.hi - s.lo else s.why
+
+
+def sooner(p: Jump, s: Jump, group: str) -> bool:
+    """Told as one moment, and yet first seen in the sample before: no order, but over many jumps it is one thing that always comes first, and is counted."""
+    return group == "with" and p.hi <= s.lo and p.lo < p.hi
 
 
 def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
@@ -312,7 +321,8 @@ def _within(times: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
 
 def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, float], candidates: int, s_steady: bool, exact: bool, busy: float = 1.0, least: float = 0.0,
           step: float = 0.0) -> Count:
-    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change), and whether that is more than chance.
+    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change; one sample earlier counts: `sooner`), and whether that is
+    more than chance.
     busy, least: what the other signals say of these seconds (`busier`, `most_before`); step: the sample time of the signal asked about."""
     any_way = f.state and len(np.unique(f.y[f.first])) > 2                     # (a mode: into another one; on and off: the way it went now)
     like = np.ones(len(f), bool) if any_way else f.up == f.up[mine]
@@ -336,7 +346,8 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
             t = x.t if x else float(times[q])
             if t >= s.t - w and t <= s.hi + max(f.step, TIE * step):
                 used[q] = True
-            found = found or bool(t >= s.t - w and (order(x, s, f.step, step)[0] == "before" if x else t < s.lo))
+            place = order(x, s, f.step, step)[0] if x else ""
+            found = found or bool(t >= s.t - w and (place == "before" or sooner(x, s, place) if x else t < s.lo))
         k += found
         same += beside
         either += found or beside
@@ -473,7 +484,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             continue
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
         n = count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
-        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
+        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": sooner(p, s, group), "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
                            "times": len(near), "count": n, "together": [],
                            # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes
                            "scatter": abs(p.size) / f.noise if f.noise else None, "written": bool(f.on_change),
