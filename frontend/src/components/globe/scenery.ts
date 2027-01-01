@@ -6,104 +6,13 @@ import type { SceneryBody } from "../../api.gen";
 import type { TrackColors } from "../../mapObjects";
 import { useApp, type MapObject } from "../../store";
 import { HALO, heightAt, type C, type Track3 } from "../globe3dParts";
+import { follow, metres, tell, tilesNear, wayOf, type Eye, type Lead, type Tile, type Told, type Way } from "./sceneryWay";
 import type { GlobeView } from "./view";
 
 let nth = 0;
-const LEVEL = 15, M = 111_320;                          // (the tiles of things: scenery.LEVEL)
 const REACH_M = 2000, SEEN_M = 4500, MOST = 20_000;     // how far from the track they stand, and from the camera they are seen; how many at once
 const LIGHT_REACH_M = 700, LIGHT_SEEN_M = 2500, LIGHT_MOST = 12_000;
-const AWAY_M = 750, LEAD_M = 100;                       // a place of the track says nothing of what is further off; how far a live vehicle may get until the next answer
-const APART_M = 2, FAR_M = 200, PLACES = 40_000, LANES = 3, AHEAD_M = 1200, THINNEST = 0.25;
-
-/** The places of the tracks, near enough to each other that none of a track is further than `apart` from one of them, or from the line between two
- *  that follow each other (never far apart: a tile is told of the ones near it): each with the lowest height of those it stands for. NaN: a hole, or between two tracks. */
-export interface Way { lat: number[]; lon: number[]; alt: number[]; apart: number }
-export function wayOf(tracks: { tr: { [k in "t" | "lat" | "lon"]: ArrayLike<number> }; height: (i: number) => number }[], marks: { lat: number; lon: number }[] = []): Way {
-  const lat: number[] = [], lon: number[] = [], alt: number[] = [];
-  const put = (a: number, o: number, h: number) => { lat.push(a); lon.push(o); alt.push(h); };
-  const gap = () => { if (lat.length && !Number.isNaN(lat[lat.length - 1])) put(NaN, NaN, NaN); };
-  const off = (a: number, o: number, b: number, q: number) => Math.hypot(a - b, turned(o - q) * Math.cos((a * Math.PI) / 180)) * M;
-  let long = 0;
-  for (const { tr } of tracks) for (let i = 1; i < tr.t.length; i++) long += off(tr.lat[i], tr.lon[i], tr.lat[i - 1], tr.lon[i - 1]) || 0;
-  const apart = Math.max(APART_M, long / PLACES);
-  for (const { tr, height } of tracks) {
-    gap();
-    for (let i = 0; i < tr.t.length; i++) {
-      const a = tr.lat[i], o = tr.lon[i], h = height(i), n = lat.length - 1;
-      if (!Number.isFinite(a) || !Number.isFinite(o)) { gap(); continue; }
-      const d = n >= 0 ? off(a, o, lat[n], lon[n]) : NaN;
-      if (d < apart) { if (!(h >= alt[n])) alt[n] = h; continue; }                      // (a height not known is the lowest)
-      const more = Math.ceil(d / Math.max(FAR_M, apart)) || 1, [a0, o0, h0] = n >= 0 ? [lat[n], lon[n], alt[n]] : [a, o, h];
-      for (let j = 1; j < more; j++) put(a0 + ((a - a0) * j) / more, o0 + (turned(o - o0) * j) / more, h0 + ((h - h0) * j) / more);
-      put(a, o, h);
-    }
-  }
-  // what a person put on the map keeps its 30 m too; its height is no flight's
-  if (lat.length) for (const p of marks) if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) { gap(); put(p.lat, p.lon, 1e5); }
-  return { lat, lon, alt, apart };
-}
-const turned = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;       // (over the 180th meridian the short way)
-
-export interface Tile { x: number; y: number; /** its middle */ lat: number; lon: number; /** half its side, m */ half: number }
-const N = 2 ** LEVEL;
-const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / N))) * 180) / Math.PI;
-const rowOf = (lat: number) => ((1 - Math.asinh(Math.tan((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)) / Math.PI) / 2) * N;
-export function tileOf(x: number, y: number): Tile {
-  const lat = latOf(y + 0.5);
-  return { x: ((x % N) + N) % N, y, lat, lon: turned(((x + 0.5) / N) * 360 - 180), half: ((180 * M) / N) * Math.cos((lat * Math.PI) / 180) };
-}
-/** Metres from a place to the nearest edge of a tile (0 inside it). */
-export const toTile = (t: Tile, lat: number, lon: number) =>
-  Math.hypot(Math.max(0, Math.abs(turned(lon - t.lon)) * M * Math.cos((t.lat * Math.PI) / 180) - t.half), Math.max(0, Math.abs(lat - t.lat) * M - t.half));
-
-/** Where the camera is, `up` metres over the ground; and the ground in the middle of the picture, `ahead` metres off on `heading` (rad). */
-export interface Eye { lat: number; lon: number; up: number; heading?: number; ahead?: number }
-/** The tiles with a place within `reach` of the track and `seen` of the camera, those in the middle of the picture first; none behind a camera that
- *  looks ahead. */
-export function tilesNear(way: Way, at: Eye, reach: number, seen: number): Tile[] {
-  if (at.up >= seen || Math.abs(at.lat) > 85) return [];
-  const side = Math.sqrt(seen * seen - at.up * at.up), one = tileOf(0, Math.floor(rowOf(at.lat))).half * 2, r = Math.min(40, Math.ceil(side / one)), cx = Math.floor(((at.lon + 180) / 360) * N), cy = Math.floor(rowOf(at.lat));
-  const near: [number, number][] = [];                  // the places of the way that can matter here
-  for (let i = 0; i < way.lat.length; i++) if (Math.hypot(way.lat[i] - at.lat, turned(way.lon[i] - at.lon) * Math.cos((at.lat * Math.PI) / 180)) * M < side + reach) near.push([way.lat[i], way.lon[i]]);
-  if (!near.length) return [];
-  const out: { t: Tile; d: number }[] = [], ahead = at.ahead ?? 0, e = Math.sin(at.heading ?? 0), n = Math.cos(at.heading ?? 0), k = Math.cos((at.lat * Math.PI) / 180);
-  for (let y = Math.max(0, cy - r); y <= Math.min(N - 1, cy + r); y++) for (let x = cx - r; x <= cx + r; x++) {
-    const t = tileOf(x, y), d = toTile(t, at.lat, at.lon);
-    const dx = turned(t.lon - at.lon) * k * M, dy = (t.lat - at.lat) * M;
-    if (ahead > at.up && dx * e + dy * n < -1.5 * t.half) continue;
-    if (d <= side && near.some(([a, o]) => toTile(t, a, o) <= reach)) out.push({ t, d: Math.hypot(dx - ahead * e, dy - ahead * n) });
-  }
-  return out.sort((a, b) => a.d - b.d).map((o) => o.t);
-}
-
-/** The part of the way that a tile must be told of, as the server takes it. */
-export function partFor(way: Way, t: Tile, reach: number): Pick<SceneryBody, "lat" | "lon" | "alt"> {
-  const lat: (number | null)[] = [], lon: (number | null)[] = [], alt: (number | null)[] = [];
-  let cut = true;
-  for (let i = 0; i < way.lat.length; i++) {
-    if (!(toTile(t, way.lat[i], way.lon[i]) <= reach)) { cut = true; continue; }
-    if (cut && lat.length) { lat.push(null); lon.push(null); alt.push(null); }
-    // (a line that comes in from outside is told from the place before it)
-    if (cut && i && Number.isFinite(way.lat[i - 1])) put(i - 1);
-    put(i);
-    cut = false;
-    if (i + 1 < way.lat.length && Number.isFinite(way.lat[i + 1]) && !(toTile(t, way.lat[i + 1], way.lon[i + 1]) <= reach)) put(i + 1);
-  }
-  function put(i: number) { lat.push(Math.round(way.lat[i] * 1e7) / 1e7); lon.push(Math.round(way.lon[i] * 1e7) / 1e7); alt.push(Number.isFinite(way.alt[i]) ? Math.round(way.alt[i] * 10) / 10 : null); }
-  return { lat, lon, alt };
-}
-
-/** The places of `now` that an answer made for `was` does not keep clear: new ones, but for those a live vehicle was given room for (`lead`). */
-export function uncleared(was: Way, lead: { lat: number; lon: number; alt: number }[], now: Way): { lat: number; lon: number }[] {
-  const key = (w: Way, i: number) => `${w.lat[i].toFixed(6)},${w.lon[i].toFixed(6)}`, had = new Map<string, number>(), out: { lat: number; lon: number }[] = [];
-  for (let i = 0; i < was.lat.length; i++) if (!Number.isNaN(was.lat[i])) { const k = key(was, i); had.set(k, Math.min(had.get(k) ?? Infinity, Number.isFinite(was.alt[i]) ? was.alt[i] : -Infinity)); }
-  for (let i = 0; i < now.lat.length; i++) {
-    const a = now.lat[i], o = now.lon[i], h = Number.isFinite(now.alt[i]) ? now.alt[i] : -Infinity;
-    if (Number.isNaN(a) || h >= (had.get(key(now, i)) ?? Infinity) - 0.5) continue;
-    if (!lead.some((l) => h >= l.alt && Math.hypot(a - l.lat, turned(o - l.lon) * Math.cos((a * Math.PI) / 180)) * M <= LEAD_M)) out.push({ lat: a, lon: o });
-  }
-  return out;
-}
+const LANES = 3, AHEAD_M = 1200, THINNEST = 0.25;
 
 /** A building that stands before a vehicle has a round hole there, soft at its edge: u_v = where the vehicle is in the picture (px), its distance
  *  (m) and the hole's radius (px). */
@@ -129,21 +38,23 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 }
 
 interface Extras { lat: number; lon: number; things: number; [kind: string]: number }
-interface Stood { tile: Tile; /** what it was asked with */ ask: string; way: Way; lead: { lat: number; lon: number; alt: number }[]; seq: number; model: import("cesium").Model | null; is: Extras | null; bytes: number; /** near enough, and more than may stand at once */ left: number; /** the share it was asked with */ thin: number }
-interface Hook { /** nothing more is on its way for where the camera is */ settled: boolean; things: number; left: number; bytes: number; at: [number, number] | null; kinds: Record<string, number>; /** each tile drawn now: the number of its request */ shown: () => number[]; /** the longitude its way ends at */ way: () => number; seq: number }
+interface Stood { told: Told; seq: number; model: import("cesium").Model | null; is: Extras | null; bytes: number; /** near enough, and more than may stand at once */ left: number; /** the share it was asked with */ thin: number }
+interface Hook { /** nothing more is on its way for where the camera is, and what came is drawn */ settled: boolean; things: number; left: number; bytes: number; at: [number, number] | null; kinds: Record<string, number>; /** each tile drawn now: the number of its request */ shown: () => number[]; /** the longitude its way ends at */ way: () => number; seq: number }
 const hooks = () => ((window as unknown as { __svScenery?: Record<string, Hook> }).__svScenery ??= {});     // for tests
 
 /** All of it for one map: what is wanted where the camera is, asked for a few tiles at a time, and taken away when it is no longer near. */
 class Scenery {
   private stood = new Map<string, Stood>();
-  private asked = new Set<string>();
-  private thin = 1;
+  private asked = new Map<string, Told>();
+  private thin = 1;                                     // the share of them that may stand here ...
+  private thinAt = { lat: NaN, lon: NaN };              // ... and where the camera was when it was found
+  private tight = false;
   private stop = new AbortController();
   private was: Required<Eye> = { lat: NaN, lon: NaN, up: NaN, heading: NaN, ahead: NaN };
   private offs: (() => void)[] = [];
   private seq = 0;
-  private grown = false;                                // the track has grown since the map was made: it is a live one
-  private lead: { lat: number; lon: number; alt: number }[] = [];
+  private grown = false;                                // a track has grown since the map was made: it is a live one
+  private ends: End[] = [];
   private shader: import("cesium").CustomShader;
   private cz: C;
   private w: import("cesium").CesiumWidget;
@@ -152,9 +63,9 @@ class Scenery {
   private way: Way;
   private id: string;
   private onAny: (any: boolean) => void;
-  constructor(view: GlobeView, w: import("cesium").CesiumWidget, cz: C, look: { light: boolean; dark: boolean; east: boolean }, way: Way, onAny: (any: boolean) => void) {
+  constructor(view: GlobeView, w: import("cesium").CesiumWidget, cz: C, look: { light: boolean; dark: boolean; east: boolean }, way: Way, ends: End[], onAny: (any: boolean) => void) {
     const id = view.plot.id;
-    this.view = view; this.w = w; this.cz = cz; this.look = look; this.way = way; this.id = id; this.onAny = onAny;
+    this.view = view; this.w = w; this.cz = cz; this.look = look; this.way = way; this.ends = ends; this.id = id; this.onAny = onAny;
     hooks()[id] = { way: () => this.way.lon[this.way.lon.length - 1], settled: false, things: 0, left: 0, bytes: 0, at: null, kinds: {}, seq: 0, shown: () => [...this.stood.values()].filter((s) => s.model?.show).map((s) => s.seq) };
     this.shader = holes(cz, !look.light);
     this.offs.push(w.scene.preRender.addEventListener(() => this.before()));
@@ -163,24 +74,23 @@ class Scenery {
 
   private get far() { return this.look.light ? { reach: LIGHT_REACH_M, seen: LIGHT_SEEN_M, most: LIGHT_MOST } : { reach: REACH_M, seen: SEEN_M, most: MOST }; }
 
-  /** The track as it is now. What an answer already drawn does not keep clear of is not drawn for one more picture. */
-  follow(way: Way, ends: { lat: number; lon: number; alt: number }[]) {
+  /** Room for what each live vehicle flies until the next answer. */
+  private get lead(): Lead[] { return this.grown ? this.ends : []; }
+
+  /** The track, and the places a person put on the map, as they are now. What may stand too near is not drawn for one more picture. */
+  follow(way: Way, ends: End[]) {
     if (way === this.way) return;
-    const fresh = uncleared(this.way, [], way);
-    this.grown ||= fresh.length > 0;
+    this.grown ||= ends.some((e) => this.ends.some((q) => q.id === e.id && e.t > q.t));
+    this.ends = ends;
+    follow([...this.asked.values(), ...[...this.stood.values()].map((s) => s.told)], this.way, way, this.lead, this.far.reach);
     this.way = way;
-    this.lead = this.grown ? ends : [];
-    for (const s of this.stood.values()) {
-      if (!s.model) continue;
-      const open = uncleared(s.way, s.lead, way);
-      if (open.some((p) => toTile(s.tile, p.lat, p.lon) < AWAY_M)) s.model.show = false;
-    }
+    for (const s of this.stood.values()) if (s.model && s.told.open) s.model.show = false;
     this.plan();
   }
 
   private before() {
     const { cz, w } = this, at = this.eye();
-    if (!(Math.hypot(at.lat - this.was.lat, turned(at.lon - this.was.lon)) * M < 60 && Math.abs(at.up - this.was.up) < 60 && Math.abs(at.ahead - this.was.ahead) < 200 && Math.cos(at.heading - this.was.heading) > 0.94)) this.plan();
+    if (!(metres(at, this.was) < 60 && Math.abs(at.up - this.was.up) < 60 && Math.abs(at.ahead - this.was.ahead) < 200 && Math.cos(at.heading - this.was.heading) > 0.94)) this.plan();
     // the vehicles are seen through what stands before them
     const px = w.scene.drawingBufferHeight / Math.max(1, w.canvas.clientHeight), seen = [...this.view.scene3.current.models.values()].filter((v) => v.show && v.ready);
     const win = new cz.Cartesian2(), on = new cz.Cartesian3();
@@ -202,6 +112,8 @@ class Scenery {
 
   private plan() {
     const { reach, seen } = this.far, at = this.was = this.eye();
+    // (fewer where too many would stand; at another place, out of sight of that one, all of them again)
+    if (this.thin < 1 && metres(at, this.thinAt) > seen) this.thin = 1;
     const want = tilesNear(this.way, at, reach, seen), keys = new Set(want.map((t) => `${t.x},${t.y}`));
     // (kept a little longer than it is asked for: a camera that goes to and fro does not load it again and again)
     const keep = new Set(tilesNear(this.way, { lat: at.lat, lon: at.lon, up: at.up }, reach, seen * 1.3).map((t) => `${t.x},${t.y}`));
@@ -211,59 +123,49 @@ class Scenery {
     this.next(want);
   }
 
-  /** What is wanted and not there, the nearest first, a few at a time (each answer plans again). */
+  /** What is wanted and not there, or is no longer as it should be: the nearest first, a few at a time (each answer plans again). */
   private next(want: Tile[]) {
-    const { most, reach } = this.far, wanted = new Set(want.map((t) => `${t.x},${t.y}`));
-    if (this.count() > 0.8 * most) for (const [k, s] of this.stood) if (!wanted.has(k)) { this.take(s); this.stood.delete(k); }      // (room for what is seen)
-    for (const tile of want) {
-      const key = `${tile.x},${tile.y}`, old = this.stood.get(key), { lead, way } = this;
-      if (this.asked.has(key)) continue;
-      const body: SceneryBody = { x: tile.x, y: tile.y, ...this.withLead(partFor(way, tile, reach + 100), lead, tile), apart: way.apart, thin: this.thin, ...this.look };
-      const ask = JSON.stringify(body);
-      if (old?.ask === ask) { if (old.model && !old.model.show) { old.model.show = true; this.w.scene.requestRender(); } old.way = way; old.lead = lead; continue; }
-      if (this.asked.size >= LANES || (!old && this.count() >= most)) break;                                 // (the farthest are left out)
-      this.asked.add(key);
-      void this.one(tile, key, ask, way, lead, ++this.seq, this.thin);
+    const { most, reach } = this.far, key = (t: Tile) => `${t.x},${t.y}`, wanted = new Set(want.map(key));
+    if (this.tight || this.count() > 0.8 * most) for (const [k, s] of this.stood) if (!wanted.has(k)) { this.take(s); this.stood.delete(k); }      // (room for what is seen)
+    this.tight = false;
+    // (those with more than their share first: they make the room)
+    const more = (t: Tile) => (this.stood.get(key(t))?.thin ?? 0) > this.thin;
+    for (const tile of this.thin < 1 ? [...want.filter(more), ...want.filter((t) => !more(t))] : want) {
+      const k = key(tile), old = this.stood.get(k);
+      if (this.asked.size >= LANES) break;
+      if (this.asked.has(k) || (old && !old.told.stale && old.thin === this.thin) || (!old && this.count() >= most)) continue;                  // (the farthest are left out)
+      const { told, part } = tell(this.way, tile, this.lead, reach);
+      this.asked.set(k, told);
+      void this.one(k, told, { x: tile.x, y: tile.y, ...part, apart: this.way.apart, thin: this.thin, ...this.look }, ++this.seq);
     }
-    this.say(!this.asked.size);
+    this.say();
   }
 
-  private async one(tile: Tile, key: string, ask: string, way: Way, lead: Stood["lead"], seq: number, thin: number) {
-    const got = await this.ask(ask);
+  private async one(key: string, told: Told, body: SceneryBody, seq: number) {
+    const got = await this.ask(JSON.stringify(body)), thin = body.thin ?? 1;
     this.asked.delete(key);
     if (this.stop.signal.aborted || this.w.isDestroyed()) { got?.model.destroy(); return; }
-    const old = this.stood.get(key);
-    if (old) this.take(old);
-    this.stood.delete(key);
-    const room = !got || this.count() + got.is.things <= this.far.most;
+    const old = this.stood.get(key), room = !got || this.count() - (old?.is?.things ?? 0) + got.is.things <= this.far.most;
     if (got && !room) {
       got.model.destroy();
-      // more than may stand at once: fewer everywhere, not none past an edge (once all there is was asked for with the last share)
-      const stale = thin !== this.thin || [...this.stood.values()].some((s) => s.thin !== this.thin);
-      if (!stale && this.thin > THINNEST) this.thin *= 0.75;
-      if (stale || this.thin > THINNEST) { this.plan(); return; }
+      // more than may stand at once: fewer everywhere, not none past an edge (once those that have more than this share are asked for again).
+      // What stood here stands until then
+      const wait = thin > this.thin || [...this.stood.values()].some((s) => s.model && s.thin > this.thin);
+      if (!wait && this.thin > THINNEST) { this.thin *= 0.75; this.thinAt = { lat: this.was.lat, lon: this.was.lon }; }
+      if (wait || this.thin > THINNEST) { this.tight = true; this.plan(); return; }
     }
+    if (old) this.take(old);
+    told.bridge = !!got?.is.bridge;
     if (got && room) {
       this.w.scene.primitives.add(got.model, 0);
-      // (the track went on while this was made)
-      if (uncleared(way, lead, this.way).some((p) => toTile(tile, p.lat, p.lon) < AWAY_M)) got.model.show = false;
+      got.model.show = !told.open;                      // (the track went on while this was made)
+      got.model.readyEvent.addEventListener(() => this.say());
     }
-    this.stood.set(key, { tile, ask, way, lead, seq, model: room ? got?.model ?? null : null, is: room ? got?.is ?? null : null, bytes: room ? got?.bytes ?? 0 : 0, left: room ? 0 : got!.is.things, thin });
+    this.stood.set(key, { told, seq, model: room ? got?.model ?? null : null, is: room ? got?.is ?? null : null, bytes: room ? got?.bytes ?? 0 : 0, left: room ? 0 : got!.is.things, thin });
     this.w.scene.requestRender();
     this.plan();
   }
   private count() { let n = 0; for (const s of this.stood.values()) n += s.is?.things ?? 0; return n; }
-
-  /** Room round a live vehicle for what it flies until the next answer. */
-  private withLead(part: Pick<SceneryBody, "lat" | "lon" | "alt">, lead: Stood["lead"], t: Tile) {
-    for (const l of lead) if (toTile(t, l.lat, l.lon) <= AWAY_M + LEAD_M) for (const [r, n] of [[0, 1], [LEAD_M / 2, 8], [LEAD_M, 16]]) for (let i = 0; i < n; i++) {
-      const b = (2 * Math.PI * i) / n;
-      part.lat.push(null, l.lat + (r * Math.sin(b)) / M);
-      part.lon.push(null, l.lon + (r * Math.cos(b)) / M / Math.cos((l.lat * Math.PI) / 180));
-      part.alt.push(null, Number.isFinite(l.alt) ? l.alt : null);
-    }
-    return part;
-  }
 
   private async ask(body: string): Promise<{ model: import("cesium").Model; is: Extras; bytes: number } | null> {
     const { cz } = this;
@@ -281,8 +183,8 @@ class Scenery {
 
   private take(s: Stood) { if (s.model && !this.w.isDestroyed()) { this.w.scene.primitives.remove(s.model); this.w.scene.requestRender(); } s.model = null; }
 
-  private say(settled: boolean) {
-    const hook = hooks()[this.id], all = [...this.stood.values()];
+  private say() {
+    const hook = hooks()[this.id], all = [...this.stood.values()], settled = !this.asked.size && all.every((s) => !s.model || s.model.ready);
     if (!hook) return;
     const kinds: Record<string, number> = {};
     for (const s of all) for (const [k, v] of Object.entries(s.is ?? {})) if (k !== "lat" && k !== "lon" && k !== "things") kinds[k] = (kinds[k] ?? 0) + v;
@@ -299,29 +201,30 @@ class Scenery {
   }
 }
 
-/** Where each track ends, for a live one: half way down to the ground from there (it may descend before the next answer). */
-const endsOf = (objects: MapObject[], tracks: Record<string, Track3>) => objects.flatMap((o) => {
+/** Where each track ends, and when; for a live one: half way down to the ground from there (it may descend before the next answer). */
+interface End extends Lead { id: string; t: number }
+const endsOf = (objects: MapObject[], tracks: Record<string, Track3>): End[] => objects.flatMap((o) => {
   const tr = tracks[o.id];
   if (!tr || o.aim) return [];
-  for (let i = tr.t.length - 1; i >= 0; i--) if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i])) { const h = heightAt(o, tr, i), g = tr.ground?.[i] ?? NaN; return [{ lat: tr.lat[i], lon: tr.lon[i], alt: g + (h - g) / 2 }]; }
+  for (let i = tr.t.length - 1; i >= 0; i--) if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i])) { const h = heightAt(o, tr, i), g = tr.ground?.[i] ?? NaN; return [{ id: o.id, t: tr.t[i], lat: tr.lat[i], lon: tr.lon[i], alt: g + (h - g) / 2, h }]; }
   return [];
 });
 
-export function useScenery(view: GlobeView, { on, east, colors }: { on: boolean; east: boolean; colors: Record<string, TrackColors> }) {
+export function useScenery(view: GlobeView, { on, east, colors, placesKey }: { on: boolean; east: boolean; colors: Record<string, TrackColors>; placesKey: string }) {
   const { cz, widgetRef, scene3, live, plot, objects, tracks, objKey, objLook, lightMode } = view;
   const dark = useApp((s) => s.theme) === "dark", tw = useApp((s) => s.mapPrefs.trackWidth);
   const [any, setAny] = useState(false), made = useRef<Scenery | null>(null);
   const way = useMemo(() => (on ? wayOf(objects.flatMap((o) => { const tr = tracks[o.id]; return tr ? [{ tr, height: (i: number) => heightAt(o, tr, i) }] : []; }),
     live.places.flatMap((p) => [{ lat: p.lat, lon: p.lon }, ...(p.points ?? []).map(([lat, lon]) => ({ lat, lon }))])) : null),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [on, tracks, objKey, objLook]);
+  [on, tracks, objKey, objLook, placesKey]);
   const wayNow = useRef(way);
   wayNow.current = way;
   const some = !!way?.lat.length;                       // (a file with no position has none of it)
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || !on || !some || !wayNow.current) return;
-    const s = made.current = new Scenery(view, w, cz, { light: lightMode, dark, east }, wayNow.current, setAny);
+    const s = made.current = new Scenery(view, w, cz, { light: lightMode, dark, east }, wayNow.current, endsOf(objects, tracks), setAny);
     return () => { made.current = null; s.close(); setAny(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, on, some, lightMode, dark, east, plot.id]);

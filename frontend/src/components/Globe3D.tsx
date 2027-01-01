@@ -195,7 +195,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
   useTrackLines(view, { colors: objColors, refId });
-  useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors });       // (a real photo has its own houses)
+  useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors, placesKey });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
      attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
   const heights = useHeights(view, refId), curtainAuto = !!refObj && curtainByItself(kindOf(refObj), !!heights.aloft[refObj.id], level ? "side" : above ? "above" : "angle", !!plot.followObject);

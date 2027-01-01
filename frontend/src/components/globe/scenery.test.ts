@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { partFor, tileOf, tilesNear, toTile, uncleared, wayOf, type Way } from "./scenery";
+import { trackPoints } from "../../thin";
+import { TRACK_POINTS } from "../globe3dParts";
+import { follow, partFor, tell, tileOf, tilesNear, toTile, uncleared, wayOf, type Lead, type Told, type Way } from "./sceneryWay";
 
 const M = 1 / 111_320, N = 2 ** 15;
 const track = (lat: number[], lon: number[], h: number[] = lat.map(() => 100)) => ({ tr: { t: lat.map((_, i) => i), lat, lon }, height: (i: number) => h[i] });
@@ -32,6 +34,27 @@ describe("the places of the tracks that the landscape keeps clear of", () => {
     const w = wayOf([track([-16.8, -16.8], [179.995, -179.995])]);
     expect(w.lat.length).toBeGreaterThan(5);
     for (let i = 1; i < w.lat.length; i++) expect(metres(w.lat[i - 1], w.lon[i - 1], w.lat[i], w.lon[i])).toBeLessThan(201);
+  });
+  it("keeps a height that is not known the lowest, whatever is known after it at the same place", () => {
+    expect(wayOf([track([32, 32, 32], [34, 34, 34], [NaN, 100, 50])]).alt).toEqual([NaN]);
+    expect(wayOf([track([32, 32, 32], [34, 34, 34], [100, NaN, 50])]).alt).toEqual([NaN]);
+  });
+  it("is told by the same places when it grows by a little, also a long one", () => {
+    const lat = Array.from({ length: 50_000 }, (_, i) => i * 10 * M - 2), lon = lat.map(() => 0);          // 500 km, and 1 km more
+    const a = wayOf([track(lat.slice(0, 49_900), lon)]), b = wayOf([track(lat, lon)]);
+    expect(b.apart).toBe(a.apart);
+    expect(uncleared(a, [], b).length).toBeLessThan(110);
+    expect(b.lat.slice(0, a.lat.length - 1)).toEqual(a.lat.slice(0, -1));
+  });
+  it("has the line that is drawn of a very long track too: it goes straight where the track went round", () => {
+    const lat = [32], lon = [34];                       // 4 hours to and fro round blocks
+    for (let i = 1; i < 14_400; i++) { const d = Math.floor(i / 13) % 8; lat.push(lat[i - 1] + [0, 15, 0, -15, 0, 15, 0, 15][d] * M); lon.push(lon[i - 1] + [15, 0, -15, 0, 15, 0, 15, 0][d] * M); }
+    const one = track(lat, lon), w = wayOf([one]), { keep } = trackPoints([lat, lon, lat.map(() => 100)], lat.length, TRACK_POINTS), only = wayOf([track(lat.slice(0, 3000), lon.slice(0, 3000))]);
+    expect(keep.length).toBeLessThan(lat.length / 2);
+    let worst = 0;
+    for (let j = 1; j < keep.length; j += 3) for (const f of [0.25, 0.5, 0.75]) worst = Math.max(worst, toWay(w, lat[keep[j - 1]] + f * (lat[keep[j]] - lat[keep[j - 1]]), lon[keep[j - 1]] + f * (lon[keep[j]] - lon[keep[j - 1]])));
+    expect(worst).toBeLessThanOrEqual(w.apart + 0.01);
+    expect(only.apart).toBe(2);                         // (a track that is drawn whole: nothing more than before)
   });
   it("sends a track of 5000 km with some 40,000 places", () => {
     const lat = Array.from({ length: 50_000 }, (_, i) => i * 100 * M - 20);
@@ -77,5 +100,77 @@ describe("a live track", () => {
     expect(uncleared(a, [{ lat: 35.001, lon: 139, alt: 120 }], b)).toHaveLength(1);      // lower than the room was made for
     expect(uncleared(a, [{ lat: 35.001, lon: 139, alt: NaN }], b)).toHaveLength(1);
     expect(uncleared(a, [], wayOf([track([35, 35.001], [139, 139], [100, 20])]))).toHaveLength(1);      // the same places, lower
+  });
+  it("is not clear along a new line between two places it knew", () => {
+    const was = wayOf([track([35, 35.001, 35.001, 35], [139, 139, 139.001, 139.001])]), now = wayOf([track([35, 35.001, 35], [139, 139, 139.001])]);
+    expect(uncleared(was, [], now).length).toBeGreaterThan(0);
+  });
+});
+
+describe("what is asked for again", () => {
+  const A = [35.68, 139.75], k = Math.cos((A[0] * Math.PI) / 180), REACH = 2000;
+  const round = (n: number, r = 400) => Array.from({ length: n }, (_, i) => [A[0] + r * M * Math.sin(i / 60), A[1] + (r * M * (Math.cos(i / 60) - 1)) / k, 60]);
+  const made = (p: number[][], marks: { lat: number; lon: number }[] = []) => wayOf([track(p.map((q) => q[0]), p.map((q) => q[1]), p.map((q) => q[2]))], marks);
+  const map = (way: Way, lead: Lead[] = []) => tilesNear(way, { lat: A[0], lon: A[1], up: 300 }, REACH, 4500).map((t) => tell(way, t, lead, REACH).told);
+
+  it("a place put on the map, moved or taken away: the tiles round it, and no others", () => {
+    const way = made(round(300)), put = { lat: A[0] + 900 * M, lon: A[1] }, more = made(round(300), [put]), moved = made(round(300), [{ ...put, lon: A[1] + (600 * M) / k }]);
+    for (const [was, now, at] of [[way, more, [put]], [more, moved, [put, { ...put, lon: A[1] + (600 * M) / k }]]] as [Way, Way, { lat: number; lon: number }[]][]) {
+      const all = map(was);
+      for (const t of all) t.bridge = false;
+      follow(all, was, now, [], REACH);
+      for (const t of all) if (at.some((p) => toTile(t.tile, p.lat, p.lon) <= 30)) expect(t.stale).toBe(true);
+      expect(all.filter((t) => t.open).length).toBeLessThan(7);
+      expect(all.filter((t) => t.open && !at.some((p) => toTile(t.tile, p.lat, p.lon) < 250))).toEqual([]);
+    }
+    const all = map(more);
+    follow(all, more, way, [], REACH);                  // gone: what was there comes back
+    expect(all.filter((t) => toTile(t.tile, put.lat, put.lon) <= 30 && !t.stale)).toEqual([]);
+    expect(all.some((t) => t.open)).toBe(false);
+    const still = map(way);
+    follow(still, way, made(round(300)), [], REACH);    // the same track read again: nothing
+    expect(still.some((t) => t.stale || t.open)).toBe(false);
+  });
+
+  it("a live flight: few tiles at a time, and never one that shows what its answer did not keep clear", () => {
+    // straight on over the town at 20 m a step, down from 120 m to 20 and up again; each answer comes two steps after it was asked for
+    const path = round(200), step = (i: number) => [A[0], A[1] + (20 * i * M) / k, 70 + 50 * Math.cos(i / 20)];
+    let way = made(path), asks = 0, most = 0, seen = 0;
+    const end = (p: number[]): Lead => ({ lat: p[0], lon: p[1], alt: p[2] / 2, h: p[2] });
+    const shown = new Map(map(way).map((t) => [`${t.tile.x},${t.tile.y}`, { told: t, way, lead: [] as Lead[] }])), held: { at: number; key: string; one: { told: Told; way: Way; lead: Lead[] } }[] = [];
+    const size = shown.size;
+    for (const s of shown.values()) s.told.bridge = false;
+    for (let i = 1; i <= 120; i++) {
+      for (const h of held.filter((q) => q.at <= i)) { h.one.told.bridge = false; shown.set(h.key, h.one); }
+      held.splice(0, held.length, ...held.filter((q) => q.at > i));
+      path.push(step(i));
+      const now = made(path), lead = [end(step(i))];
+      follow([...[...shown.values()].map((s) => s.told), ...held.map((h) => h.one.told)], way, now, lead, REACH);
+      way = now;
+      let n = 0;
+      for (const [key, s] of shown) if (s.told.stale && !held.some((h) => h.key === key)) { n++; held.push({ at: i + 2, key, one: { told: tell(way, s.told.tile, lead, REACH).told, way, lead } }); }
+      asks += n; most = Math.max(most, n);
+      for (const s of shown.values()) if (!s.told.open) {
+        seen++;
+        for (let j = Math.max(0, way.lat.length - 130); j < way.lat.length; j++) if (toTile(s.told.tile, way.lat[j], way.lon[j]) < 160)
+          expect(s.way.lat.some((a, q) => a === way.lat[j] && s.way.lon[q] === way.lon[j] && s.way.alt[q] <= way.alt[j] + 0.5)
+            || s.lead.some((l) => metres(way.lat[j], way.lon[j], l.lat, l.lon) <= 100 && way.alt[j] >= l.alt)).toBe(true);
+      }
+    }
+    expect(size).toBeGreaterThan(20);
+    expect(asks / 120).toBeLessThan(3);                 // (all of them at every step, before)
+    expect(most).toBeLessThan(12);
+    expect(seen / 120).toBeGreaterThan(0.95 * size);    // (and next to nothing is hidden on the way)
+  });
+
+  it("a long flight that goes on is compared once, not for each tile: under 20 ms for 30,000 places and 68 tiles", () => {
+    const at = (i: number) => [A[0] + (900 + i / 100) * M * Math.sin(i / 300), A[1] + ((900 + i / 100) * M * Math.cos(i / 300)) / k, 100];
+    const path = Array.from({ length: 30_000 }, (_, i) => at(i)), was = made(path), now = made([...path, at(30_000), at(30_001)]);
+    const tiles = [...map(was), ...map(was), ...map(was)].slice(0, 68);
+    expect(was.lat.length).toBeGreaterThan(29_000);
+    expect(tiles.length).toBe(68);
+    const took = [0, 1, 2, 3, 4].map(() => { const t0 = performance.now(); follow(tiles.map((t) => ({ ...t })), was, now, [], REACH); return performance.now() - t0; }).sort((a, b) => a - b);
+    console.info(`follow: ${took.map((v) => v.toFixed(1)).join(" ")} ms`);
+    expect(took[2]).toBeLessThan(20);
   });
 });
