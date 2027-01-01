@@ -535,7 +535,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
                            "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
                                     for z, e in sorted(((z, near[z]) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})
     for group in GROUPS:
-        out[group].sort(key=lambda x: (x["change"]["t"], x["change"]["hi"]))
+        out[group].sort(key=lambda x: (x["change"]["hi"], x["change"]["t"]))   # (by when each surely had begun: the likeliest moment of a noisy one is a guess)
         for x in out[group]:
             x["together"] = [z["name"] for z in out[group] if z is not x and z["change"]["lo"] < x["change"]["hi"] and x["change"]["lo"] < z["change"]["hi"]]
     told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made)

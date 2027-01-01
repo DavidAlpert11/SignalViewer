@@ -687,7 +687,8 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
-SURE_FORM = 11.0
+SURE_FORM = 11.0        # a start is ruled out when its form fits worse by this; in a noise over HIDES by the next, for there its soft foot is not asked for
+SURE_LOUD = 8.0
 LIKE = .07              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
 LIKE_MOST = .25
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
@@ -722,9 +723,10 @@ def _forms(t: np.ndarray, y: np.ndarray, start: float, end: float, size: float, 
     if not np.isfinite(least) or least > s2 * (free + 3 * np.sqrt(2 * free) + 3):
         return None
     each, unit = err.min(0), max(s2, least / free) * wander
-    ok = err <= least + SURE_FORM * unit
-    # of a soft start in a noise that large only what stands out of it is asked for: from where all its samples so far say as much as half a noise does
-    hid = .5 * max(0.0, own / max(size * size, 1e-300) - HIDES ** 2)
+    loud = own > (HIDES * size) ** 2
+    ok = err <= least + (SURE_LOUD if loud else SURE_FORM) * unit
+    # of a soft start in a noise that large only what stands out of it is asked for: from where all its samples so far begin to say as much as one noise does
+    hid = .35 * max(0.0, own / max(size * size, 1e-300) - HIDES ** 2)
     shown = [0.0 if c is None else np.minimum((c[0] * hid * (float(np.median(np.diff(t))) / (B - A))) ** (1 / c[1]), .6) for c in SHOWN]
     may = np.concatenate([(A + (B - A) * shown[h])[ok[h]] for h in range(len(SHOWN))])
     cell = float(a[1] - a[0]) / 2
