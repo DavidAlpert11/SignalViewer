@@ -45,3 +45,49 @@ The ground itself stays calm; the landscape by choice has its textures already (
 **What it gives an engineer, and the reason to do it:** *closest to a building: 12 m, at 94 s*, with a press that goes there. Said only where the data is, with how well heights are known.
 **The trial that can stop it:** one square of 5 x 5 km with the copter's track: pictures before and after, memory, pictures a second with and without a graphics card. If the flight is no longer the first thing one sees, or the budget breaks: only row 2 stays.
 
+### The trial (2027-01-01, `agent/map-stands` 00f04938d, not merged)
+Two squares, Ein Gev and central Tel Aviv, from Overture (ODbL). Software drawing; no graphics card was measured.
+
+| Limit, written before | Measured | |
+|---|---|---|
+| 60 MB in the page, 20,000 things | +16 MB, 15,558 (Tel Aviv); +4 MB, 587 (Ein Gev) | holds |
+| the first picture not later | no later beyond noise; the whole one up to 1 s later | holds |
+| the flight is the first thing one sees | free and above: yes; **from the side in Tel Aviv the towers compete with the track** | **missed in one view** |
+| 15 MB more in the package for Israel | about 22 MB (2.2 M buildings, 10 bytes each) | **missed** |
+| *closest to a building: 12 m* | **a height is known for 1.1 % of 3.45 M buildings**, none at Ein Gev; of 19,824 power towers, for 1 | **cannot be said** |
+
+Pictures a second: 5.1 -> 3.3 full, 13.6 -> 11.7 light (Tel Aviv).
+
+**Decided by the manager:** the limits stay, so it does not land as it is. It goes on, because the place is recognised at once and that is what the owner asked for; it lands only when all of these hold:
+1. The side view: the flight first also in Tel Aviv (what stands between the eye and the track, or behind it above the horizon, goes quieter or lower).
+2. **Any place in the world, none of them special** (the owner, 2027-01-01: *general, not for one area; an app anyone can use*; he has no heights to give). This replaces "15 MB for Israel": no country's buildings are in the package, only the examples' squares (under 1 MB).
+   An area comes as one small file, by one press on the map (*Buildings for this area*: round this recording, or the rectangle on the screen), from Overture, which covers the world.
+   It says before the press how big it is, that it comes from the internet, and that the server learns which area was asked for. Never by itself. Kept on this computer, works offline from then on; the same file can be carried to a computer without internet (*My maps*) or made there by the tool. A long way or a large area: cut to what lies near the track, with a limit that is said.
+   Measured in at least six unlike places (a dense European city, a North American suburb, an East Asian city, an African or South American town, farm land, a coast): what share has a height, the file's size, the time to fetch.
+3. An off switch, kept with the other choices of the map; the line says how many heights are not known.
+4. **No clearance to a building, in numbers or in words,** unless the six places show somewhere that heights are really known; then only for a building whose own height is recorded, as a decision of its own. A site file with heights can already give one. Row 2 (masts, lines) waits for a source with heights: a mast drawn at a guessed height is the invented thing this plan refuses.
+5. A check with a graphics card (the owner's computer), and the whole suite.
+
+## M7. A world by rules, wholly offline (the owner, 2027-01-01: *support an app that is entirely offline, and propose generic rules*)
+This comes BEFORE M6 and does not need it. M6's press for an area is an addition for who has the internet. "Nothing invented" of M6 is replaced by: **what is invented is drawn as a landscape, says so, keeps off the track, and is never measured.**
+
+**No data is added.** What is known everywhere already (in the package): heights, shore, lakes, rivers, main roads, outlines of towns, trees / dryness / ice / red desert every 5 km. The rules read only these, by the place's own coordinates: the same place looks the same every time, on every computer.
+
+| What | The rule |
+|---|---|
+| Bridges | a known road over a known river or inlet: a deck and piers. The crossing is real, its shape is not |
+| Towns | only inside a known outline; denser and taller to the middle, by the town's size; blocks along the known roads, then the quarter's own grid (the one `natural.py` draws, so that roofs stand on their blocks); no house on water, on a road or on a steep slope |
+| Roofs | flat where dry, pitched where wet or snowy; pale local tones, never a track's or a finding's hue |
+| Trees | as many as the cover says; palm / broad leaf / conifer by latitude, height and dryness; none above their line, in a desert, on a road; rows at fields and rivers |
+| Ground | rock on steep slopes, sand, snow above its line, fields on flat wet land, wet sand at a shore |
+| Far away | plain colour, as now: nothing stands beyond some 2 km |
+
+**What keeps it honest and the flight first:**
+1. It is the *Landscape* choice (*Map*), one press, remembered; the calm ground stays what opens. The line *Illustrated ground: houses, trees are not real* is always on the picture, also a saved one and a report's.
+2. Nothing invented stands within 30 m sideways of a track, and nothing within 150 m is higher than half the track's height above the ground there; over a takeoff, a landing and a drive the ground is clear. So no picture can show a hit or a near miss that did not happen.
+3. No number, finding, height above the ground or report reads an invented thing.
+4. Where real buildings are on this computer (M6), they replace the invented ones of that place, and the line says which is which.
+
+**The budget, before the build:** 0 MB more in the package; 60 MB in the page; 20,000 things; the calm map not touched at all (first picture, memory); in the landscape the first picture as today and the things within 2 s after it; pictures a second in the light mode at least 80 % of today's there; nothing asked of the network.
+**What can stop it:** in the pictures of eight unlike places (a dense city, a small town, a desert, a wet forest, high mountains, farm land, a coast, snow) it looks like a toy or hides the flight: then only the bridges, the trees and the ground stay.
+

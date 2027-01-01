@@ -25,13 +25,14 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
 | `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal (a fresh one); Adi: *fix two, then merge* | whole check green (53100712950); row 16 holds on Adi's own seeds, without margin. Being mended: a mode change in the jump's own sample was said to come after it; *why did the mode change* was refused; bursts of changes 1.7 - 2.5 % false. Then a whole check, merge |
-| `agent/map-stands` | what really stands there: buildings, masts, bridges, woods from real data (`MAP_2_0.md`, M6) | Tal (a fresh one) | the trial; it reports before it goes on |
+| `agent/map-rules` | **before map-stands:** a world by rules, wholly offline, anywhere: bridges, towns, trees, ground (`MAP_2_0.md`, M7) | Tal (a fresh one) | being built; starts from map-stands' drawing code |
+| `agent/map-stands` | real buildings and woods on the offline map (`MAP_2_0.md`, M6, *The trial*) | nobody now; a fresh Tal | the trial is done and good to look at; missed: the side view in a city. **The owner: general, for any place in the world, not Israel**: an area's file by one press, nothing of one country in the package. Go on by the five conditions written there. 00f04938d |
 
 2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
 4. **The map, M3 - M5** (`MAP_2_0.md`): a track that hides says so; the largest gap from far; labels off the panels.
 5. **Or's opinion** at the end of round 1; then **stage 3**, the personas (`sv-personas` is written from the first real run), then round 2 (`sv-round`).
-On the manager's list: the sentence over a recording says nothing when its answer failed (`LookLine` in RunAnswerBar.tsx swallows it); a signal changed on the screen is still measured against the good runs by its file: the screen should say so; a heading over north in a requirement that *follows* says "strays by 358 deg" (a mend was taken out: it let a fail pass; perhaps the checks file says that a signal is a heading); a new measure of the tests (`gh workflow run measure`; some 190 are not measured).
+On the manager's list: the offline map's fine heights and roads are in the package for Israel only: give any area the same by the same press as the buildings (`MAP_2_0.md`, M6); the sentence over a recording says nothing when its answer failed (`LookLine` in RunAnswerBar.tsx swallows it); a signal changed on the screen is still measured against the good runs by its file: the screen should say so; a heading over north in a requirement that *follows* says "strays by 358 deg" (a mend was taken out: it let a fail pass; perhaps the checks file says that a signal is a heading); a new measure of the tests (`gh workflow run measure`; some 190 are not measured).
 First thing in a new session: skill `sv-company`; `nproc`.
 
 ## The other branches
