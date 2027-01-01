@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 W: Dict[str, Dict[str, Any]] = {
     "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally{less}, at {t}.",
            "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)", "scatter": " (about ±{n} m of it is {ref} itself)",
-           "alone": "one sample of {of} stands alone, {d} m off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} m off, at {t}",
+           "alone": "one sample of {of} stands alone, {d} off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} off, at {t}",
            "truths": "Compared each with the true path of its own vehicle ({ref}).", "ones": "Compared each with the GNSS of its own vehicle ({ref}) - not the truth: it has an error of its own.",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
@@ -31,7 +31,7 @@ W: Dict[str, Dict[str, Any]] = {
            "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
     "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}{less}, ב{t}.",
            "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)", "scatter": " (בערך ±{n} מ׳ מזה הם של {ref} עצמו)",
-           "alone": "דגימה אחת של {of} עומדת לבדה, {d} מ׳ משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} מ׳ משם, ב{t}",
+           "alone": "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}",
            "truths": "כל אחד בהשוואה למסלול האמיתי של הכלי שלו ({ref}).", "ones": "כל אחד בהשוואה ל־GNSS של הכלי שלו ({ref}) - לא האמת: יש לו שגיאה משלו.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
@@ -90,15 +90,17 @@ def own_of(n: Dict[str, Any], a: Dict[str, Any]) -> Dict[str, Any]:
     return {"ref": n["of"], "gnss": n["gnss"], "noise": n["noise"]} if n.get("of") else {k: a.get(k) for k in ("ref", "gnss", "noise")}
 
 
-def alone(far: Any, lang: str) -> List[str]:
-    """The samples that stand off their track by themselves (svcore/wild.py), a clause for each track that has them: the map, the line over it and the report
-    say them so (the page's own words: gap.ts)."""
+def alone(far: Any, lang: str, size: Any = None, at: Any = None) -> List[str]:
+    """The samples that stand off their track by themselves (svcore/wild.py), a clause for each track that has them: the line over the map, the report and its
+    map say them so (the page's own words: gap.ts). `size`, `at`: how a length and a moment are written there."""
     w = W.get(lang, W["en"])
+    size = size or (lambda v: _m(v) + (" מ׳" if lang == "he" else " m"))
+    at = at or (lambda t: _at(t, lang))
     out = []
     for who in dict.fromkeys(q["of"] for q in far or []):
         mine = [q for q in far if q["of"] == who]
         n = sum(q["n"] for q in mine)
-        out.append(w["alone" if n == 1 else "alone_n"].format(n=n, of=_iso(who), d=_m(mine[0]["d"]), t=_at(mine[0]["t"], lang)))
+        out.append(w["alone" if n == 1 else "alone_n"].format(n=n, of=_iso(who), d=size(mine[0]["d"]), t=at(mine[0]["t"])))
     return out
 
 

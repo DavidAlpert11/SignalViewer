@@ -1,0 +1,544 @@
+{
+ "names": {
+  "a": "ins",
+  "b": "6dof",
+  "c": "ekf 2"
+ },
+ "cases": {
+  "one": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳"
+  },
+  "sideways": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 3.2,
+     "t": 9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": false,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 3.2 m sideways from 6dof, at 9 s",
+   "he": "הפער הגדול ביותר: ins 3.2 מ׳ הצידה מ־6dof, ב־9 שנ׳"
+  },
+  "small": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 0.5372,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 0.54 m from 6dof, at 199.9 s",
+   "he": "הפער הגדול ביותר: ins 0.54 מ׳ מ־6dof, ב־199.9 שנ׳"
+  },
+  "far": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 2540,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 2.54 km from 6dof, at 199.9 s",
+   "he": "הפער הגדול ביותר: ins 2.54 ק״מ מ־6dof, ב־199.9 שנ׳"
+  },
+  "two": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    },
+    {
+     "id": "c",
+     "of": "b",
+     "d": 10.31,
+     "t": 117,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s · ekf 2 10.3 m from 6dof, at 117 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳ · ekf 2 10.3 מ׳ מ־6dof, ב־117 שנ׳"
+  },
+  "three": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    },
+    {
+     "id": "c",
+     "of": "b",
+     "d": 10,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    },
+    {
+     "id": "c",
+     "of": "b",
+     "d": 9,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; 2 more",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; ועוד 2"
+  },
+  "height": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": {
+      "max": -40.2,
+      "t": 90,
+      "all": null
+     }
+    }
+   ],
+   "en": "Largest gap: ins 40.2 m lower than 6dof, at 90 s (sideways 25.9 m)",
+   "he": "הפער הגדול ביותר: ins 40.2 מ׳ מתחת ל־6dof, ב־90 שנ׳ (הצידה 25.9 מ׳)"
+  },
+  "height all along": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": {
+      "max": 22,
+      "t": 90,
+      "all": 20.06
+     }
+    }
+   ],
+   "en": "ins 20.1 m higher than 6dof all along; the largest gap sideways 25.9 m, at 199.9 s",
+   "he": "ins 20.1 מ׳ מעל 6dof לאורך כל הדרך; הפער הגדול ביותר הצידה 25.9 מ׳, ב־199.9 שנ׳"
+  },
+  "others": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": null,
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m sideways from the other solutions, at 199.9 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ הצידה משאר הפתרונות, ב־199.9 שנ׳"
+  },
+  "wild": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [
+      {
+       "of": "a",
+       "d": 812.4,
+       "t": 110,
+       "n": 1
+      },
+      {
+       "of": "b",
+       "d": 300,
+       "t": 12.25,
+       "n": 2
+      },
+      {
+       "of": "b",
+       "d": 40.04,
+       "t": 13,
+       "n": 1
+      }
+     ],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; one sample of ins stands alone, 812 m off, at 110 s; 3 samples of 6dof stand alone, up to 300 m off, at 12.25 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; דגימה אחת של ins עומדת לבדה, 812 מ׳ משם, ב־110 שנ׳; 3 דגימות של 6dof עומדות לבדן, עד 300 מ׳ משם, ב־12.25 שנ׳"
+  },
+  "late": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": {
+      "s": 2.51,
+      "left": 3.04
+     },
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; 3.04 m if its clock is 2.5 s late",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; 3.04 מ׳ אם השעון שלו מאחר ב־2.5 שנ׳"
+  },
+  "early": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": {
+      "s": -0.4,
+      "left": 0.3
+     },
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; 0.3 m if its clock is 0.4 s early",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; 0.3 מ׳ אם השעון שלו מקדים ב־0.4 שנ׳"
+  },
+  "shared": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": 0.402,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; in the 40 % of its time the two share",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; ב־40% מהזמן שלו שבו יש את שניהם"
+  },
+  "sparse": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": 0.1,
+     "sparse": true,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; where 6dof has samples close enough: 10 % of the time",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; היכן שהדגימות של 6dof צפופות מספיק: 10% מהזמן"
+  },
+  "receiver": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": 4.21,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; ±4.21 m of it is 6dof itself",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; ±4.21 מ׳ מזה הם של 6dof עצמו"
+  },
+  "receiver, little of it": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": 1,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳"
+  },
+  "its delay": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.25,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; its delay of 0.25 s taken out",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; אחרי הורדת האיחור שלו, 0.25 שנ׳"
+  },
+  "a clock": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 1772359200.5,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m from 6dof, at 10:00:00.5",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־10:00:00.5"
+  },
+  "all of it": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.1,
+     "scatter": null,
+     "far": [
+      {
+       "of": "a",
+       "d": 812.4,
+       "t": 110,
+       "n": 1
+      }
+     ],
+     "shift": null,
+     "shared": 0.5,
+     "sparse": false,
+     "upright": false,
+     "height": null
+    },
+    {
+     "id": "c",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [
+      {
+       "of": "b",
+       "d": 300,
+       "t": 12.25,
+       "n": 2
+      },
+      {
+       "of": "b",
+       "d": 40.04,
+       "t": 13,
+       "n": 1
+      }
+     ],
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 25.9 m sideways from 6dof, at 199.9 s; one sample of ins stands alone, 812 m off, at 110 s; in the 50 % of its time the two share; its delay of 0.1 s taken out · ekf 2 25.9 m from 6dof, at 199.9 s; 3 samples of 6dof stand alone, up to 300 m off, at 12.25 s",
+   "he": "הפער הגדול ביותר: ins 25.9 מ׳ הצידה מ־6dof, ב־199.9 שנ׳; דגימה אחת של ins עומדת לבדה, 812 מ׳ משם, ב־110 שנ׳; ב־50% מהזמן שלו שבו יש את שניהם; אחרי הורדת האיחור שלו, 0.1 שנ׳ · ekf 2 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; 3 דגימות של 6dof עומדות לבדן, עד 300 מ׳ משם, ב־12.25 שנ׳"
+  }
+ }
+}

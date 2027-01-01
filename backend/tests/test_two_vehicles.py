@@ -90,3 +90,57 @@ def test_solutions_alone_too(tmp_path):
     b[1][700] += 900 / M
     g = rf.together([({"name": "a"}, tr(0)), ({"name": "b"}, b)])
     assert g["max"] < 4 and [(f["of"], round(f["d"])) for f in g["far"]] == [("b", 898)]
+
+
+EXAMPLE = __import__("os").path.join(__import__("os").path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")
+
+
+def _example():
+    st = Store()
+    st.open_file(EXAMPLE)
+    rid = list(st.runs)[0]
+    return st, rid, [{"id": o["name"], "name": o["name"], "run": rid, "cls": o["cls"], "kind": "aircraft", "color": "#1F6FC5", **{k: o["picks"][k]["id"] for k in ("lat", "lon", "alt")}}
+                     for o in detect_objects(st, [rid]) if o.get("cls") in ("truth", "navigation")]
+
+
+def test_the_route_says_the_gaps_and_where_there_was_no_receiver(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.routes import heights
+    st, rid, objs = _example()
+    monkeypatch.setattr(heights, "store", st)
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        ask = lambda **k: c.post("/api/track_gaps", json={"objects": objs, "reference": "6dof", "compared": "ins", **k})       # noqa: E731
+        r = ask().json()
+        assert [(g["id"], g["of"], round(g["d"], 1), round(g["t"], 1)) for g in r["gaps"]] == [("ins", "6dof", 25.8, 199.9), ("ekf", "6dof", 10.3, 117.0)]
+        assert set(r["lost"]) == {"ins", "ekf"} and [[round(v, 1) for v in s] for s in r["lost"]["ins"]] == [[59.9, 64.0]]
+        assert ask(objects=objs[:1]).json() == {"gaps": [], "lost": {}}                # one track: nothing
+        assert ask(objects=[{**objs[0], "lat": "gone/x", "run": "gone"}, objs[1]]).status_code == 200      # (its file was closed meanwhile)
+
+
+def test_the_reports_map_says_it_in_the_maps_words():
+    from app import scene3d
+    st, rid, objs = _example()
+    for lang, said in (("en", "Largest gap: ins 25.8 m from 6dof, at 199.9 s · ekf 10.3 m from 6dof, at 117 s"), ("he", "הפער הגדול ביותר: ins 25.8 מ׳ מ־6dof, ב־199.9 שנ׳")):
+        sd = scene3d.scene_data(st, {"lang": lang, "scene": {"objects": objs, "primary": "6dof", "secondary": "ins"}, "geo": {}})
+        assert __import__("gap_words").plain(sd["gap"]["text"]).startswith(said) and sd["gap"]["t"] == pytest.approx(199.9)
+        by = {o["name"]: o for o in sd["objects"]}
+        assert [q["text"] for q in sd["said"] if q["kind"] == "lost"] == [["no GNSS, 4 s" if lang == "en" else "בלי GNSS, 4 שנ׳"]]
+        assert by["ins"]["lost"] and not by["6dof"]["lost"]
+        a, b = (np.array([np.interp(199.9, by[n]["t"], by[n][k]) for k in "en"]) for n in ("6dof", "ins"))
+        assert np.hypot(*(a - b)) == pytest.approx(25.8, abs=0.3) and np.hypot(*(b - sd["gap"]["at"][:2])) < 0.3
+        page = scene3d.build_html(sd, lang=lang, fallback_png=b"\x89PNG")
+        assert '"gap":{"text":' in page or '"gap": {"text"' in page
+    alone = scene3d.scene_data(st, {"scene": {"objects": objs[:1]}, "geo": {}})
+    assert alone["gap"] is None
+
+
+def test_a_reference_too_sparse_is_said_as_that(tmp_path):
+    from svcore import track_gap
+    t = np.r_[np.linspace(0, 20, 400), np.linspace(21, 200, 100)]
+    way = lambda t, off=0.0: [t, 32 + (300 * np.sin(t / 20) + off) / M, 35 + 300 * np.cos(t / 20) / M]      # noqa: E731
+    q = track_gap.gaps({"obj": {"name": "r"}, "track": way(t), "kind": "truth", "why": None}, [({"name": "n"}, way(np.arange(0, 200, 0.1), 3.0))])[0]
+    assert q["sparse"] and q["shared"] == pytest.approx(0.1, abs=0.02)
+    half = track_gap.gaps({"obj": {"name": "r"}, "track": way(np.arange(0, 100, 0.1)), "kind": "truth", "why": None}, [({"name": "n"}, way(np.arange(0, 200, 0.1), 3.0))])[0]
+    assert not half["sparse"] and half["shared"] == pytest.approx(0.5, abs=0.02)

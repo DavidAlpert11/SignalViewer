@@ -358,6 +358,8 @@ export interface GapRequest {
 export interface GapsAnswer {
   /** of each solution, the farthest first */
   gaps: TrackGap[];
+  /** by solution: from when to when it went on with no receiver, as the recording says */
+  lost: Record<string, number[][]>;
 }
 
 export interface GroundAt {
@@ -850,6 +852,8 @@ export interface TrackGap {
   shift: ClockShift | null;
   /** 0 - 1, how much of its time the two share; null: nearly all */
   shared: number | null;
+  /** ... for the reference's samples being too far apart in the rest */
+  sparse: boolean;
   /** the two heights are above one zero and were compared too */
   upright: boolean;
   /** where it is the larger gap, and the two heights are above one zero */

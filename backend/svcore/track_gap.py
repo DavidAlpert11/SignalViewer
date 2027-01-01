@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import reference as rf
-from svcore.holes import longest_step
+from svcore.holes import holes, inside, longest_step
 from svcore.wild import cleaned, metres_of, wild
 
 Track = List[np.ndarray]                                 # [t, lat, lon]
@@ -57,16 +57,18 @@ def _shift(a: Track, tr: Track, lag: float) -> Optional[Dict[str, float]]:
     return {"s": s, "left": left} if left <= LEFT * size and fixed > max(1.5 * left, LEFT * size) else None
 
 
-def _shared(a: Track, tr: Track) -> float:
-    """How much of the solution's time (its own holes are no time of it) the two have a place in."""
+def _shared(a: Track, tr: Track) -> Tuple[float, bool]:
+    """How much of the solution's time (its own holes are no time of it) its distance can be read at, and whether what is missing is for the reference's
+    samples being too far apart - not for its being away."""
     t = tr[0]
     if len(t) < 2:
-        return 1.0
+        return 1.0, False
     step = np.diff(t)
     step = np.where(step <= longest_step(t), step, 0.0)
-    both = np.isin(t, rf.apart(a, tr)[0])
     all_ = float(step.sum())
-    return float(step[both[:-1] & both[1:]].sum() / all_) if all_ > 0 else 1.0
+    share = lambda on: float(step[on[:-1] & on[1:]].sum() / all_) if all_ > 0 else 1.0                    # noqa: E731
+    read = share(np.isin(t, rf.apart(a, tr)[0]))
+    return read, share((t >= a[0][0]) & (t <= a[0][-1]) & ~inside(holes(a[0]), t)) > read + 0.1
 
 
 def _height(a: Heights, b: Heights, both: np.ndarray, lag: float, receiver: bool = False) -> Optional[Dict[str, Any]]:
@@ -99,7 +101,7 @@ def _height(a: Heights, b: Heights, both: np.ndarray, lag: float, receiver: bool
 
 def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optional[Dict[str, Heights]] = None) -> List[Dict[str, Any]]:
     """`ref`: reference.choose's; `heights`: by name, only of those above one known zero (the reference's with them). Of each solution, the farthest first:
-    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones farther out than the gap], shift, shared (None: nearly all), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
+    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones farther out than the gap], shift, shared (None: nearly all), sparse (for the reference's samples being far apart), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
     a = ref["track"]
     if a is None:
         return []
@@ -115,7 +117,7 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
             h = _height(heights[names[0]], heights[names[1]], rf.apart(clean, mine, lag)[0], lag, ref["kind"] != "truth")
             seen = h is not None
             h = h if h and abs(h["max"]) > n["max"] else None
-        part = _shared(clean, mine)
+        part, sparse = _shared(clean, mine)
         out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"],
-                    "shift": _shift(clean, mine, lag), "shared": part if part < SHARED else None, "upright": seen, "height": h})
+                    "shift": _shift(clean, mine, lag), "shared": part if part < SHARED else None, "sparse": sparse and part < SHARED, "upright": seen, "height": h})
     return sorted(out, key=lambda q: -q["d"])

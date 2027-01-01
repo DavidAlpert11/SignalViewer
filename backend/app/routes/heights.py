@@ -140,16 +140,19 @@ class TrackGap(BaseModel):
     far: List[WildPlace] = Field(description="farther out, in a sample or two alone")
     shift: Optional[ClockShift]
     shared: Optional[float] = Field(description="0 - 1, how much of its time the two share; null: nearly all")
+    sparse: bool = Field(description="... for the reference's samples being too far apart in the rest")
     upright: bool = Field(description="the two heights are above one zero and were compared too")
     height: Optional[HeightGap] = Field(description="where it is the larger gap, and the two heights are above one zero")
 
 
 class GapsAnswer(BaseModel):
     gaps: List[TrackGap] = Field(description="of each solution, the farthest first")
+    lost: Dict[str, List[List[float]]] = Field(description="by solution: from when to when it went on with no receiver, as the recording says")
 
 
 def _gaps_of(req: GapRequest) -> Dict[str, Any]:
-    return {"gaps": gap_seen.seen(store, [{**o.model_dump(), "paper": req.paper} for o in req.objects], req.reference, req.compared)}
+    objs = [{**o.model_dump(), "paper": req.paper} for o in req.objects]
+    return {"gaps": gap_seen.seen(store, objs, req.reference, req.compared) if len(objs) > 1 else [], "lost": gap_seen.lost(store, objs)}
 
 
 @router.post("/api/track_gaps", response_model=GapsAnswer)

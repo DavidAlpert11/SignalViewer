@@ -1,0 +1,93 @@
+"""The largest gap between navigation and truth, from the first look at the whole track (MAP M4, 2027-01-01: at that zoom a gap of 6 m is under a pixel).
+
+    python -m pytest tests/e2e/test_map_gap.py -q
+"""
+import os
+import re
+import shutil
+import time
+
+import numpy as np
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from conftest import until  # noqa: E402
+from test_features import MAP_LABELS, S, camera_rests, env, open_files, pg, set_language  # noqa: E402,F401
+from test_open_drawn import EX, _drawn  # noqa: E402
+
+GAP = ".ground-note .strong"
+WORDS = "(document.querySelector('.ground-note')?.textContent.replace(/[\\u2066-\\u2069]/g, '') ?? '')"
+OVER = """(() => { const a = document.querySelector('.ground-note').getBoundingClientRect(), box = [...document.querySelectorAll('.map-dock > *, .globe3d-credits a')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+  return { rows: a.height, over: box.filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).length }; })()"""
+
+
+def _two(path):
+    """Two vehicles 2 km apart in one recording: lead.nav 30 m off its truth, wing.nav 4 m off its own."""
+    t, M = np.arange(0, 300, 0.5), 111_194.93
+    n, e, c = 300 * np.sin(t / 20), 300 * np.cos(t / 20), {"Time": t}
+    for k, (who, size) in enumerate((("lead", 30.0), ("wing", 4.0))):
+        for kind, off in (("truth", 0), ("nav", size * np.exp(-((t - 150 - 40 * k) / 12) ** 2))):
+            c.update({f"{who}.{kind}.lat [deg]": 32 + (n + 2000 * k + off) / M, f"{who}.{kind}.lon [deg]": 35 + e / M, f"{who}.{kind}.alt [m]": 300 + 0 * t})
+    np.savetxt(path, np.c_[tuple(c.values())], delimiter=",", header=",".join(c), comments="", fmt="%.9f")
+
+
+def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
+    shutil.copy(EX, os.path.join(pg.env["data"], "flown.csv"))
+    _drawn(pg, "full")
+    open_files(pg, "flown.csv", clear=False)
+    until(pg, 120000, said=f"{WORDS}.startsWith('Largest gap: ins 25.8 m from 6dof, at 199.9 s')", other=f"{WORDS}.includes('ekf 10.3 m from 6dof, at 117 s')")
+    # the number of the run's own line, which is the report's
+    until(pg, 60000, run="Object.values(window.__sv.state().chainOf)[0]?.res.answer?.nav.length === 2")
+    n = S(pg, "Object.values(s.chainOf)[0].res.answer.nav[0]")
+    assert (n["name"], round(n["max"], 1), round(n["t"], 1)) == ("ins", 25.8, 199.9)
+    # where the solutions went on with no receiver, as the recording says: once in words, on both tracks
+    until(pg, 30000, lost=f"{MAP_LABELS}.filter((x) => x.includes('no GNSS')).length === 1")
+
+    camera_rests(pg)
+    pg.locator(GAP).first.click()
+    until(pg, 20000, time="Math.abs(window.__sv.state().cursor.t1 - 199.9) < 0.06 && window.__sv.state().cursor.on")
+    camera_rests(pg)
+    apart = pg.evaluate("""(() => { const { widget: w, Cesium: C } = window.__svGlobe, at = []; for (let i = 0; i < w.scene.primitives.length; i++) { const m = w.scene.primitives.get(i);
+      if (m instanceof C.Model && m.show && m.ready) { const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, C.Matrix4.getTranslation(m.modelMatrix, new C.Cartesian3())); if (s) at.push([m.id, s.x, s.y]); } }
+      const o = window.__sv.state().ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d').objects, by = (n) => at.find((a) => a[0] === o.find((x) => x.name === n).id);
+      const a = by('6dof'), b = by('ins'), q = w.canvas; return [Math.hypot(a[1] - b[1], a[2] - b[2]), a[1] > 0 && b[1] > 0 && a[1] < q.clientWidth && b[1] < q.clientWidth && a[2] > 0 && b[2] > 0 && a[2] < q.clientHeight && b[2] < q.clientHeight]; })()""")
+    assert apart[0] > 30 and apart[1], apart                                       # the two are seen apart, both in the picture
+
+    # a narrow map: one row, clear of the boxes; what does not fit is counted, and a key opens it
+    pg.set_viewport_size({"width": 900, "height": 600})
+    for lang, first, more in (("en", "Largest gap: ins 25.8 m from 6dof", "more notes about this map"), ("he", "הפער הגדול ביותר: ins 25.8 מ׳ מ־6dof", "הערות על המפה הזאת")):
+        set_language(pg, lang)
+        until(pg, 30000, said=f"{WORDS}.startsWith({first!r})", one_row=f"{OVER}.rows <= 26 && {OVER}.over === 0", counted="/^\\+\\d$/.test(document.querySelector('.note-more')?.textContent)")
+        b = pg.locator(".note-more")
+        n, box = int(b.inner_text()[1:]), b.bounding_box()
+        assert more in b.get_attribute("aria-label") and str(n) in b.get_attribute("aria-label") and min(box["width"], box["height"]) >= 24
+        b.focus(); pg.keyboard.press("Enter")
+        assert pg.locator(".ground-more li").count() == n and b.get_attribute("aria-expanded") == "true"
+        pg.keyboard.press("Escape")
+        assert pg.locator(".ground-more").count() == 0
+    set_language(pg, "en")
+    pg.set_viewport_size({"width": 1440, "height": 900})
+
+    # another reference: what was said of the old pair is not said while the answer is on its way
+    until(pg, 30000, back=f"{WORDS}.startsWith('Largest gap: ins 25.8')")
+    pg.route("**/api/track_gaps", lambda r: (time.sleep(1.5), r.continue_())[1])
+    pg.evaluate("""(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('.ground-note .strong')?.textContent ?? '')).observe(document.querySelector('.globe3d'), { subtree: true, childList: true, characterData: true });
+      const s = window.__sv.state(); s.commit((ws) => { const p = ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d'); p.objects = p.objects.filter((o) => o.name !== 'ins'); return ws; }); })()""")
+    until(pg, 30000, other=f"{WORDS}.startsWith('Largest gap: ekf 10.3 m from 6dof, at 117 s')")
+    assert not [x for x in pg.evaluate("window.__said") if "ins" in x]
+    pg.unroute("**/api/track_gaps")
+    # a picture for others has no distances; one track alone has no line
+    pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d').clean = true; return ws; })")
+    until(pg, 20000, clean=f"!{WORDS}.includes('gap')")
+    pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d'); delete p.clean; p.objects = p.objects.filter((o) => o.name !== 'ekf'); return ws; })")
+    pg.wait_for_timeout(1500)
+    assert "gap" not in pg.evaluate(WORDS)
+
+
+def test_two_vehicles_in_one_recording_each_with_its_own_truth(pg):
+    _two(os.path.join(pg.env["data"], "pair.csv"))
+    _drawn(pg, "full")
+    open_files(pg, "pair.csv", clear=False)
+    until(pg, 120000, lead=f"{WORDS}.startsWith('Largest gap: lead.nav 29.') || {WORDS}.startsWith('Largest gap: lead.nav 30')", wing=f"/wing.nav (4|3.99) m from wing.truth/.test({WORDS})")
+    head = pg.locator(".run-answer").inner_text()
+    assert not re.search(r"\b(19|20)\d\d(\.\d)? m\b", head) and "wing.truth" in head, head

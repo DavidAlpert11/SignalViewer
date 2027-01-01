@@ -373,7 +373,7 @@ export interface Compared { ref: string | null; kind: "truth" | "precise" | "gns
 /** WA-6: what a run came to (backend/svcore/chain_answer.py) - the end's and the waypoint's words are runAnswer.ts's */
 export interface RunAnswer extends Compared {
   end: { d: number; t: number; closing: boolean; rate: number } | null;
-  nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
+  nav: { name: string; /** what it is compared with, where it is of another vehicle than `ref` */ of?: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
   gnss: { name: string; m: number; lag: number } | null;
   /** the solutions against each other (backend/svcore/reference.py `together`) */
   together?: { n: number; names: string[]; max: number; t: number; stands: boolean; odd: string | null; pair: [string, string] } | null;
@@ -1055,7 +1055,7 @@ export const api = {
   /** M1: is each track off the ground, the reference's highest point, where two cross seen from above (app/heights_seen.py) */
   trackHeights: (body: HeightsRequest) => call<TrackHeights>("/api/track_heights", body),
   /** M4: the largest gap between the map's solutions and what they are compared with (app/gap_seen.py) */
-  trackGaps: (body: GapRequest) => call<Answers["POST /api/track_gaps"]>("/api/track_gaps", body).then((r) => r.gaps),
+  trackGaps: (body: GapRequest) => call<Answers["POST /api/track_gaps"]>("/api/track_gaps", body),
   groundAt: (lat: number, lon: number) => call<Answers["GET /api/ground"]>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>

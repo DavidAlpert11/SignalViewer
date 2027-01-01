@@ -12,6 +12,7 @@ import { sunInEast, sunMoment } from "../../sun";
 import { indexSpan } from "../chartUtil";
 import { heightAt, isCoarse, MODEL_PX, MODEL_PX_NEAR, ratesAt, turnParts, type C, type ObjState, type Readout, type Track3 } from "../globe3dParts";
 import { hideNear, placeCamera } from "./follow";
+import { showLost } from "./lost";
 import { sizeRings } from "./sizes";
 import type { Drawn, GlobeParts, GlobeView } from "./view";
 
@@ -58,6 +59,7 @@ export function placeMoment(v: MomentView) {
 
 /** The part of its track that is shown, the rest faint behind it when asked. */
 function showTrack({ cz, span, ghost }: Now, { o, tr, d }: One) {
+  showLost(d, span);
   if (d.runs) {
     // a coloured track: each stretch cut to the part shown, its faint copy behind when asked
     let j0 = 0, j1 = d.idx.length;
