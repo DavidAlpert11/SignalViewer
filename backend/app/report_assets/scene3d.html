@@ -693,6 +693,10 @@ if (!webgl()) {
   const taken = [];
   const free = (x, y, text) => { const w = text.length * 6.2 + 10; for (const dy of [0, -14, 14, -28, 28, 42]) { const b = [x + 8, y + dy, x + 8 + w, y + dy + 13];
       if (!taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { taken.push(b); return dy; } } return null; };
+  // words with a ground of their own: over their point, else under it or beside - clear of the names and of each other
+  const stand = (x, y, rows) => { const w = Math.max(...rows.map((r) => r.length)) * 6.4 + 14, h = rows.length * 15 + 6, spots = [-1, 1].flatMap((v) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side * (w / 2 + 14), v * (h / 2 + 9 + k * (h + 4))])));
+    const box = ([dx, dy]) => [x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2], hit = (b) => b[0] < 0 || b[1] < 0 || b[2] > labels.clientWidth || taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+    const at = spots.find((q) => !hit(box(q))) || spots[0]; taken.push(box(at)); return at; };
   let evOn = true, nEv = 0;
   const EVC = { error: "#e5534b", warning: "#f2a93b", mode: "#4f8cff" }, AIMC = { target: "◎", impact: "✕", waypoint: "◆", command: "●" };
   const hasEv = objs.some((ob) => (ob.o.events || []).length), hasArr = objs.some((ob) => ob.o.vec);
@@ -752,10 +756,7 @@ if (!webgl()) {
     if (!follows()) for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind !== "peak" && !above || who >= 0 && lg.hidden(who)) continue;
       const s = toScreen(q.e, q.u * ex, -q.n); if (s[2] >= 1) continue;
       put("highm", s[0], s[1]).style.borderColor = q.color; 
-      // over its point, else under it or beside: clear of the names and of each other
-      const w = Math.max(...q.text.map((x) => x.length)) * 6.4 + 14, h = q.text.length * 15 + 6, spots = [-1, 1].flatMap((v) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side * (w / 2 + 14), v * (h / 2 + 9 + k * (h + 4))])));
-      const box = ([dx, dy]) => [s[0] + dx - w / 2, s[1] + dy - h / 2, s[0] + dx + w / 2, s[1] + dy + h / 2], hit = (b) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
-      const at = spots.find((p) => !hit(box(p))) || spots[0]; taken.push(box(at));
+      const at = stand(s[0], s[1], q.text);
       put("high", s[0] + at[0], s[1] + at[1], q.text.join("\n")).dir = document.documentElement.dir; }
     objs.forEach((ob, i) => {
       const o = ob.o, shown = !lg.hidden(i);
@@ -771,7 +772,7 @@ if (!webgl()) {
       if (shown && evOn && o.end && t >= o.end.t - 0.05) {
         const s2 = toScreen(...posAt(o, o.end.t));
         if (s2[2] < 1) { put("endm " + o.end.kind, s2[0], s2[1]);
-          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? upAt(o, o.end) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
+          const said = o.end.kind === "air" ? upAt(o, o.end) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v), at = stand(s2[0], s2[1], [said]); put("aimn done miss", s2[0] + at[0], s2[1] + at[1], said); }
       }
       if (!o.aim) return;
       if (ob.aimMesh) ob.aimMesh.visible = false;

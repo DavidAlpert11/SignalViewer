@@ -18,7 +18,18 @@ from test_map_calm import RELIEF, tools  # noqa: E402
 PLOT = "s.ws.tabs[0].plots[0]"
 CLOTH = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let n = 0; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
   if (p instanceof C.Primitive && p.show && p.appearance instanceof C.PerInstanceColorAppearance && p.allowPicking === false) n++; } return n; })()"""
-SAID = f"{MAP_LABELS}.filter((x) => /above the|more crossings/.test(x)).map((x) => x.replace(/[\\u2066-\\u2069\\u200e\\u200f]/g, ''))"
+SAID = f"{MAP_LABELS}.filter((x) => /above the|more crossings/.test(x) && !/ends here/.test(x)).map((x) => x.replace(/[\\u2066-\\u2069\\u200e\\u200f]/g, ''))"
+
+
+# how many pairs of the words with a ground of their own (how it ended, each point's tag, the heights) and the panels lie on each other
+OVER = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, me = w.canvas.getBoundingClientRect(), out = [];
+  for (let i = 0; i < w.scene.primitives.length; i++) { const c = w.scene.primitives.get(i); if (c instanceof C.LabelCollection) for (let k = 0; k < c.length; k++) { const l = c.get(k), t = l.text;
+    if (!l.show || !l.showBackground || !/ends here|above the|✓|✕/.test(t)) continue;
+    const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, l.position), rows = t.split('\\n'), W = Math.max(...rows.map((r) => r.length)) * 6, H = rows.length * 14;
+    if (s) out.push([t, s.x + l.pixelOffset.x - W / 2, s.y + l.pixelOffset.y - H / 2, W, H]); } }
+  for (const e of document.querySelectorAll('.map-bar, .map-dock > *')) { const r = e.getBoundingClientRect(); if (r.width) out.push(['panel', r.left - me.left, r.top - me.top, r.width, r.height]); }
+  const bad = []; out.forEach((a, i) => out.slice(i + 1).forEach((b) => { if ((a[0] !== 'panel' || b[0] !== 'panel') && a[1] < b[1] + b[3] && b[1] < a[1] + a[3] && a[2] < b[2] + b[4] && b[2] < a[2] + a[4]) bad.push([a[0], b[0]]); }));
+  return { words: out.filter((x) => x[0] !== 'panel').map((x) => x[0]), bad }; })()"""
 
 
 @pytest.fixture()
@@ -53,9 +64,12 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     card = pg.locator(".globe3d-readout").inner_text().replace("\n", " ")
     assert "Alt 120.0 m above the start" in card and "AGL" in card, card
 
+    pg.evaluate("window.__sv.setState((s) => ({ cursor: { ...s.cursor, on: false } }))")      # (the whole recording: how it ended is said)
+    until(pg, 30000, how_it_ended=f"{OVER}.words.some((x) => x.includes('ends here'))", apart=f"{OVER}.bad.length === 0")
+
     # from above: no curtain (it is seen end on), and who is the higher where the two cross - not the boat
     pg.locator(".g3-cam-above").click()
-    until(pg, 60000, no_curtain=f"{RELIEF}.length === 0 && {CLOTH} === 0", crossing=f"{SAID}.length === 2")
+    until(pg, 60000, no_curtain=f"{RELIEF}.length === 0 && {CLOTH} === 0", crossing=f"{SAID}.length === 2", apart=f"{OVER}.bad.length === 0")
     cross = next(x for x in pg.evaluate(SAID) if not x.startswith("Highest")).split("\n")
     assert [x.split(" · ")[0] for x in cross] == ["B", "A"] and cross[1].endswith("above the ground"), cross
     b, a = (int(re.search(r"· (\d+) m", x).group(1)) for x in cross)

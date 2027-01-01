@@ -120,12 +120,10 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
         : e.by === "message" ? translate(L, "endCrash", { x: (e.text ?? "").slice(0, 60) })
         : translate(L, "endImpact", { v: fmtNum(Math.round(Math.hypot(e.speed ?? 0, e.sink ?? 0)), L) });
       const said = tag(at, visualOrder(text), -30);
-      said.horizontalOrigin = cz.HorizontalOrigin.RIGHT;                 // (the vehicle's own name is on the other side)
-      said.pixelOffset = new cz.Cartesian2(14, -30);
       ends.current.push({ t: e.t, label: said, mark: marks.add({ id: `end-${id}`, position: at, image: `data:image/svg+xml;utf8,${encodeURIComponent(endSvg(e.kind))}`, width: e.kind === "impact" ? 34 : 24, height: e.kind === "impact" ? 34 : 24, eyeOffset: new cz.Cartesian3(0, 0, -5),
         disableDepthTestDistance: Number.POSITIVE_INFINITY }) });
     }
-    S.tags = [...tags.current.map((g) => g.label), ...ends.current.map((e) => e.label)];
+    S.tags = tags.current.map((g) => g.label); S.ends = ends.current.map((e) => e.label);      // (their places: names.ts)
     (window as unknown as { __svOutcomes?: unknown }).__svOutcomes = { tags: tags.current, ends: ends.current };   // for tests
     place(last.current);
     // the tags keep off each other as the camera and the time move; a missed one takes its place first
@@ -142,7 +140,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     });
     updateRef.current();
     w.scene.requestRender();
-    return () => { S.tags = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
+    return () => { S.tags = []; S.ends = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
       if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);

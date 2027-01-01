@@ -82,15 +82,16 @@ export function writtenBoxes(cz: C, w: Widget, labels: import("cesium").Label[])
     const p = l.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
     if (!p) return [];
     const { wide, high } = sizeOf(l.text);
-    return [{ x: p.x + l.pixelOffset.x - (l.horizontalOrigin === cz.HorizontalOrigin.RIGHT ? wide : wide / 2), y: p.y + l.pixelOffset.y - high / 2, w: wide, h: high }];
+    return [{ x: p.x + l.pixelOffset.x - wide / 2, y: p.y + l.pixelOffset.y - high / 2, w: wide, h: high }];
   });
 }
 const HEIGHTS: [number, number][] = [-1, 1].flatMap((up) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side, up * (k + 1)] as [number, number])));
 
-/** the heights written on the tracks (heights.ts): over their point, else beside or under it - clear of the names, of what became of the points
+/** how the recording ended (outcomes.ts) and the heights written on the tracks (heights.ts): over their point, else beside or under it - clear of the names, of what became of the points
  *  aimed at, and of the panels over the map; true: one moved */
 function placeHeights(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boolean {
-  if (!G.heights.length) return false;
+  const mine = [...G.ends, ...G.heights].filter((l) => l.show);      // (how it ended first: at the vehicle, where the most is written)
+  if (!mine.length) return false;
   const me = w.canvas.getBoundingClientRect(), taken = [...placed];
   for (const el of w.canvas.closest(".globe3d")?.querySelectorAll(".map-bar, .map-dock > *, .g3-mini, .g3-cam-hint, .ground-note") ?? []) {
     const r = el.getBoundingClientRect();
@@ -98,7 +99,7 @@ function placeHeights(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boo
   }
   taken.push(...writtenBoxes(cz, w, G.tags));
   let moved = false;
-  for (const l of G.heights) {
+  for (const l of mine) {
     const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
     if (!p) continue;
     const { wide, high } = sizeOf(l.text);

@@ -26,10 +26,10 @@ export interface GlobeParts { models: Map<string, import("cesium").Model>; lines
   ghosts: import("cesium").PointPrimitiveCollection | null;      // U6: each object at the time under the pointer
   drops: import("cesium").PolylineCollection | null; discs: import("cesium").PointPrimitiveCollection | null; recent: import("cesium").PolylineCollection | null; relief: import("cesium").PolylineCollection | null;   // P9, WA-7
   rings: import("cesium").PointPrimitiveCollection | null;       // N7: the primary and the secondary marked
-  /** words beside a mark, each to stand where nothing else is written (names.ts) */ notes: import("cesium").Label[]; /** heights written on the tracks (heights.ts), and what was written before them (outcomes.ts) */ heights: import("cesium").Label[]; tags: import("cesium").Label[];
+  /** words beside a mark, each to stand where nothing else is written (names.ts) */ notes: import("cesium").Label[]; /** heights written on the tracks (heights.ts), and what was written before them (outcomes.ts) */ heights: import("cesium").Label[]; ends: import("cesium").Label[]; tags: import("cesium").Label[];
   drawn: Map<string, Drawn>; fitted: boolean }
 export const noParts = (): GlobeParts => ({ models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null, events: null, eventLabels: null, placeLabels: null,
-  measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, notes: [], heights: [], tags: [], drawn: new Map(), fitted: false });
+  measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, notes: [], heights: [], ends: [], tags: [], drawn: new Map(), fitted: false });
 
 export type Seen = "angle" | "above" | "side";
 

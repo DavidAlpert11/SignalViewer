@@ -140,7 +140,7 @@ function useNamesOver({ cz, widgetRef, scene3, live, lightMode }: GlobeView, { b
       for (const d of scene3.current.drawn.values()) if (d.label) add(d.label, true);
       for (const c of [scene3.current.eventLabels, scene3.current.placeLabels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
       // ... and the heights and what became of each point, wherever they were moved to (names.ts)
-      out.push(...writtenBoxes(cz, w, [...scene3.current.heights, ...scene3.current.tags]));
+      out.push(...writtenBoxes(cz, w, [...scene3.current.heights, ...scene3.current.ends, ...scene3.current.tags]));
       return out;
     };
     const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken, ready: () => live.mapIn,
