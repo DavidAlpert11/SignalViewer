@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from fastapi.responses import Response
 
 from app.common import ABSENT, fail
+from app.objecttrack import altitude
 
 router = APIRouter()
 
@@ -340,7 +341,6 @@ class HeightProfile(BaseModel):
 @router.post("/api/profile", response_model=HeightProfile)
 async def height_profile(req: ProfileBody):
     from app.heightprofile import profile
-    from app.objecttrack import altitude
     from app.store import store
     from svcore.analysis import align_to
     try:
@@ -383,7 +383,6 @@ class TrackVectors(BaseModel):
 async def vectors(req: VectorsBody):
     """F6: two signals (north, east) as arrows along an object's track, on the track's own times."""
     from app.heightprofile import vectors_along
-    from app.objecttrack import altitude
     from app.store import store
     from svcore.analysis import align_to
     try:

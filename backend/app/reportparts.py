@@ -492,7 +492,7 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     scene, used = [], set()
     from app.sites import heights_drawn, heights_each
     high = heights_drawn(st, rid, ref["picks"]) if str(ref.get("runId") or rid) == rid else {"ref": "msl", "base": 0.0}
-    each = heights_each(st, rid, ordered, high["ref"])
+    each = heights_each(st, rid, ordered, str(high["ref"]))
     for c in ordered:
         pk = c["picks"]
         col = _CLS_COLOR.get(c.get("cls", "other"), _CLS_COLOR["other"])

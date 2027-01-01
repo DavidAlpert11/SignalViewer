@@ -4,6 +4,11 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
+
+from app.basemap import ground_at
+from app.heightprofile import heights_read, under_as_home
+from app.objecttrack import altitude
 from svcore import site as st_
 from svcore.objects import NAMES
 
@@ -72,7 +77,6 @@ def vehicle_drawn(store, rid: str, lat: str = "", name: str = "") -> Dict[str, A
 def heights_of_local(store, rid: str, obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The same for a position in local metres that has a place: `corner` - the origin's altitude, in every altitude made from it. Where
     those do not fit the ground its heights are drawn as they are written, above the ground at its corner ("home")."""
-    from app.heightprofile import heights_read
     from svcore.objects import as_lla
     try:
         got = as_lla(obj, store.signal)
@@ -88,14 +92,11 @@ def heights_of_local(store, rid: str, obj: Dict[str, Any]) -> Optional[Dict[str,
 def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
     """What this object's heights are read as above (app/heightprofile.heights_read), as every scene of the recording draws them:
     a person's choice on the map first."""
-    from app.heightprofile import heights_read
-    from app.objecttrack import altitude
     if not all(picks.get(k) for k in ("lat", "lon", "alt")):
         return {"ref": "msl", "under": 0.0, "base": 0.0}
     read = lambda k: store.signal(picks[k]["id"])                                           # noqa: E731
     try:
         (t, la), lo, al = read("lat"), read("lon"), altitude(store, picks["alt"]["id"])[:2]
-        import numpy as np
         ok = np.isfinite(np.asarray(la, dtype=np.float64))
         on = lambda q: np.interp(np.asarray(t)[ok], np.asarray(q[0])[np.isfinite(q[1])], np.asarray(q[1])[np.isfinite(q[1])])      # noqa: E731
         got = heights_read(np.asarray(t)[ok], np.asarray(la)[ok], on(lo), on(al), vehicle_drawn(store, rid, picks["lat"]["id"])["kind"])
@@ -108,10 +109,6 @@ def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
 def heights_each(store, rid: str, objs: List[Dict[str, Any]], run_ref: str) -> Dict[str, str]:
     """What each object of a recording (by its latitude) has its heights above, where the recording's are read as `run_ref`: a receiver writes them above
     the sea beside a truth counted from its start. One whose heights say nothing either way - a waypoint - goes with the recording."""
-    import numpy as np
-    from app.basemap import ground_at
-    from app.heightprofile import under_as_home
-    from app.objecttrack import altitude
     out: Dict[str, str] = {}
     for o in objs:
         pk = o.get("picks") or {}
