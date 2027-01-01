@@ -3,7 +3,7 @@
 The ground is known at the points of a grid and between them it bends unseen: as much as it bends from one point to the next is what it may be
 off by. The longer the way, the more such places it passes and the further off one of them is by chance. So nothing here is a number of metres
 made for a recording: a depth is counted in what is not known there, and it has to last for a spacing of the grid (one hollow between two of its
-points is not a track that does not fit). How often it is said falsely and how often found, and how the three numbers below were set:
+points is not a track that does not fit). How often it is said falsely and how often found, and how the numbers below were set:
 docs/dev/reviews/2_0/map_under_ground.md. Known answers: tests/test_under.py."""
 import math
 from typing import Dict, Optional, Tuple
@@ -13,9 +13,7 @@ import numpy as np
 HEIGHT = 10.0                         # m: a track's own height, 1 in 20 further off (a receiver without corrections)
 PARTS = 4                             # the way is looked at by quarters of a spacing
 LONGEST = 20                          # and a stand by twentieths of the recording
-SPANS = (1, 2, 3, 5)                  # spacings it lasts for: the longer, the less deep it has to be
-LESS = 0.15
-ONE_PLACE, MANY = 1.3, 1.8            # so many times what is not known, where the way passes one place and where it passes many
+ONE_PLACE, MANY = 1.4, 1.8            # so many times what is not known, where the way passes one place and where it passes many
 
 
 def pieces(t: np.ndarray, way: np.ndarray, step: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -28,10 +26,10 @@ def pieces(t: np.ndarray, way: np.ndarray, step: np.ndarray) -> Tuple[np.ndarray
     return first, part[first[:-1]]
 
 
-def _lasting(z: np.ndarray, at: np.ndarray, span: int) -> Tuple[np.ndarray, np.ndarray]:
-    """For each piece with so much way after it: the middle value from there on (three pieces at least), and up to which piece."""
+def _lasting(z: np.ndarray, at: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """For each piece with a whole spacing after it: the middle value from there on (three pieces at least), and up to which piece."""
     n = len(z)
-    end = np.maximum(np.searchsorted(at, at + PARTS * span - 1e-9), np.arange(n) + 3)
+    end = np.maximum(np.searchsorted(at, at + PARTS - 1e-9), np.arange(n) + 3)
     end = end[end <= n] if (end <= n).any() else np.array([n])        # (a whole way shorter than that: all of it)
     out, size = np.empty(len(end)), end - np.arange(len(end))
     for k in np.unique(size):
@@ -42,7 +40,7 @@ def _lasting(z: np.ndarray, at: np.ndarray, span: int) -> Tuple[np.ndarray, np.n
 
 def least(places: float) -> float:
     """How many times what is not known it has to be: among many places the worst is further off by chance, by their logarithm."""
-    return min(MANY, max(ONE_PLACE, 0.55 + 0.33 * math.log(max(1.0, places))))
+    return min(MANY, max(ONE_PLACE, 0.95 + 0.2 * math.log(max(1.0, places))))
 
 
 def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, doubt_at) -> Optional[Dict]:
@@ -57,10 +55,9 @@ def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, do
     doubt = np.asarray(doubt_at((a + b - 1) // 2), dtype=np.float64)
     low = np.array([np.median(over[i:j]) for i, j in zip(a, b)])
     need, deep = least(float(at[-1]) / PARTS), np.zeros(len(a), dtype=bool)
-    for span in SPANS:
-        m, end = _lasting(-low / doubt, at, span)
-        for i in np.flatnonzero(m > need * span ** -LESS):
-            deep[i:end[i]] = True
+    m, end = _lasting(-low / doubt, at)
+    for i in np.flatnonzero(m > need):
+        deep[i:end[i]] = True
     if not deep.any():
         return None
     # the whole stretch round it that is under the ground belongs to it

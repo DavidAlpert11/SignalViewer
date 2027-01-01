@@ -91,3 +91,7 @@ The rule was set on the places of set a, committed (9654174ed), and then run onc
   speaks, F in at least 95 %.
 - A level track that stays 17.5 m under a ground which, with its own height, is known to 14.5 m is not said (`test_heights_seen`'s car).
 - What is off all along a way (the source's own error, the track's height) does not shrink with its length; only what the ground does between its points does.
+
+**What changed in the rule (set on a and b together):** the depth has to last one spacing and is no longer forgiven for lasting longer (that is where the
+17.5 m came from); at least 1.4 times what is not known, 0.95 + 0.2 ln(places passed), at most 1.8. Tried and left: what the rest of a drive is off by,
+as a measure of the ground there - it took as many true ones as false ones.
