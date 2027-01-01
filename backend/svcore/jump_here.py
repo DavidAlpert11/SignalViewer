@@ -91,6 +91,16 @@ def in_stretch(f: Jumps, a: float, b: float) -> List[int]:
     return out
 
 
+def leap_of(f: Jumps, k: int) -> Optional[int]:
+    """The leap that this jump is only the way back of: one the other way just before it, quicker than it, and held for no longer than a spike is, and its way back takes. What moved is told by the
+    leap: the way back of a kick begins when the kick is over, and everything else that moved in that one moment would seem to come before it."""
+    x, leap = f.fit(k), f.fit(k - 1) if k and not f.state else None
+    if not x or not leap or leap.size * x.size >= 0 or abs(leap.size) < .3 * abs(x.size) or x.kind == "spike" or leap.slow:
+        return None
+    held = x.i - max(leap.j - (leap.kind != "ramp"), leap.i)               # (from its top to where the way back begins)
+    return k - 1 if held <= J.SPIKE + max(0, x.j - x.i) and leap.rise <= max(2 * f.dt, .5 * x.rise) else None
+
+
 def the_jump(f: Jumps, a: float, b: float, at: Optional[float] = None) -> Optional[int]:
     """The jump asked about: the largest in the stretch (of those about as large: the one at the mouse, else the first)."""
     ks = [k for k in in_stretch(f, a, b) if not f.fit(k).slow]             # type: ignore[union-attr]
@@ -99,7 +109,9 @@ def the_jump(f: Jumps, a: float, b: float, at: Optional[float] = None) -> Option
     size = {k: abs(f.fit(k).size) for k in ks}                             # type: ignore[union-attr]
     top = max(size.values())
     like = [k for k in ks if size[k] >= .8 * top]
-    return min(like, key=lambda k: abs(f.fit(k).t - at)) if at is not None else like[0]       # type: ignore[union-attr]
+    k = min(like, key=lambda k: abs(f.fit(k).t - at)) if at is not None else like[0]          # type: ignore[union-attr]
+    leap = leap_of(f, k)
+    return leap if leap in ks else k
 
 
 def came_back(f: Jumps, k: int) -> Optional[dict]:
@@ -469,6 +481,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
         lead = next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("with", "before", "cannotTell")) if x), [])
         q = lead[-1] if lead else large[0]
+        leap = leap_of(f, q)
+        if leap is not None and leap in near:
+            q = leap
         p = near[q]
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
         copy = ""

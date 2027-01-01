@@ -467,14 +467,19 @@ STILL = 8                # samples of one value in a row: it stood still, and wh
 # how a rise may begin: at once, as a line, softly, or fast and then slower (a lag of its time, a third of it)
 _soft = lambda u: u * u * (3 - 2 * u)                                      # noqa: E731
 SHAPES = (lambda x, _s: (x > 0).astype(float), lambda x, _s: x, lambda x, _s: x * x, lambda x, _s: x ** 3, lambda x, s: 1 - np.exp(-x / s), lambda x, s: 1 - np.exp(-3 * x / s),
-          lambda x, s: _soft(np.minimum(x / s, 1)), lambda x, s: _soft(np.minimum(1.6 * x / s, 1)))
+          *((lambda x, s, c=c: _soft(np.minimum(c * x / s, 1))) for c in (.3, .45, .7, 1, 1.6)))
+COURSE = 12.0           # times the noise a steadier course must leave before another is believed
+NEAR_BASE = 24          # samples before it that say what it did by itself
+SURE_BEGIN = 11.0       # a beginning is ruled out when it fits worse by this
+KEPT = 2.5              # bands so many times the narrowest have a say
+PAIRS = ((1, 2), (2, 3))
 NEED = 4.5              # standard errors off its level: by now it surely has begun
 
 
 def digit_of(y: np.ndarray) -> float:
     """The last digit these values are written to (1, 0.1, 0.01 ...); 0: they have no such step."""
     top = float(np.max(np.abs(y))) if len(y) else 0.0
-    for q in (1.0, .1, .01, .001, 1e-4, 1e-5):
+    for q in (1.0, .1, .01, .001, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8):
         if q < 1e-9 * top:
             break
         z = y / q
@@ -483,8 +488,8 @@ def digit_of(y: np.ndarray) -> float:
     return 0.0
 
 
-def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[Tuple[int, float]]:
-    """(the first sample that moved, seconds before it that a last digit may hide) of a signal that stood exactly still before its rise, looked for in the samples a .. b."""
+def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[Tuple[int, float, float]]:
+    """(the first sample that moved, seconds before it that a last digit may hide, seconds after it by which it surely had: one digit may turn by itself) of a signal that stood exactly still before its rise, looked for in the samples a .. b."""
     v = y[a:b + 1]
     moved = np.flatnonzero(np.abs(v[1:] - v[:-1]) > 1e-7 * abs(size)) + 1    # (the dust of a computation, 1e-16, is no movement)
     if not len(moved):
@@ -506,91 +511,188 @@ def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: flo
                 break
             d, was = e, float(y[e - 1])
         far = np.flatnonzero(np.abs(y[d:b + 2] - was) > 1.5 * q)
-        return d, float(t[min(len(t) - 1, d + int(far[0]))] - t[d]) if len(far) else float(t[min(len(t) - 1, b)] - t[d])
-    return d, 0.0
+        hidden = float(t[min(len(t) - 1, d + int(far[0]))] - t[d]) if len(far) else float(t[min(len(t) - 1, b)] - t[d])
+        return d, hidden, hidden if not len(far) or far[0] > 1 else 0.0
+    return d, 0.0, 0.0
+
+
+def _course(x: np.ndarray, y: np.ndarray, s2: float) -> int:
+    """What these samples do by themselves: 0 they stand, 1 a steady course, 2 - 3 one that bends (a signal still settling, a slow wave): the least that explains them."""
+    left = []
+    for q in range(4):
+        if len(x) < 2 * (q + 2):
+            break
+        c = np.polynomial.polynomial.polyfit(x, y, q)
+        left.append(float(np.sum((y - np.polynomial.polynomial.polyval(x, c)) ** 2)))
+    out = 0
+    for q in range(1, len(left)):
+        if left[out] - left[q] > COURSE * (q - out) * max(s2, left[q] / max(1, len(x) - q - 1)):
+            out = q
+    return out
 
 
 def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, size: float, noise: float, wander: float) -> Optional[Tuple[float, float, float]]:
-    """When a slow rise began, from the samples near its beginning alone: (the likeliest, surely not before, surely by then). Before it a level (or a steady
-    course), after it a step, a line or a bend (a start that is soft at first): every moment that one of the three fits about as well stays in the band. What follows is
-    taken in only as far as one of them still fits. a: the first sample of its own level; i0 .. i1: where the line through all of it says; end: where the rise does."""
+    """When a slow rise began, from the samples near its beginning alone: (the likeliest, surely not before, surely by then). Before it a level, a steady course or one that
+    bends, whichever its samples show (`_course`); after it a step, a line or a bend (a start that is soft at first): every moment that one of the shapes fits about as well
+    stays in the band. What follows is taken in only as far as one of them still fits. a: the first sample of its own; i0 .. i1: where the line through all of it says; end: where the rise does."""
     base = y[a:i0]
     if len(base) < FEW:
         return None
     sd = float(np.median(np.abs(np.diff(base)))) * 1.4826 / np.sqrt(2) if len(base) > 2 * FEW else noise
-    sd = max(sd, .7 * noise, digit_of(y[a:end + 1]) * .3, .002 * abs(size))             # (a thousandth of it is not its beginning)
     digit = digit_of(y[a:end + 1])
-    early = base[:max(FEW, 2 * len(base) // 3)]
-    level = float(np.median(early))
+    sd = max(sd, .7 * noise, digit * .3, .002 * abs(size))                # (a thousandth of it is not its beginning)
     if digit > .3 * sd:                                                   # (whole numbers: half of their steps are 0, and the middle one of them is a whole number too)
-        sd, level = max(sd, float(np.std(base))), float(np.mean(early))
-    sign = 1.0 if size > 0 else -1.0
-    z = (y[a:end + 1] - level) * sign
+        sd = max(sd, float(np.std(base)))
     tt = t[a:end + 1]
-    c = np.concatenate([[0.0], np.cumsum(z)])
-    # by when it has surely begun: the mean of its last m samples is off the level, and stays so
-    by = len(z) - 1
-    m = 1
+    z = (y[a:end + 1] - float(np.median(base))) * (1.0 if size > 0 else -1.0)
+    unit = max(float(tt[-1] - tt[0]), 1e-300)
+    # its own course, from the samples just before (not the very last, where it may be on its way already): as many as one course explains
+    unit = max(float(tt[-1] - tt[0]), 1e-300)
+    early = len(base) - min(len(base) // 3, max(NEAR_BASE // 2, (len(z) - len(base)) // 2))
+    n = min(early, 4 * NEAR_BASE)
+    while True:
+        b = early - n
+        xb = (tt[b:early] - tt[early - 1]) / unit
+        q = _course(xb, z[b:early], sd * sd)
+        V = np.vander(xb, q + 1, increasing=True)
+        G = np.linalg.pinv(V.T @ V)
+        c = G @ (V.T @ z[b:early])
+        left = float(np.mean((z[b:early] - V @ c) ** 2)) * n / max(1, n - q - 1)
+        if n <= FEW or left <= sd * sd * (1 + 3 * np.sqrt(2 / n)):
+            break
+        n = max(FEW, n * 2 // 3)
+    own = n + len(base) - early if q else len(z)                          # so many samples back it is that course
+    # by when it has surely begun: the mean of its last m samples is off that course, by more than is known of it, and stays so
+    xs = (tt - tt[early - 1]) / unit
+    V = np.vander(xs, q + 1, increasing=True)
+    off = z - V @ c
+    unsure = np.einsum("ij,jk,ik->i", V, G, V)
+    s_ = np.concatenate([[0.0], np.cumsum(off)])
+    by, m = len(z) - 1, 1
     while m <= max(1, len(z) // 2):
-        mean = (c[m:] - c[:-m]) / m
-        low = np.flatnonzero(mean <= NEED * sd * np.sqrt(wander / m))
-        first = int(low[-1]) + m if len(low) else m - 1                   # the sample after the last time it was not
-        by = min(by, first)
+        mean = (s_[m:] - s_[:-m]) / m
+        low = np.flatnonzero(mean <= NEED * sd * np.sqrt(wander * (1 / m + unsure[m - 1:])))
+        by = min(by, int(low[-1]) + m if len(low) else m - 1)              # the sample after the last time it was not
         m *= 2
     bands: List[Tuple[float, float, float]] = []
-    n0, after = max(1, min(by, len(z) - 1)), 4
-    while True:
-        e, b = min(len(z), n0 + after), max(0, n0 - max(3 * after, 24))
-        u, v, k = tt[b:e], z[b:e], 1
-        if len(v) > 240:                                                  # as means of k samples each: where it began is then known to k of them
-            k = len(v) // 120
-            r = len(v) // k * k
-            u, v = u[-r:].reshape(-1, k).mean(1), v[-r:].reshape(-1, k).mean(1)
-        s2 = sd * sd / k * (wander if k > 1 else 1.0)
-        tau = u[:-1] if len(u) < 90 else np.linspace(u[0], u[-2], 90)
-        cell = float(tau[1] - tau[0]) if len(u) >= 90 else 0.0
-        x = np.maximum(u[None, :] - tau[:, None], 0.0)
-        span = max(float(u[-1] - tt[max(0, n0 - 1)]), 1e-300)
-        v0 = v - v.mean()
-        total = float(v0 @ v0)
-        err = np.empty((len(SHAPES), len(tau)))
-        for q, shape in enumerate(SHAPES):
-            w = shape(x, span)
-            wm = w - w.mean(1, keepdims=True)
-            ww, wv = (wm * wm).sum(1), wm @ v0
-            with np.errstate(all="ignore"):
-                err[q] = np.where((ww > 0) & (wv > 0), total - wv * wv / ww, np.inf)
-        least, free = float(err.min()), max(1, len(v) - 3)
-        if not np.isfinite(least) or least > s2 * (free + 3 * np.sqrt(2 * free) + 3):
-            if bands or e == len(z):
-                break
-        else:
-            which = np.flatnonzero((err <= least + SURE * max(s2, least / free) * wander).any(0))
-            last = float(tau[which[-1]]) + cell
-            hi = float(tt[min(len(tt) - 1, int(np.searchsorted(tt, last, "right")) + (k - 1))])
-            hi = min(hi, float(tt[by]))                                   # (by then it surely had: and not after that, whatever a line says)
-            lo = min(float(tau[which[0]]) - cell - (k - 1) * float(tt[1] - tt[0]), float(tt[max(0, int(np.searchsorted(tt, hi)) - 1)]))
-            bands.append((float(tau[int(np.argmin(err.min(0)))]), lo, hi))
-            if e == len(z):
-                break
-        after = after * 3 // 2
+    for q in range(q, 4):                                                 # (a course that its own first part did not show)
+        n0, after = max(1, min(by, len(z) - 1)), 2
+        while True:
+            e, b = min(len(z), n0 + after), max(0, n0 - max(min(max(3 * after, NEAR_BASE), own), n0 - early + FEW))
+            u, v, k = tt[b:e], z[b:e], 1
+            if len(v) > 240:                                                  # as means of k samples each: where it began is then known to k of them
+                k = len(v) // 120
+                r = len(v) // k * k
+                u, v = u[-r:].reshape(-1, k).mean(1), v[-r:].reshape(-1, k).mean(1)
+            s2 = sd * sd / k * (wander if k > 1 else 1.0)
+            tau = u[:-1] if len(u) < 90 else np.linspace(u[0], u[-2], 90)
+            cell = float(tau[1] - tau[0]) if len(u) >= 90 else 0.0
+            x = np.maximum(u[None, :] - tau[:, None], 0.0)
+            span = max(float(u[-1] - tt[max(0, n0 - 1)]), 1e-300)
+            Q = np.linalg.qr(np.vander((u - u[0]) / max(float(u[-1] - u[0]), 1e-300), q + 1, increasing=True))[0]
+            v0 = v - Q @ (Q.T @ v)
+            total = float(v0 @ v0)
+            err = np.empty((len(SHAPES) + len(PAIRS), len(tau)))
+            for h, (one, two) in enumerate(PAIRS):                            # a beginning that bends as it goes: two powers at once, the first of them its way
+                g1, g2 = (x / span) ** one, (x / span) ** two
+                g1, g2 = g1 - (g1 @ Q) @ Q.T, g2 - (g2 @ Q) @ Q.T
+                s11, s12, s22, r1, r2 = (g1 * g1).sum(1), (g1 * g2).sum(1), (g2 * g2).sum(1), g1 @ v0, g2 @ v0
+                det = s11 * s22 - s12 * s12
+                with np.errstate(all="ignore"):
+                    c1, c2 = (s22 * r1 - s12 * r2) / det, (s11 * r2 - s12 * r1) / det
+                    err[len(SHAPES) + h] = np.where((det > 1e-9 * s11 * s22) & (c1 > 0), total - c1 * r1 - c2 * r2, np.inf)
+            for h, shape in enumerate(SHAPES):
+                w = shape(x, span)
+                wm = w - (w @ Q) @ Q.T
+                ww, wv = (wm * wm).sum(1), wm @ v0
+                with np.errstate(all="ignore"):
+                    err[h] = np.where((ww > 1e-9 * (w * w).sum(1)) & (wv > 0), total - wv * wv / ww, np.inf)
+            least, free = float(err.min()), max(1, len(v) - 3 - q)
+            if not np.isfinite(least) or least > s2 * (free + 2 * np.sqrt(2 * free) + 3):
+                if bands or e == len(z):
+                    break
+            else:
+                each = err.min(0)
+                which = np.flatnonzero(each <= least + SURE_BEGIN * max(s2, least / free) * wander)
+                last = float(tau[which[-1]]) + cell
+                hi = float(tt[min(len(tt) - 1, int(np.searchsorted(tt, last, "right")) + (k - 1))])
+                if not q:                                                 # (by then it surely had: and not after that, whatever a line says)
+                    hi = min(hi, float(tt[by]))
+                lo = min(float(tau[which[0]]) - cell - (k - 1) * float(tt[1] - tt[0]), float(tt[max(0, int(np.searchsorted(tt, hi)) - 1)]))
+                if which[0] == 0 and b == 0:
+                    lo = float(tt[0])
+                best = float(tau[int(np.argmin(each))])
+                bands.append((min(max(best, lo), hi), lo, hi))
+                if e == len(z):
+                    break
+            after = max(after + 1, after * 3 // 2)
+        if bands:
+            break
     if not bands:
         return None
     # the more samples, the narrower - and the more a wrong shape can lead astray: all that are about as narrow have a say
     wide = [h - lo for _b, lo, h in bands]
-    best = int(np.argmin(wide))
-    kept = [x for x, w in zip(bands, wide) if w <= 2.5 * wide[best]]
-    return bands[best][0], min(x[1] for x in kept), max(x[2] for x in kept)
+    best_ = int(np.argmin(wide))
+    kept = [x for x, w in zip(bands, wide) if w <= KEPT * wide[best_]]
+    return bands[best_][0], min(x[1] for x in kept), max(x[2] for x in kept)
 
 
-def _widened(f: Jumps, lo: float, hi: float, line: float, size: float) -> Tuple[float, float]:
+FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
+SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
+SURE_FORM = 11.0
+CLEAR = .025            # noise under this share of the rise: its first samples can be read one by one
+HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
+
+
+def _forms(t: np.ndarray, y: np.ndarray, start: float, end: float, size: float, own: float, wander: float) -> Optional[Tuple[float, float, float]]:
+    """When a rise began, asked of the whole of it: every start, with every end, of each of these forms that the samples do not rule out. (the likeliest, surely not
+    before, surely by then); None: none of them is what it did, to its noise."""
+    n, k = len(t), max(1, len(t) // 120)
+    x, v = t, y
+    if k > 1:                                                             # as means of k samples each
+        r = n // k * k
+        x, v = t[n - r:].reshape(-1, k).mean(1), y[n - r:].reshape(-1, k).mean(1)
+    step, line = float(np.median(np.diff(x))), end - start
+    s2 = own / k * (wander if k > 1 else 1.0)
+    a = np.linspace(max(float(x[0]), start - 1.3 * line - step), min(float(x[-2]), start + .7 * line + step), 48)
+    b = np.linspace(max(float(x[1]), start + .2 * line), min(float(x[-1]), end + .9 * line + 2 * step), 32)
+    A, B = (z.ravel() for z in np.meshgrid(a, b, indexing="ij"))
+    ok = B - A > .25 * step
+    A, B = A[ok], B[ok]
+    u = np.clip((x[None, :] - A[:, None]) / (B - A)[:, None], 0, 1)
+    v0 = v - v.mean()
+    total = float(v0 @ v0)
+    err = np.empty((len(FORMS) + 2, len(A)))
+    on = np.maximum(x[None, :] - A[:, None], 0) / (B - A)[:, None]
+    for h in range(len(FORMS) + 2):
+        w = FORMS[h](u) if h < len(FORMS) else 1 - np.exp(-3 * on) if h == len(FORMS) else 1 - np.exp(-3 * on) * (np.cos(3 * on) + np.sin(3 * on))
+        ww, wv = (w * w).sum(1) - w.sum(1) ** 2 / len(x), w @ v0
+        with np.errstate(all="ignore"):
+            err[h] = np.where(ww > 1e-9, total - wv * wv / ww, np.inf)
+    least, free = float(err.min()), max(1, len(x) - 5)
+    if not np.isfinite(least) or least > s2 * (free + 3 * np.sqrt(2 * free) + 3):
+        return None
+    each, unit = err.min(0), max(s2, least / free) * wander
+    ok = err <= least + SURE_FORM * unit
+    # of a soft start in a noise that large only what stands out of it is asked for: from where all its samples so far say as much as one noise does
+    r = .5 * max(0.0, own / max(size * size, 1e-300) - HIDES ** 2)
+    shown = [0.0 if c is None else np.minimum((c[0] * r * (float(np.median(np.diff(t))) / (B - A))) ** (1 / c[1]), .6) for c in SHOWN]
+    may = np.concatenate([(A + (B - A) * shown[h])[ok[h]] for h in range(len(SHOWN))])
+    cell = float(a[1] - a[0]) / 2
+    lo, hi = float(may.min()) - cell, float(may.max()) + cell
+    hi = float(t[min(n - 1, int(np.searchsorted(t, hi, "right")) + k - 1)])
+    best = float(A[int(np.argmin(each))])
+    return min(max(best, lo), hi), lo, hi
+
+
+def _widened(f: Jumps, lo: float, hi: float, line: float, size: float, asked: bool) -> Tuple[float, float]:
     """The band of a rise's beginning, by what its samples themselves forbid: it cannot have begun by a sample that is still what those before it were; and a soft
     beginning is not seen sooner than it takes to rise by two noises."""
     t, y, n, few = f.t, f.y, len(f.t), STILL // 2
     h = int(np.searchsorted(t, hi))
     while few <= h < n - 1 and np.ptp(y[h - few:h + 1]) == 0:
         h += 1
-    soft = min(2 * f.noise / abs(size), .1) * line if size else 0.0
+    soft = min(2 * f.noise / abs(size), .1) * line if size and not asked else 0.0
     return lo - (soft if soft > .5 * f.dt else 0.0), max(hi, float(t[min(h, n - 1)]))
 
 
@@ -664,21 +766,36 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         return None
     before, after_ = y[s0:i], y[j:s1]
     far = max(50, 3 * m, 2 * (j - i))
-    line = end - start
+    line, formed = end - start, False
     was = _still(t, y, max(left, s0 - far), max(i, min(j, n - 1)), size, f.noise)
     if was:
-        i, hidden = was
-        lo, hi = float(t[i - 1]) - hidden - lines.t0, float(t[i]) - lines.t0
-        start = hi
+        i, hidden, later = was
+        start = float(t[i]) - lines.t0
+        lo, hi = float(t[i - 1]) - hidden - lines.t0, start + later
         before = y[max(left, i - STILL):i]
         level, size = float(y[i - 1]), level + size - float(y[i - 1])
-    elif ramp and bent and j - i >= 4:
-        own_ = _begins(t, y, max(left, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
+    elif ramp and j - i >= 2:
+        w_ = int(np.searchsorted(t, start - 2 * line + lines.t0)), int(np.searchsorted(t, end + line + lines.t0))
+        a_, b_ = max(left, min(w_[0], i - 8)), min(right, max(w_[1], j + 8))
+        stood = y[max(left, i - far):max(left, int(np.searchsorted(t, start - .3 * line + lines.t0)))][-2 * NEAR_BASE:]
+        own_ = None if _course(np.linspace(-1, 0, len(stood)), stood, own * wander) else _forms(t[a_:b_], y[a_:b_], start + lines.t0, end + lines.t0, size, own, wander)
+        formed = own_ is not None
+        # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
+        before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
+        # (where hardly any noise hides it, the samples of its beginning are asked too: what comes after need not be a form at all)
+        near = None if formed and own > (CLEAR * size) ** 2 else _begins(t, y, max(before_it, i - far), max(left + 1, int(np.searchsorted(t, lo + lines.t0))), i, min(j, n - 1), size, f.noise, wander)
+        if near and own_:
+            own_ = (near[0], min(near[1], own_[1]), max(near[2], own_[2]))
+        own_ = own_ or near
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
-        lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size))
+        lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))
+        # with hardly anything of the recording before it, its level is not known, and so not when it left it either
+        if left == 0 and int(np.searchsorted(t, lo + lines.t0)) < max(FEW, (j - i) // 2):
+            lo = min(lo, float(t[0]) - lines.t0)
+            lo -= f.dt if lo + lines.t0 >= t[0] else 0.0
     spread = np.sqrt(e / max(1, s1 - s0 - 2))
     if len(after_) and spread > 0 and abs(size) < 5 * spread * np.sqrt(1 / max(1, len(before)) + 1 / len(after_)):
         return None
