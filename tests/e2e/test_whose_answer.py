@@ -105,8 +105,11 @@ def test_a_file_that_is_opened_brings_its_own_answer_and_nothing_mixes(pg, three
         for _ in range(8):
             if not pg.locator(".run-answer .ra-next:not(.ra-report)").count():
                 break
+            on = "window.__sv.state().ws.tabs.find((t) => t.id === window.__sv.state().ws.activeTab).check"
+            was = pg.evaluate(on)
             pg.locator(".run-answer .ra-next:not(.ra-report)").click()
-            pg.wait_for_timeout(400)
+            pg.wait_for_function(f"(was) => {on} !== was", arg=was)
+            pg.locator(".run-answer").wait_for()
             _one(pg, n, 3)
     # Checks is of the recording on the screen
     pg.evaluate("window.__sv.setState({ panel: 'log', panelChosen: true })")

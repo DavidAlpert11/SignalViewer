@@ -3,7 +3,8 @@
 
     {"pass": bool, "value": float | None, "limit": float, "at": float | None, "message": str}
 
-`value` is the measured quantity (seconds, %, units), `limit` what it may be, `at` the time worth looking at.
+`value` is the measured quantity (seconds, %, units), `limit` what it may be, `at` the time worth looking at. `seen` (settle,
+overshoot, track): where on the signal the answer was read - times and values, for the picture (app/on_the_line.py).
 
 Kinds (a checks file's entry, beside "signal"; target = a number, or "ref": another signal whose final value in the
 window is the target):
@@ -21,7 +22,7 @@ window is the target):
 
 Numbers are computed on every sample (CLAUDE.md: nothing left out). Messages are for an engineer in the field:
 what was measured, against what, when."""
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -86,26 +87,35 @@ def _step(y: np.ndarray, target: float, y0: Optional[float] = None):
     return y0, step
 
 
-def _verdict(ok: bool, value: Optional[float], limit: float, at: Optional[float], message: str) -> Dict[str, Any]:
+def _verdict(ok: bool, value: Optional[float], limit: float, at: Optional[float], message: str,
+             seen: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return {"pass": bool(ok), "value": None if value is None else float(value), "limit": float(limit),
-            "at": None if at is None else float(at), "message": message}
+            "at": None if at is None else float(at), "message": message, **({"seen": seen} if seen else {})}
+
+
+def _outer(t: np.ndarray, bad: np.ndarray) -> Optional[List[float]]:
+    """From the last sample inside before the first one outside, to the first inside after the last one outside."""
+    k = np.flatnonzero(bad)
+    return [float(t[max(0, k[0] - 1)]), float(t[min(len(t) - 1, k[-1] + 1)])] if len(k) else None
 
 
 def settle(t, y, target: float, band: float, by: float) -> Dict[str, Any]:
     t, y = _clean(t, y)
     out = np.abs(y - target) > band
+    seen = {"from": float(t[0]), "to": float(t[-1]), "target": float(target), "band": float(band), "settled": None, "due": float(t[0] + by)}
     if not out.any():
         ts = 0.0
     else:
         last = int(np.flatnonzero(out)[-1])
         if last == len(t) - 1:
             return _verdict(False, None, by, float(t[-1]),
-                            f"never settles within ±{_f(band)} of {_f(target)} (still outside at the end, {_f(t[-1])} s)")
+                            f"never settles within ±{_f(band)} of {_f(target)} (still outside at the end, {_f(t[-1])} s)", seen)
         ts = float(t[last + 1] - t[0])
     ok = ts <= by
+    seen["settled"] = float(t[0] + ts)
     # lecturer review 3.1: the band and the moment it counts from are said, so the number can be set beside others
     return _verdict(ok, ts, by, float(t[0] + ts), f"settles within ±{_f(band)} of {_f(target)} after {_f(ts)} s "
-                    f"counted from {_f(t[0])} s ({'at most' if ok else 'more than'} {_f(by)} s)")
+                    f"counted from {_f(t[0])} s ({'at most' if ok else 'more than'} {_f(by)} s)", seen)
 
 
 def overshoot(t, y, target: float, max_pct: float, y0: Optional[float] = None) -> Dict[str, Any]:
@@ -115,9 +125,14 @@ def overshoot(t, y, target: float, max_pct: float, y0: Optional[float] = None) -
     k = int(np.argmax(beyond))
     pct = max(0.0, float(beyond[k]) / abs(step) * 100)
     ok = pct <= max_pct
+    # `left`: where the response left its start for good before the peak (10 % of the step, as the rise time counts)
+    start = np.flatnonzero((y[:k + 1] - y0) / step <= 0.1)
+    seen = {"from": float(t[0]), "to": float(t[-1]), "left": float(t[start[-1]] if len(start) else t[0]), "start": float(y0), "target": float(target),
+            "limit": float(target + np.sign(step) * abs(step) * max_pct / 100), "peak": [float(t[k]), float(y[k])] if pct > 0 else None,
+            "beyond": None if ok else _outer(t, beyond / abs(step) * 100 > max_pct)}
     return _verdict(ok, pct, max_pct, float(t[k]) if pct > 0 else None,
                     f"overshoot {_f(pct)} % of the step {_y0(y0, step)} → {_f(target)}" + (f" at {_f(t[k])} s" if pct > 0 else "")
-                    + f" ({'at most' if ok else 'more than'} {_f(max_pct)} %)")
+                    + f" ({'at most' if ok else 'more than'} {_f(max_pct)} %)", seen)
 
 
 def rise(t, y, target: float, within: float, y0: Optional[float] = None) -> Dict[str, Any]:
@@ -170,12 +185,21 @@ def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0) -> Dict[str, Any
     bad = err > tol
     k = int(np.argmax(err - tol))
     limit = float(abs_tol) if not pct else float(tol[k])
+    far = k if bad.any() else int(np.argmax(err))        # met: the farthest it was; not met: the farthest beyond what is allowed there
+    if pct and not bad.any():
+        far = int(np.argmin(tol - err))                      # a tolerance that moves with the command: where the least room was
+    seen = {"room": float(np.min(tol - err)), "from": float(t[0]), "to": float(t[-1]), "abs": float(abs_tol), "pct": float(pct), "tol": float(tol[far]), "peak": [float(t[far]), float(y[far])],
+            "ref": float(ref[far]), "outer": _outer(t, bad), "stretch": None}
     if not bad.any():
-        return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})")
+        return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})", seen)
+    inn = np.flatnonzero(~bad)                           # the stretch the farthest is in, from the sample inside before it to the one after
+    j = int(np.searchsorted(inn, k))
+    seen["stretch"] = [float(t[inn[j - 1]] if j else t[0]), float(t[inn[j]] if j < len(inn) else t[-1])]
     first = float(t[np.flatnonzero(bad)[0]])
     out_s = float(np.sum(np.diff(t, append=t[-1])[bad]))
+    seen.update(out=out_s, first=first, last=float(t[min(len(t) - 1, int(np.flatnonzero(bad)[-1]) + 1)]), times=int(np.sum(np.diff(bad.astype(np.int8), prepend=0) == 1)))
     return _verdict(False, float(err[k]), limit, float(t[k]), f"off its reference by up to {_f(err[k])} at {_f(t[k])} s "
-                    f"(tolerance {_f(tol[k])}); outside for {_f(out_s)} s from {_f(first)} s")
+                    f"(tolerance {_f(tol[k])}); outside for {_f(out_s)} s from {_f(first)} s", seen)
 
 
 def moment(t, y, cond: Dict[str, Any]) -> Optional[float]:

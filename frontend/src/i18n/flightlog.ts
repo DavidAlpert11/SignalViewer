@@ -272,7 +272,7 @@ export const en = {
   chkBad: "{n} failed",
   chkNotYet: "Not checked yet - open Checks", chkNotSearched: "The data itself has not been searched yet",
   chkVerdictNone: "Nothing stands out. No limits are set, so nothing was judged.",
-  chkFindings: "Findings",
+  chkFindings: "Findings", chkElse: "Besides the requirements",
   chkFindingsHint: "What stands out in this recording, the heaviest first - judged by what is usual in the recording itself. The same list as the line over the plots, the marks above them and the report. Worth a look, never a failure. A click on one goes to it.",
   chkGoHint: "Go there: the plots zoom to it and the cursor is put on it (two cursors of yours stay). Its signal joins the active plot when the tab does not show it.",
   chkGoShowHint: "Show the signal in the active plot (no single place to go to)",

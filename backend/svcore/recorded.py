@@ -35,7 +35,7 @@ from svcore import placeholders as ph
 from svcore import study as studies
 from svcore import study_lock, sweeps_common
 from svcore.atomic import atomic_write
-from svcore.launch import jobs
+from svcore.launch import jobs, outside
 
 KEY = "recordings"
 MANY = 20                        # more than this is asked: never a whole round by mistake
@@ -614,8 +614,10 @@ def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any
     elif code == L.TIMED_OUT:
         out.update(state="failed", reason={"code": "time_limit", "limit_s": cfg["timeout"], "text": f"longer than its time limit ({cfg['timeout']:g} s)."})
     elif code != 0 and not (now and out["files"]):
-        said = L._last_said(L.run_log(at, key))
-        out.update(state="failed", reason={"code": "exit", "exit": code, "said": said, "text": said or f"the program ended with exit code {code}."})
+        whole = L._last_said(L.run_log(at, key), short=False)
+        said = whole[:200]
+        out.update(state="failed", reason={"code": "exit", "exit": code, "said": said, "text": said or f"the program ended with exit code {code}.",
+                                             **({**never, "text": whole} if (never := outside.never_started(whole)) else {})})
     elif not out["files"]:                           # it ran; where it writes is not known yet: *Choose the file*
         where = os.path.dirname(place[0]) if place else at
         out["reason"] = {"code": "none_written", "folder": L._rel(s, where), "text": TEXTS["none_written"].format(folder=L._rel(s, where))}

@@ -729,8 +729,11 @@ checks file of yours beside the recording. The same list has the [site file](ins
 **Requirements, not only limits.** A checks file beside the recording (`<name>.checks.json`, or `checks.json` in
 its folder) holds ranges and requirements of other kinds - `settle` (in a band by a time), `overshoot` (% of the
 step), `rise` (10 → 90 %), `sserror`, `rate`, `track` (within a tolerance of a reference signal) and `order` (one
-moment before another). Checks shows the same verdict as `signalviewer-cli check` in CI, each failure with what was
-measured and a click to its moment. *A simulation against its requirements* (Help → Examples) is a Simulink servo and an HDF5
+moment before another). Checks shows the same verdict as `signalviewer-cli check` in CI, each with what was
+measured. A click on one opens its signal with **the answer drawn on it**: the limit where it holds, the part beyond it filled, how far it went; for
+`settle` the band and the time it took with its limit marked on it; for `track` how far from the command it may be and the part outside; green
+when it was met. One headline over the plot says it in words, ‹ › goes to the next one, Undo goes back. A recording that opens with requirements it did
+not meet says so over the empty plot, with one press to this picture. *A simulation against its requirements* (Help → Examples) is a Simulink servo and an HDF5
 process model judged this way. Your own automatic rules for every file whose signals match: a JSON file in
 `~/.signalviewer/profiles` - `{"name": "Rig", "match": ["^Pos$"], "checks": [ … ]}`, the checks file's entries.
 

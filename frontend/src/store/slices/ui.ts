@@ -96,6 +96,8 @@ export interface UiSlice {
   /** AU1: finds used ("<runId>:<find>") - their chips go for this run of the app */
   foundDone: string[];
   /** WA-6: each checked recording's chain as the server answered it (its language, the file's version) - never saved */
+  /** each recording's checks file as it was judged last (answer.ts): Checks, the line over the plots and the plot read this one - never saved */
+  checksOf: Record<string, import("../../api").ChecksFile & { lang: string }>;
   /** changes when the structures to keep away from did (siteModels.ts): what was judged against them is asked again */
   siteModelsKey: number;
   /** Checks: the files beside the recording are open to view (ChecksBeside.tsx; UI only) */
@@ -410,6 +412,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   runModes: {},
   runMark: null,
   chainOf: {},
+  checksOf: {},
   siteModelsKey: 0,
   besideOpen: false,
   findingMarksOn: true,

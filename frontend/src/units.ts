@@ -146,6 +146,14 @@ export function plotSignalUnit(runs: Parameters<typeof signalUnit>[0],
   return s.label && unitOf(s.label) ? u : scaledUnit(u, s.scale ?? 1, s.offset ?? 0);
 }
 
+/** A plotted signal's name with the unit it is drawn in: "P [bar]" scaled to kPa is "P [kPa]" (the value axis says the same), and
+ *  "P [bar]" again once the scale is taken off. */
+export function nameDrawn(runs: Parameters<typeof signalUnit>[0], s: { sig: string; label?: string | null; scale?: number; offset?: number }, name: string): string {
+  if (s.label) return name;
+  const own = signalUnit(runs, s.sig), now = plotSignalUnit(runs, s);
+  return own && now && now !== own && !now.includes("×") ? name.replace(`[${own}]`, `[${now}]`) : name;
+}
+
 export function scaledUnit(u: string | null, scale: number, offset: number): string | null {
   if (!u || (scale === 1 && !offset)) return u;
   const c = canonUnit(u);

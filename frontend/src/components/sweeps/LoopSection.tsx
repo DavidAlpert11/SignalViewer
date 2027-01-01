@@ -2,7 +2,7 @@
    read them, rank, propose again. Here: the pause of the round that runs (rules U4, U6), what a change did to the rounds
    before, and why the rounds ended; the buttons are the run bar's (RunBar). The backend runs the loop (svcore/loop.py),
    the store polls it. */
-import { useT } from "../../i18n";
+import { useT, type TKey } from "../../i18n";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { unproven } from "../../sweeps/coverage";
 import { iso } from "../../sweeps/runWhy";
@@ -16,7 +16,7 @@ export function Paused({ now }: { now: RoundNow }) {
   const x = now.paused!;
   return (
     <div className="rl warning lp-paused" role="alert">
-      <b>{t(x.differ ? "rvPausedAlike" : "rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
+      <b>{t(x.differ ? "rvPausedAlike" : "rvPaused", { n: x.runs })}</b> {x.start ? t(`rxWhy_${x.start.code}` as TKey, { program: iso(x.start.program), name: iso(x.start.name) }) : t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
       <span className="hint rv-waits"> {t("pausedWaits")}</span>
     </div>
   );

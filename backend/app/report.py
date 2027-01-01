@@ -17,6 +17,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
+from app import answer_plot
 from svcore.limits import check_limits
 from svcore.envelope import envelope
 from svcore.analysis import fft_display, fft_for, transitions, xy_pair
@@ -147,6 +148,8 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             out["cursors"] = [float(c) for c in spec["cursors"][:2]]
         except (TypeError, ValueError):
             pass
+    if mode == "time" and isinstance(spec.get("answer"), dict):     # LEAP C: the answer drawn on the signal (app/on_the_line.py)
+        out["answer"] = spec["answer"]
     if mode == "spec":
         return _spec_data(store, spec, out)
     if mode == "env":
@@ -824,7 +827,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
         bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip and not replay else _last_line(S, bool(replay))),
-        uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
+        uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"),
+        answer_js="<script>%s</script>\n" % _asset("answer.js") if '"answer": {' in data_json or '"answer":{' in data_json else "")
 
 
 def hint_html(S: Dict, replay: Optional[Dict]) -> str:
@@ -1061,7 +1065,7 @@ TEMPLATE = """<!doctype html>
 {bar}
 <script type="application/json" id="sv-data">{data}</script>
 <script>{uplot_js}</script>
-<script>{viewer_js}</script>
+{answer_js}<script>{viewer_js}</script>
 </body></html>"""
 
 
@@ -1416,6 +1420,8 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
     if mode == "time" and pdata.get("range"):
         ax.set_xlim(*pdata["range"])
         _fit_y_to_window(ax, ax2, pdata)
+    if mode == "time" and pdata.get("answer"):
+        answer_plot.draw(ax, pdata, "dark" if int(th["bg"][1:3], 16) < 128 else "light", lambda s: _bidi(s, pdata.get("lang") == "he"), th["bg"])
     if names:
         _state_names(ax, names)
     if mode == "time" and any(x.get("state") for x in pdata["signals"]):
@@ -1427,7 +1433,9 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
             h2, l2 = ax2.get_legend_handles_labels()
             leg = ax2.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="best", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
         else:
-            leg = ax.legend(fontsize=7.5, loc="best", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
+            # (over the plot where an answer is drawn: "best" knows its lines, not its words)
+            leg = ax.legend(fontsize=7.5, **({"loc": "lower left", "bbox_to_anchor": (0, 1), "ncols": 4, "frameon": False} if pdata.get("answer")
+                                             else {"loc": "best", "frameon": True, "facecolor": th["bg"], "edgecolor": th["grid"]}))
         for t in leg.get_texts():
             t.set_color(th["fg"])
 
