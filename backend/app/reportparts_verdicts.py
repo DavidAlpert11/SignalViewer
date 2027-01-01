@@ -449,7 +449,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             k = "state_runs_fail" if s["state"] == vd.FAIL else "state_runs_pass"
             head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
                                                                   m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
-    from app.departures import iso
+    from app.departures import iso as alone_
     from app.run_line import changed
     out = {r: doc_departures(p, r) for r in rids}
     if "method" in p.doc_parts:                  # small, over everything: a machine wrote this and nobody read it yet; what it is about
@@ -458,7 +458,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         some = any(d["items"] for d in out.values())
         # a level that changed and stayed: said, never "nothing" over it (as the line over the recording)
         moved = [] if some else [(p.store.get(r).name, x) for r in rids for x in [changed(p.store, r, p.lang)] if x]
-        said_ = " ".join((iso(f) + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
+        said_ = " ".join((alone_(f) + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
         head = "%s - %s" % (w["state"]["findings_only"], w["state_obs"] if some else said_ or w["state_obs_none"])
     p.say(head)
     if s["state"] != "findings_only":
