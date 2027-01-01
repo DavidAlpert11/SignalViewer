@@ -737,6 +737,8 @@ export interface SceneryBody {
   apart?: number;
   /** no graphics card: fewer, and only near the track */
   light?: boolean;
+  /** a share of them: more would stand at once than the page may hold */
+  thin?: number;
   dark?: boolean;
   /** the sun is in the east */
   east?: boolean;

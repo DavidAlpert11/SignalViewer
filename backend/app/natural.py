@@ -4,7 +4,8 @@ without needing a lot of map memory"): the ground drawn as a landscape, everywhe
 What is REAL in it (app/basemap.py, app/basemap_data): the heights, the shore, the lakes, the rivers, the main roads, where the
 towns and the glaciers are, and what covers the land (trees, grass, desert, ice - Natural Earth, every 5 km).
 What is MADE UP from rules: everything finer - the fields and their colours, the towns' quarters, streets and roofs, the rock's bands, the dunes, the small
-ridges between two known heights, the waves; no single tree, and from near no made-up thing at all (`apart` in land()). So its attribution says "drawn, not a photo", nothing in the app may measure
+ridges between two known heights, the waves; no single tree, and from near no made-up thing at all (`apart` in land()); what
+stands on it round a track - houses, trees, bridges - is app/scenery.py, by the same functions. So its attribution says "drawn, not a photo", nothing in the app may measure
 from it, and a road or a town is never drawn where the data has none.
 
 Every texture comes from the place's own coordinates (metres on the web-Mercator plane), never from the tile: the same place looks
@@ -321,8 +322,10 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     if b > 0:
         stone = stone * (1 + 0.16 * b * np.sin(ground * (2 * math.pi / 23.0) + 5 * mid) * (0.35 + 0.65 * dry))[..., None]
     rgb = rgb * (1 - 0.9 * rock[..., None]) + stone * 0.9 * rock[..., None]
-    if coast is not None:                                # a beach: tens of metres of sand, less where the shore is steep
-        rgb = _mix(rgb, (206, 190, 154), (1 - _step(coast, 18 + 60 * mid, 34 + 80 * mid)) * (1 - _step(slope, 0.06, 0.16)) * (1 - _step(al, 50, 62)) * (1 - 0.8 * built) * 0.9)
+    if coast is not None:                                # a beach: tens of metres of sand, less where the shore is steep, and wet where the waves reach
+        beach = (1 - _step(slope, 0.06, 0.16)) * (1 - _step(al, 50, 62)) * (1 - 0.8 * built) * 0.9
+        rgb = _mix(rgb, (206, 190, 154), (1 - _step(coast, 18 + 60 * mid, 34 + 80 * mid)) * beach)
+        rgb = _mix(rgb, (150, 134, 104), (1 - _step(coast, 4 + 6 * fine, 12 + 10 * fine)) * beach * fade(px, 16, 6))
     rgb = _mix(rgb, (216, 224, 236), white)
     g = fade(px, 0.9, 0.35)
     if g > 0:                                            # at one's feet: tufts, clods and stones

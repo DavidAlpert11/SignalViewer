@@ -61,6 +61,7 @@ class SceneryBody(BaseModel):
     alt: List[Optional[float]] = Field(description="metres above the sea as drawn; null: not known, as if on the ground")
     apart: float = Field(0.0, ge=0, description="metres: no place of a track is further than this from one that is sent")
     light: bool = Field(False, description="no graphics card: fewer, and only near the track")
+    thin: float = Field(1.0, gt=0, le=1, description="a share of them: more would stand at once than the page may hold")
     dark: bool = False
     east: bool = Field(False, description="the sun is in the east")
 
@@ -72,10 +73,10 @@ def what_stands_there(req: SceneryBody):
     from app import scenery
     if not len(req.lat) == len(req.lon) == len(req.alt):
         fail(400, "As many longitudes and heights as latitudes.")
-    t = scenery.around(req.x, req.y, req.lat, req.lon, req.alt, req.light, req.apart)
+    t = scenery.around(req.x, req.y, req.lat, req.lon, req.alt, req.light, req.apart, req.thin)
     if not len(t):
         return Response(status_code=204)
-    return Response(content=scenery.glb(t, req.dark, req.east)[0], media_type="model/gltf-binary")
+    return Response(content=scenery.glb(t, req.dark, req.east, req.light)[0], media_type="model/gltf-binary")
 
 
 class MapName(BaseModel):

@@ -25,13 +25,15 @@ from app import basemap, natural
 
 LEVEL = 15                       # the tiles of things: of the web-Mercator plane, 1.2 km at the equator
 SIZE, PAD = 256, 56              # pixels a tile's facts are read at (4.8 m of the plane each), and round it
-NEAR_M, FULL_M = 2_000.0, 900.0  # nothing stands farther from the track than this; to FULL_M everything, from there fewer
-LIGHT_NEAR_M, LIGHT_FULL_M = 1_200.0, 100.0              # with no graphics card
+NEAR_M, FULL_M = 2_000.0, 500.0  # nothing stands farther from the track than this; to FULL_M everything, from there fewer
+LIGHT_NEAR_M, LIGHT_FULL_M = 700.0, 0.0              # with no graphics card
 ASIDE_M, AROUND_M, SHARE = 30.0, 150.0, 0.5              # the contract with the flight (the module's head)
-RISE = 0.05                      # past AROUND_M a thing may be this much higher with each metre: a track lies in a bowl, and is seen from the side
+LOW_M, RISE = 7.0, 0.05          # past AROUND_M a thing may be this much higher at once, and with each metre: a track lies in a bowl, seen from the side
 STEP_M = 8.0                     # a track is looked at every so many metres, at least
+FEW = 250                        # trees of a tile that are never made fewer
 STEEP = 0.25                     # no house on a steeper slope (metres up to one along)
 FLOOR_M = 3.1
+BEACH_M = 35.0                   # the sand at the sea or a lake is open
 KEPT_BYTES = 30e6               # of tiles kept in memory
 KINDS = ("house", "block", "tower", "tree", "palm", "conifer", "bridge")
 HOUSE, BLOCK, TOWER, TREE, PALM, CONIFER, BRIDGE = range(7)
@@ -270,7 +272,7 @@ def _houses(q: _Tile) -> Things:
     n_ = num.astype(np.int32)
     who, along, across, W, D = natural.lots(U, V, n_, *natural.TOWN, _lot_cuts(k), natural.TOWN_SEED)
     u, v = U - along + W / 2, V - across + D / 2
-    _, first = np.unique(np.column_stack([n_, np.rint(u * 4), np.rint(v * 4)]), axis=0, return_index=True)
+    _, first = np.unique(num.astype(np.int64) % 65521 * 2 ** 44 + (np.rint(u * 4).astype(np.int64) + 2 ** 20) * 2 ** 22 + np.rint(v * 4).astype(np.int64) + 2 ** 20, return_index=True)
     u, v, W, D, who, n_, ox, oy, co, si, patch = (a[first] for a in (u, v, W, D, who, n_, ox, oy, co, si, who_[s][on]))
     a, b = np.rint(u * 4), np.rint(v * 4) + 131 * n_                       # the lot's own number: whatever pixel found it
     c1, c2, c3, c4, c5 = (_chance(a, b, j) for j in range(301, 306))
@@ -307,7 +309,8 @@ def _houses(q: _Tile) -> Things:
         from scipy.ndimage import binary_erosion
         town = binary_erosion(town, iterations=2, border_value=1)
     ok &= (town | ((f.known > 0) & (L.built > 0.5)))[p].all(1) & (L.built[j] > 0.45) & (who_[p] == patch[:, None]).all(1)
-    ok &= (q.off_ways(rx, ry) > 3).all(1) & (L.white[j] < 0.5) & (np.hypot(L.hx[j], L.hy[j]) <= STEEP)
+    ok &= (L.white[j] < 0.5) & (q.to_water[j] > BEACH_M) & (np.hypot(L.hx[j], L.hy[j]) <= STEEP)
+    ok[ok] = (q.off_ways(rx[ok], ry[ok]) > 3).all(1)
     i = np.flatnonzero(ok)
     if not len(i):
         return NONE
@@ -327,7 +330,7 @@ def _city(q: _Tile, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
     return map_coordinates(grid, ((Y / w - q.y // f * s) - 0.5, (X / w - q.x // f * s) - 0.5), order=1, mode="nearest")
 
 
-TREE_M, ROW_M = 18.0, 9.0                                                  # how far apart trees stand in a wood, and in a row
+TREE_M, ROW_M, CLUMP_M = 13.0, 9.0, 75.0                                    # how far apart trees stand in a wood, and in a row; how wide a clump of them is
 # its height (m): the lowest and how much more; the width of its crown to its height
 _GROWS = {TREE: (7.0, 8.0, 0.75), PALM: (7.0, 6.0, 0.55), CONIFER: (9.0, 10.0, 0.36)}
 
@@ -342,30 +345,35 @@ def _trees(q: _Tile) -> Things:
         c = every * 2 ** (round(4 * math.log2(1 / k)) / 4)                 # (the plane's metres, in steps: the next tile's grid is this one)
         x0, x1 = float(q.X[0, PAD]), float(q.X[0, -PAD - 1])
         y0, y1 = float(q.Y[PAD, 0]), float(q.Y[-PAD - 1, 0])
-        ix, iy = np.meshgrid(np.arange(math.floor(x0 / c) - 1, math.ceil(x1 / c) + 2), np.arange(math.floor(y0 / c) - 1, math.ceil(y1 / c) + 2))
-        ix, iy = ix.ravel(), iy.ravel()
+        gx, gy = np.meshgrid(np.arange(math.floor(x0 / c) - 1, math.ceil(x1 / c) + 2), np.arange(math.floor(y0 / c) - 1, math.ceil(y1 / c) + 2))
+        ix, iy = gx.ravel(), gy.ravel()
         seed = 331 + 10 * row
         X, Y = (ix + 0.15 + 0.7 * _chance(ix, iy, seed)) * c, (iy + 0.15 + 0.7 * _chance(ix, iy, seed + 1)) * c
         on = q.mine(X, Y)
         ix, iy, X, Y = ix[on], iy[on], X[on], Y[on]
         luck = _chance(ix, iy, seed + 2)
         j = q.pixel(X, Y)
+        clump = np.full(len(X), 0.5)
         rain = np.clip(1 - (L.dry[j] - 0.15) / 0.4, 0, 1)                  # none where it is dry
         if not row:
-            want = L.wood[j] * (L.wood[j] > 0.15)
+            # in clumps, the trees of one clump higher than another's: a wood seen from above is heaps and hollows
+            clump = natural.noise(q.X, q.Y, CLUMP_M / k, 341)[j]
+            want = L.wood[j] * (L.wood[j] > 0.15) * (0.08 + 0.92 * natural._step(clump, 0.42, 0.62))
         else:
             want = np.zeros(len(X))
             if L.farm.max() > 0.5:
-                who, edge = natural.parcels(*(a[j] for a in natural.regions(q.X, q.Y, *natural.FIELD_PATCH)), *natural.FIELD)
-                want = np.where((L.farm[j] > 0.5) & (edge < 7) & (_chance(who * 2 ** 20, who * 2 ** 10, 351) < 0.22), 0.85 * rain, want)
+                U, V, N = natural.regions(q.X, q.Y, *natural.FIELD_PATCH)
+                who, edge = natural.parcels(U[j], V[j], N[j], *natural.FIELD)
+                want = np.where((L.farm[j] > 0.5) & (edge < 7) & (_chance(who * 2 ** 20, who * 2 ** 10, 351) < 0.5), 0.9 * rain, want)
             if q.stream_tree is not None:
                 off = _off(q.stream_tree, X, Y, k)
                 want = np.where((off > 4) & (off < 16) & (L.built[j] < 0.5), np.maximum(want, 0.55 * rain), want)
             if L.built.max() > 0.5:
                 _w, edge = lot_at(X, Y, q)
                 want = np.where((L.built[j] > 0.5) & (edge < 2.5), 0.4 * rain * (1 - np.clip(2 * _city(q, X, Y), 0, 0.8)), want)
-        keep = (luck < want) & (L.dry[j] < 0.6) & (L.white[j] < 0.3) & (L.ground[j] < L.line[j]) & (q.f.H[j] < L.line[j]) & (np.hypot(L.hx[j], L.hy[j]) < 0.9)
+        keep = (luck < want) & (q.to_water[j] > BEACH_M) & (L.dry[j] < 0.6) & (L.white[j] < 0.3) & (L.ground[j] < L.line[j]) & (q.f.H[j] < L.line[j]) & (np.hypot(L.hx[j], L.hy[j]) < 0.9)
         keep[keep] &= q.off_ways(X[keep], Y[keep]) > 3
+        clump = clump[keep]
         X, Y, ix, iy, j = X[keep], Y[keep], ix[keep], iy[keep], (j[0][keep], j[1][keep])
         if not len(X):
             continue
@@ -376,18 +384,15 @@ def _trees(q: _Tile) -> Things:
         warm = np.clip((34 - al) / 6, 0, 1) * (q.f.H[j] < 700) * np.maximum(np.clip((dry - 0.15) / 0.2, 0, 1), 0.5 * (q.to_water[j] < 400))
         kind = np.where(c1 < cold, CONIFER, np.where((c1 > 1 - 0.8 * warm) & (al < 36), PALM, TREE))
         low, more, wide = (np.array([_GROWS[i][a] for i in (TREE, PALM, CONIFER)])[kind - TREE] for a in range(3))
-        h = (low + more * c2) * np.where((kind == TREE) & (al < 20) & (dry < 0.3) & (not row), 1.35, 1.0) * np.where(row, 0.75, 1.0) * np.where(high < 400, 0.7, 1.0)
-        crown = h * wide * (0.9 + 0.3 * tone)
+        h = (low + more * (0.35 * c2 + 0.65 * c2 ** 3)) * (0.75 + 0.6 * np.clip(clump, 0, 1)) * np.where((kind == TREE) & (al < 20) & (dry < 0.3) & (not row), 1.35, 1.0) * np.where(row, 0.75, 1.0) * np.where(high < 400, 0.7, 1.0)
+        crown = h * wide * (0.9 + 0.4 * tone) * np.where((kind == TREE) & (al < 20) & (not row), 1.25, 1.0)
         lon, lat = q.ll(X, Y)
         parts.append(Things.of(kind, lon, lat, np.column_stack([crown, crown]), h, drawn_ground(lat, lon), 6.283 * tone, 0, tone, dry, L.white[j]))
     return _join(parts)
 
 
-def lot_at(X: np.ndarray, Y: np.ndarray, q: Optional[_Tile] = None) -> Tuple[np.ndarray, np.ndarray]:
+def lot_at(X: np.ndarray, Y: np.ndarray, q: _Tile) -> Tuple[np.ndarray, np.ndarray]:
     """(the number of the drawn lot each place of the plane is on, metres to its edge)"""
-    if q is None:
-        w = natural.EARTH / 2 ** LEVEL
-        q = _Tile(int(np.mean(X) // w), int(np.mean(Y) // w))
     who, at = natural.patches(q.X, q.Y, *natural.TOWN_PATCH)
     ox, oy, co, si, num = (np.array([v[j] for v in at])[who[q.pixel(X, Y)]] for j in range(5))
     gx, gy = X - q.x0 - ox, Y - q.y0 - oy
@@ -407,13 +412,11 @@ def _bridges(q: _Tile) -> Things:
     lo, hi = np.array([q.x0, q.y0]), np.array([float(q.X[-1, -1]), float(q.Y[-1, -1])])
     flow = []                                                              # where the rivers are, which way they run, how wide
     for p, wide, _r in q.streams:
-        a, e = p[:-1], np.diff(p, axis=0)
-        near = ((np.maximum(a, p[1:]) >= lo - 300) & (np.minimum(a, p[1:]) <= hi + 300)).all(1)
-        for u, v in zip(a[near], e[near]):
+        near = ((np.maximum(p[:-1], p[1:]) >= lo - 300) & (np.minimum(p[:-1], p[1:]) <= hi + 300)).all(1)
+        for u, v in zip(p[:-1][near], np.diff(p, axis=0)[near]):
             n = int(np.hypot(*v) / 4) + 1
             flow.append(np.column_stack([u + v * (np.arange(n) / n)[:, None], np.tile([*(v / max(np.hypot(*v), 1e-9)), wide], (n, 1))]))
-    river = np.vstack(flow) if flow else None
-    tree = cKDTree(river[:, :2]) if river is not None else None
+    river = np.vstack(flow) if flow else np.zeros((0, 5))
     for p, cls in q.ways:
         s = np.append(0, np.cumsum(np.hypot(*np.diff(p, axis=0).T)))       # along the road from its own start: every tile has the same pieces
         seg = np.flatnonzero(((np.maximum(p[:-1], p[1:]) >= lo) & (np.minimum(p[:-1], p[1:]) <= hi)).all(1))
@@ -429,17 +432,17 @@ def _bridges(q: _Tile) -> Things:
         if len(i) < 2:
             continue
         deep = np.full(len(i), -1e4)                                       # metres into the water, negative on land
-        if tree is not None:
-            d, j = tree.query(np.column_stack([x, y]))
+        if len(river):
+            d, j = cKDTree(river[:, :2]).query(np.column_stack([x, y]))
             way = np.column_stack([np.gradient(x), np.gradient(y)])
             way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
             cross = np.abs(way[:, 0] * river[j, 3] - way[:, 1] * river[j, 2])           # (a road that runs along a river in the data is no bridge)
             deep = np.where((cross > 0.35) & (q.to_water[q.pixel(x, y)] > 0), river[j, 4] / 2 - d * k, deep)
         sea = q.pixel(x, y)
         inlet = np.where(q.f.whole[sea], -q.to_water[sea], q.in_water[sea])
-        for a, b in _runs(inlet > 0, i):                                   # an arm of the water, with both its banks seen from here
-            if a > 0 and b < len(i) and (b - a) * DECK_STEP <= INLET_M and inlet[a:b].max() > 8:
-                m = slice(max(0, a - 2), b + 2)
+        for first, end in _runs(inlet > 0, i):                                   # an arm of the water, with both its banks seen from here
+            if first > 0 and end < len(i) and (end - first) * DECK_STEP <= INLET_M and inlet[first:end].max() > 8:
+                m = slice(max(0, first - 2), end + 2)
                 deep[m] = np.maximum(deep[m], inlet[m])
         on = deep > -BANK_M
         for a, b in _runs(on, i):
@@ -474,7 +477,7 @@ def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
 
 
 _kept: "OrderedDict[tuple, Things]" = OrderedDict()
-_lock = threading.Lock()
+_lock, _pen = threading.Lock(), threading.Semaphore(2)
 
 
 def forget() -> None:
@@ -495,12 +498,16 @@ def stand(x: int, y: int) -> Things:
     if not (0 <= x < n and 0 <= y < n) or not basemap.available():
         return NONE
     key = (x, y, basemap.ground_version())
-    with _lock:                                          # (one at a time: the ground's own tiles are drawn beside it)
+    with _lock:
         got = _kept.pop(key, None)
-        if got is None:
-            basemap._load()
-            q = _Tile(x, y)
-            got = _join([_bridges(q), _houses(q), _trees(q)])
+        if got is not None:
+            _kept[key] = got
+            return got
+    with _pen:                                           # (two at a time: the ground's own tiles are drawn beside them)
+        basemap._load()
+        q = _Tile(x, y)
+        got = _join([_bridges(q), _houses(q), _trees(q)])
+    with _lock:
         _kept[key] = got
         while len(_kept) > 1 and sum(t.nbytes for t in _kept.values()) > KEPT_BYTES:
             _kept.popitem(last=False)
@@ -541,8 +548,8 @@ def clear(t: Things, lat: np.ndarray, lon: np.ndarray, agl: np.ndarray, ground: 
     that ground; `off`: metres by which a place of the track may lie off the ones given (between two of them, or taken together).
 
       within ASIDE_M of it: nothing
-      within AROUND_M: nothing higher than SHARE of the track's height - over the ground under it, and over the thing's own - RISE more with each metre
-      past that. A block or a tower is lowered by whole floors; a house, a bridge is there or not; a tree a little smaller than it was, or not."""
+      within AROUND_M: nothing higher than SHARE of the track's height - over the ground under it, and over the thing's own - past that
+      LOW_M more, and RISE with each metre: a low town goes on, a tall one does not stand before the flight seen from the side. A block or a tower is lowered by whole floors; a house, a bridge is there or not; a tree a little smaller than it was, or not."""
     if not len(t) or not len(lat):
         return t
     o = (float(t.at[0, 0]), float(t.at[0, 1]))
@@ -554,7 +561,7 @@ def clear(t: Things, lat: np.ndarray, lon: np.ndarray, agl: np.ndarray, ground: 
         d = _beside(t, p[i:i + 512], o) - off
         near = np.minimum(near, d.min(1))
         room = SHARE * np.maximum(0, np.minimum(high[None, i:i + 512], over[None, i:i + 512] - t.floor[:, None]))
-        most = np.minimum(most, (np.maximum(0, room - 0.04) + RISE * np.maximum(0, d - AROUND_M)).min(1))                     # (4 cm: the ground between two places of the track)
+        most = np.minimum(most, (np.maximum(0, room - 0.04) + np.where(d > AROUND_M + STEP_M, LOW_M + RISE * (d - AROUND_M), 0)).min(1))                     # (STEP_M, and 4 cm: what is between two places of the track)
     h = t.h.copy()
     low = h > most
     block, tree = np.isin(t.kind, (BLOCK, TOWER)), np.isin(t.kind, (TREE, PALM, CONIFER))
@@ -601,9 +608,10 @@ def _places(lat: Any, lon: Any, alt: Any) -> Tuple[np.ndarray, np.ndarray, np.nd
     return la[keep], lo[keep], z[keep]
 
 
-def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, apart: float = 0.0) -> Things:
+def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, apart: float = 0.0, thin: float = 1.0) -> Things:
     """A tile's things that stand with a track: near it everything that may (clear), farther fewer, none past NEAR_M. `alt`: metres above the sea; not
-    known: as if it were on the ground; `apart`: metres a place of the track may lie off the ones given."""
+    known: as if it were on the ground; `apart`: metres a place of the track may lie off the ones given; `thin`:
+    a share of them, everywhere alike (more would stand at once than a page may hold)."""
     t = stand(x, y)
     la, lo, z = _places(lat, lon, alt)
     if not len(t) or not len(la):
@@ -618,7 +626,11 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     from scipy.spatial import cKDTree
     d = cKDTree(p).query(c)[0]
     w = np.clip((d - full) / (near - full), 0, 1)
-    share = np.where((t.h > 20) & (t.kind <= TOWER), 1 - 0.3 * w, 1 - np.where(t.kind <= TOWER, 0.7, 0.85) * np.sqrt(w))        # (the tall houses are a town's outline from afar)
+    tall, tree = (t.h > 20) & (t.kind <= TOWER), (t.kind >= TREE) & (t.kind <= CONIFER)
+    share = np.where(tall, 1 - 0.3 * w, 1 - np.where(t.kind <= TOWER, 0.8 * w ** 0.8, 0.9 * np.sqrt(w)))        # (the tall houses are a town's outline from afar)
+    if light:
+        share = 0.95 - np.where(t.kind <= TOWER, 0.75 * w ** 1.2, 0.85 * w ** 0.8)
+    share = np.where(tree, np.maximum(share * thin, thin * FEW / max(1, int(tree.sum()))), share * thin)            # (a row of trees at a field is few: all of it)
     t = t[(d <= near) & ((_chance(np.rint(t.at[:, 0] * 2e5), np.rint(t.at[:, 1] * 2e5), 391) < share) | (t.kind == BRIDGE))]
     if not len(t):
         return NONE
@@ -644,7 +656,7 @@ WALLS = np.array([(196, 189, 176), (186, 179, 167), (204, 199, 190), (181, 172, 
 DRY_WALLS = np.array([(204, 190, 166), (196, 180, 154), (210, 200, 180), (190, 174, 150), (200, 188, 170)], dtype=np.float64)
 TILES = np.array([(139, 120, 106), (126, 116, 109), (116, 113, 112), (146, 127, 110), (122, 108, 98)], dtype=np.float64)       # a pitched roof
 FLAT, DRY_FLAT, GLASS, DECK = (160, 157, 150), (186, 174, 152), (172, 178, 180), (158, 155, 149)
-LEAVES = {TREE: ((72, 92, 52), (88, 106, 60), (62, 84, 48)), PALM: ((96, 112, 66), (84, 104, 60), (106, 116, 72)), CONIFER: ((50, 70, 50), (44, 62, 46), (60, 78, 54))}
+LEAVES = {TREE: ((72, 90, 50), (80, 98, 56), (64, 84, 46)), PALM: ((92, 108, 64), (82, 100, 58), (100, 110, 70)), CONIFER: ((54, 72, 50), (48, 64, 46), (62, 78, 54))}
 SNOW_ON = (218, 222, 228)
 NIGHT = (0.36, 0.42, 0.50)       # near the ground at night (basemap.render_land), a little less blue: a grey wall stays grey
 Mesh = Tuple[np.ndarray, np.ndarray, np.ndarray]           # corners (m), colours, triangles
@@ -698,7 +710,7 @@ def _boxes(t: Things, c: np.ndarray, g: np.ndarray, ink: np.ndarray, top_ink: np
     return out
 
 
-def _crown(kind: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _crown(kind: int, light: bool = False) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One tree of height 1 and width 1: (corners, how light each is to (west, north, all), triangles)."""
     v: List[Tuple[float, float, float]] = []
     f: List[Tuple[int, int, int]] = []
@@ -707,7 +719,14 @@ def _crown(kind: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         at = len(v)
         v.extend((r * math.cos(turn + 2 * math.pi * i / n), r * math.sin(turn + 2 * math.pi * i / n), z) for i in range(n))
         return at
-    if kind == CONIFER:
+    if light and kind != PALM:                                             # (with no graphics card: 6 corners, not 19)
+        a = ring(0.5, 0.15 if kind == CONIFER else 0.45, 4)
+        v.append((0, 0, 1.0))
+        f += [(a + i, a + (i + 1) % 4, a + 4) for i in range(4)]
+        if kind == TREE:
+            v.append((0, 0, 0.0))
+            f += [(a + (i + 1) % 4, a + i, a + 5) for i in range(4)]
+    elif kind == CONIFER:
         for r, z, top in ((0.5, 0.12, 0.66), (0.34, 0.48, 1.0)):
             a = ring(r, z, 6)
             v.append((0, 0, top))
@@ -718,8 +737,7 @@ def _crown(kind: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         f += [(a + i, a + (i + 1) % 3, len(v) - 1) for i in range(3)]
         for i in range(7):                                                 # leaves that hang
             b = 2 * math.pi * i / 7
-            p = lambda r, z, d: (r * math.cos(b + d), r * math.sin(b + d), z)           # noqa: E731, B023
-            v += [(0, 0, 0.9), p(0.28, 1.0, -0.35), p(0.5, 0.78, 0.0), p(0.28, 1.0, 0.35)]
+            v += [(0, 0, 0.9), *((r * math.cos(b + d), r * math.sin(b + d), z) for r, z, d in ((0.28, 1.0, -0.35), (0.5, 0.78, 0.0), (0.28, 1.0, 0.35)))]
             f += [(len(v) - 4, len(v) - 3, len(v) - 2), (len(v) - 4, len(v) - 2, len(v) - 1)]
     else:
         a, b, c = ring(0.06, 0.0, 6), ring(0.5, 0.42, 6, 0.3), ring(0.38, 0.8, 6, 0.8)
@@ -731,11 +749,11 @@ def _crown(kind: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     return p, np.column_stack([-p[:, 0] * 2, p[:, 1] * 2, 0.62 + 0.5 * p[:, 2]]), np.array(f)
 
 
-CROWNS = {k: _crown(k) for k in (TREE, PALM, CONIFER)}
+CROWNS = {(k, light): _crown(k, light) for k in (TREE, PALM, CONIFER) for light in (False, True)}
 
 
-def _wood(t: Things, kind: int, xy: np.ndarray, g: np.ndarray, east: bool) -> Mesh:
-    p, light, f = CROWNS[kind]
+def _wood(t: Things, kind: int, xy: np.ndarray, g: np.ndarray, east: bool, simple: bool) -> Mesh:
+    p, light, f = CROWNS[kind, simple]
     co, si = np.cos(t.turn)[:, None], np.sin(t.turn)[:, None]
     w, h = t.size[:, :1].astype(np.float64), t.h[:, None].astype(np.float64)
     x, y = p[None, :, 0] * w, p[None, :, 1] * w
@@ -744,6 +762,9 @@ def _wood(t: Things, kind: int, xy: np.ndarray, g: np.ndarray, east: bool) -> Me
     nx, ny = lx[None] * co - ly[None] * si, lx[None] * si + ly[None] * co
     shade = light[None, :, 2] + 0.22 * ((0.8 if east else -0.8) * nx + 0.6 * ny) * 2
     ink = np.array(LEAVES[kind], dtype=np.float64)[np.minimum((t.tone * 3).astype(int), 2)]
+    if kind == TREE:                                                       # as dark as the drawn wood they stand in (natural.land): the jungle's, or a colder one's
+        wet = np.clip((27 - np.abs(t.at[:, 1])) / 15, 0, 1) * (1 - np.clip(3 * t.dry, 0, 1))
+        ink = ink * (np.array((1.0, 1.0, 1.0)) + (np.array((0.66, 0.84, 0.72)) - 1.0) * wet[:, None])
     ink = ink + (np.array(SNOW_ON) - ink) * (0.6 * t.snow)[:, None]
     n = len(p)
     return v.reshape(-1, 3), (ink[:, None, :] * shade[..., None]).reshape(-1, 3), (f[None] + (np.arange(len(t)) * n)[:, None, None]).reshape(-1, 3)
@@ -785,7 +806,7 @@ def _frame(lat: float, lon: float) -> np.ndarray:
     return np.array([a / math.sqrt(w) * math.cos(p), a * (1 - e2) / w ** 1.5]) * math.pi / 180
 
 
-def glb(t: Things, dark: bool, east: bool = False) -> Tuple[bytes, Dict[str, Any]]:
+def glb(t: Things, dark: bool, east: bool = False, light: bool = False) -> Tuple[bytes, Dict[str, Any]]:
     """(a binary glTF, what is in it): one mesh, its frame east, north and up at `lat`, `lon` on the ellipsoid."""
     o = (t.at.min(0) + t.at.max(0)) / 2
     k = _frame(o[1], o[0])
@@ -807,7 +828,7 @@ def glb(t: Things, dark: bool, east: bool = False) -> Tuple[bytes, Dict[str, Any
     for kind in (TREE, PALM, CONIFER):
         i = np.flatnonzero(t.kind == kind)
         if len(i):
-            parts.append(_wood(t[i], kind, xy[i], g[i], east))
+            parts.append(_wood(t[i], kind, xy[i], g[i], east, light))
     i = np.flatnonzero(t.kind == BRIDGE)
     if len(i):
         sink = (t.floor[i] - g[i]).astype(np.float64)[:, None]

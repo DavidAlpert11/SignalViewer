@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 M = 111_320.0
 # unlike places on every continent; the code knows none of them
 PLACES = {"dense city": (35.68, 139.75), "small town": (38.84, -97.61), "desert": (26.5, 8.0), "wet forest": (-3.2, -60.2),
-          "high mountains": (27.72, 86.72), "farm land": (48.1, 1.7), "coast": (-33.75, 151.29), "snow": (-75.0, -60.0)}
+          "high mountains": (27.72, 86.72), "farm land": (48.1, 1.7), "coast": (-33.75, 151.29), "snow": (-75.0, 20.0), "sea": (-75.0, -60.0)}
 SEEN = "window.__svScenery && Object.values(window.__svScenery)[0]"
 # without what stands: the page's request for it is answered *nothing there*
 VIEWS = {"free": ".g3-cam-free", "above": ".g3-cam-above", "side": ".g3-cam-side"}
@@ -55,7 +55,11 @@ def open_map(pg, path, base="land", seconds=180):
 
 def settled(pg, seconds=180):
     pg.wait_for_function(f"() => {{ const s = {SEEN}; return !s || s.settled; }}", timeout=seconds * 1000, polling=100)
-    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=seconds * 1000, polling=200)
+    try:                                                 # (drawn by software in the full mode the far hills take minutes: what is there is enough)
+        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=min(seconds, 60) * 1000, polling=200)
+    except Exception as e:
+        if "Timeout" not in str(e):
+            raise
     return pg.evaluate(f"(() => {{ const s = {SEEN}; return s ? {{ things: s.things, bytes: s.bytes, kinds: s.kinds }} : null; }})()")
 
 

@@ -10,9 +10,9 @@ import type { GlobeView } from "./view";
 
 const LEVEL = 15, M = 111_320;                          // (the tiles of things: scenery.LEVEL)
 const REACH_M = 2000, SEEN_M = 4500, MOST = 20_000;     // how far from the track they stand, and from the camera they are seen; how many at once
-const LIGHT_REACH_M = 1200, LIGHT_SEEN_M = 2500, LIGHT_MOST = 6000;
+const LIGHT_REACH_M = 700, LIGHT_SEEN_M = 2500, LIGHT_MOST = 12_000;
 const AWAY_M = 750, LEAD_M = 100;                       // a place of the track says nothing of what is further off; how far a live vehicle may get until the next answer
-const APART_M = 2, FAR_M = 200, PLACES = 40_000;
+const APART_M = 2, FAR_M = 200, PLACES = 40_000, LANES = 3, AHEAD_M = 1200, THINNEST = 0.25;
 
 /** The places of the tracks, near enough to each other that none of a track is further than `apart` from one of them, or from the line between two
  *  that follow each other (never far apart: a tile is told of the ones near it): each with the lowest height of those it stands for. NaN: a hole, or between two tracks. */
@@ -55,17 +55,22 @@ export function tileOf(x: number, y: number): Tile {
 export const toTile = (t: Tile, lat: number, lon: number) =>
   Math.hypot(Math.max(0, Math.abs(turned(lon - t.lon)) * M * Math.cos((t.lat * Math.PI) / 180) - t.half), Math.max(0, Math.abs(lat - t.lat) * M - t.half));
 
-/** The tiles with a place within `reach` of the track and `seen` of the camera (`up`: its height over the ground), the nearest to it first. */
-export function tilesNear(way: Way, at: { lat: number; lon: number; up: number }, reach: number, seen: number): Tile[] {
+/** Where the camera is, `up` metres over the ground; and the ground in the middle of the picture, `ahead` metres off on `heading` (rad). */
+export interface Eye { lat: number; lon: number; up: number; heading?: number; ahead?: number }
+/** The tiles with a place within `reach` of the track and `seen` of the camera, those in the middle of the picture first; none behind a camera that
+ *  looks ahead. */
+export function tilesNear(way: Way, at: Eye, reach: number, seen: number): Tile[] {
   if (at.up >= seen || Math.abs(at.lat) > 85) return [];
   const side = Math.sqrt(seen * seen - at.up * at.up), one = tileOf(0, Math.floor(rowOf(at.lat))).half * 2, r = Math.min(40, Math.ceil(side / one)), cx = Math.floor(((at.lon + 180) / 360) * N), cy = Math.floor(rowOf(at.lat));
   const near: [number, number][] = [];                  // the places of the way that can matter here
   for (let i = 0; i < way.lat.length; i++) if (Math.hypot(way.lat[i] - at.lat, turned(way.lon[i] - at.lon) * Math.cos((at.lat * Math.PI) / 180)) * M < side + reach) near.push([way.lat[i], way.lon[i]]);
   if (!near.length) return [];
-  const out: { t: Tile; d: number }[] = [];
+  const out: { t: Tile; d: number }[] = [], ahead = at.ahead ?? 0, e = Math.sin(at.heading ?? 0), n = Math.cos(at.heading ?? 0), k = Math.cos((at.lat * Math.PI) / 180);
   for (let y = Math.max(0, cy - r); y <= Math.min(N - 1, cy + r); y++) for (let x = cx - r; x <= cx + r; x++) {
     const t = tileOf(x, y), d = toTile(t, at.lat, at.lon);
-    if (d <= side && near.some(([a, o]) => toTile(t, a, o) <= reach)) out.push({ t, d: d + 0.3 * Math.hypot(t.lat - at.lat, turned(t.lon - at.lon) * Math.cos((at.lat * Math.PI) / 180)) * M });
+    const dx = turned(t.lon - at.lon) * k * M, dy = (t.lat - at.lat) * M;
+    if (ahead > at.up && dx * e + dy * n < -1.5 * t.half) continue;
+    if (d <= side && near.some(([a, o]) => toTile(t, a, o) <= reach)) out.push({ t, d: Math.hypot(dx - ahead * e, dy - ahead * n) });
   }
   return out.sort((a, b) => a.d - b.d).map((o) => o.t);
 }
@@ -123,16 +128,17 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 }
 
 interface Extras { lat: number; lon: number; things: number; [kind: string]: number }
-interface Stood { tile: Tile; /** what it was asked with */ ask: string; way: Way; lead: { lat: number; lon: number; alt: number }[]; seq: number; model: import("cesium").Model | null; is: Extras | null; bytes: number }
-interface Hook { /** nothing more is on its way for where the camera is */ settled: boolean; things: number; bytes: number; at: [number, number] | null; kinds: Record<string, number>; /** each tile drawn now: the number of its request */ shown: () => number[]; seq: number }
+interface Stood { tile: Tile; /** what it was asked with */ ask: string; way: Way; lead: { lat: number; lon: number; alt: number }[]; seq: number; model: import("cesium").Model | null; is: Extras | null; bytes: number; /** near enough, and more than may stand at once */ left: number; /** the share it was asked with */ thin: number }
+interface Hook { /** nothing more is on its way for where the camera is */ settled: boolean; things: number; left: number; bytes: number; at: [number, number] | null; kinds: Record<string, number>; /** each tile drawn now: the number of its request */ shown: () => number[]; /** the longitude its way ends at */ way: () => number; seq: number }
 const hooks = () => ((window as unknown as { __svScenery?: Record<string, Hook> }).__svScenery ??= {});     // for tests
 
-/** All of it for one map: what is wanted where the camera is, asked for one tile at a time, and taken away when it is no longer near. */
+/** All of it for one map: what is wanted where the camera is, asked for a few tiles at a time, and taken away when it is no longer near. */
 class Scenery {
   private stood = new Map<string, Stood>();
-  private busy = false;
+  private asked = new Set<string>();
+  private thin = 1;
   private stop = new AbortController();
-  private was = { lat: NaN, lon: NaN, up: NaN };
+  private was: Required<Eye> = { lat: NaN, lon: NaN, up: NaN, heading: NaN, ahead: NaN };
   private offs: (() => void)[] = [];
   private seq = 0;
   private grown = false;                                // the track has grown since the map was made: it is a live one
@@ -148,7 +154,7 @@ class Scenery {
   constructor(view: GlobeView, w: import("cesium").CesiumWidget, cz: C, look: { light: boolean; dark: boolean; east: boolean }, way: Way, onAny: (any: boolean) => void) {
     const id = view.plot.id;
     this.view = view; this.w = w; this.cz = cz; this.look = look; this.way = way; this.id = id; this.onAny = onAny;
-    hooks()[id] = { settled: false, things: 0, bytes: 0, at: null, kinds: {}, seq: 0, shown: () => [...this.stood.values()].filter((s) => s.model?.show).map((s) => s.seq) };
+    hooks()[id] = { way: () => this.way.lon[this.way.lon.length - 1], settled: false, things: 0, left: 0, bytes: 0, at: null, kinds: {}, seq: 0, shown: () => [...this.stood.values()].filter((s) => s.model?.show).map((s) => s.seq) };
     this.shader = holes(cz, !look.light);
     this.offs.push(w.scene.preRender.addEventListener(() => this.before()));
     this.plan();
@@ -173,7 +179,7 @@ class Scenery {
 
   private before() {
     const { cz, w } = this, at = this.eye();
-    if (!(Math.hypot(at.lat - this.was.lat, turned(at.lon - this.was.lon)) * M < 60 && Math.abs(at.up - this.was.up) < 60)) this.plan();
+    if (!(Math.hypot(at.lat - this.was.lat, turned(at.lon - this.was.lon)) * M < 60 && Math.abs(at.up - this.was.up) < 60 && Math.abs(at.ahead - this.was.ahead) < 200 && Math.cos(at.heading - this.was.heading) > 0.94)) this.plan();
     // the vehicles are seen through what stands before them
     const px = w.scene.drawingBufferHeight / Math.max(1, w.canvas.clientHeight), seen = [...this.view.scene3.current.models.values()].filter((v) => v.show && v.ready);
     const win = new cz.Cartesian2(), on = new cz.Cartesian3();
@@ -187,53 +193,65 @@ class Scenery {
   }
 
   /** Where the camera is, and how high over the ground there is now (the first tiles of it may be kilometres off). */
-  private eye() {
+  private eye(): Required<Eye> {
     const { cz, w } = this, c = w.camera.positionCartographic;
-    return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), up: Math.max(0, c.height - (w.scene.globe.getHeight(c) ?? 0)) };
+    const up = Math.max(0, c.height - (w.scene.globe.getHeight(c) ?? 0)), down = -w.camera.pitch;
+    return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), up, heading: down > 1.5 ? 0 : w.camera.heading, ahead: down > 0.05 ? Math.min(AHEAD_M, up / Math.tan(down)) : AHEAD_M };
   }
 
   private plan() {
     const { reach, seen } = this.far, at = this.was = this.eye();
     const want = tilesNear(this.way, at, reach, seen), keys = new Set(want.map((t) => `${t.x},${t.y}`));
     // (kept a little longer than it is asked for: a camera that goes to and fro does not load it again and again)
-    const keep = new Set(tilesNear(this.way, at, reach, seen * 1.3).map((t) => `${t.x},${t.y}`));
+    const keep = new Set(tilesNear(this.way, { lat: at.lat, lon: at.lon, up: at.up }, reach, seen * 1.3).map((t) => `${t.x},${t.y}`));
     for (const [k, s] of this.stood) if (!keys.has(k) && !keep.has(k)) { this.take(s); this.stood.delete(k); }
     const hook = hooks()[this.id];
     if (hook) hook.at = want.length ? [want[0].lat, want[0].lon] : null;
-    this.say(false);
-    void this.next(want);
+    this.next(want);
   }
 
-  private async next(want: Tile[]) {
-    if (this.busy || this.stop.signal.aborted) { this.again = true; return; }
-    this.again = false;
-    const { most, reach } = this.far;
+  /** What is wanted and not there, the nearest first, a few at a time (each answer plans again). */
+  private next(want: Tile[]) {
+    const { most, reach } = this.far, wanted = new Set(want.map((t) => `${t.x},${t.y}`));
+    if (this.count() > 0.8 * most) for (const [k, s] of this.stood) if (!wanted.has(k)) { this.take(s); this.stood.delete(k); }      // (room for what is seen)
     for (const tile of want) {
-      const key = `${tile.x},${tile.y}`, old = this.stood.get(key), lead = this.lead, way = this.way;
-      const body: SceneryBody = { x: tile.x, y: tile.y, ...this.withLead(partFor(way, tile, reach + 100), lead, tile), apart: way.apart, ...this.look };
+      const key = `${tile.x},${tile.y}`, old = this.stood.get(key), { lead, way } = this;
+      if (this.asked.has(key)) continue;
+      const body: SceneryBody = { x: tile.x, y: tile.y, ...this.withLead(partFor(way, tile, reach + 100), lead, tile), apart: way.apart, thin: this.thin, ...this.look };
       const ask = JSON.stringify(body);
-      if (old?.ask === ask) { if (old.model && !old.model.show) { old.model.show = true; } old.way = way; old.lead = lead; continue; }
-      if (!old && [...this.stood.values()].reduce((a, s) => a + (s.is?.things ?? 0), 0) >= most) break;      // the farthest are left out
-      this.busy = true;
-      const seq = ++this.seq, got = await this.ask(ask);
-      this.busy = false;
-      if (this.stop.signal.aborted) { got?.model.destroy(); return; }
-      if (old) this.take(old);
-      if (got) {
-        this.w.scene.primitives.add(got.model, 0);
-        // (the track went on while this was made)
-        if (uncleared(way, lead, this.way).some((p) => toTile(tile, p.lat, p.lon) < AWAY_M)) got.model.show = false;
-      }
-      this.stood.set(key, { tile, ask, way, lead, seq, model: got?.model ?? null, is: got?.is ?? null, bytes: got?.bytes ?? 0 });
-      this.say(false);
-      this.w.scene.requestRender();
-      this.plan();
-      return;
+      if (old?.ask === ask) { if (old.model && !old.model.show) { old.model.show = true; this.w.scene.requestRender(); } old.way = way; old.lead = lead; continue; }
+      if (this.asked.size >= LANES || (!old && this.count() >= most)) break;                                 // (the farthest are left out)
+      this.asked.add(key);
+      void this.one(tile, key, ask, way, lead, ++this.seq, this.thin);
     }
-    if (this.again) { this.plan(); return; }
-    this.say(true);
+    this.say(!this.asked.size);
   }
-  private again = false;
+
+  private async one(tile: Tile, key: string, ask: string, way: Way, lead: Stood["lead"], seq: number, thin: number) {
+    const got = await this.ask(ask);
+    this.asked.delete(key);
+    if (this.stop.signal.aborted || this.w.isDestroyed()) { got?.model.destroy(); return; }
+    const old = this.stood.get(key);
+    if (old) this.take(old);
+    this.stood.delete(key);
+    const room = !got || this.count() + got.is.things <= this.far.most;
+    if (got && !room) {
+      got.model.destroy();
+      // more than may stand at once: fewer everywhere, not none past an edge (once all there is was asked for with the last share)
+      const stale = thin !== this.thin || [...this.stood.values()].some((s) => s.thin !== this.thin);
+      if (!stale && this.thin > THINNEST) this.thin *= 0.75;
+      if (stale || this.thin > THINNEST) { this.plan(); return; }
+    }
+    if (got && room) {
+      this.w.scene.primitives.add(got.model, 0);
+      // (the track went on while this was made)
+      if (uncleared(way, lead, this.way).some((p) => toTile(tile, p.lat, p.lon) < AWAY_M)) got.model.show = false;
+    }
+    this.stood.set(key, { tile, ask, way, lead, seq, model: room ? got?.model ?? null : null, is: room ? got?.is ?? null : null, bytes: room ? got?.bytes ?? 0 : 0, left: room ? 0 : got!.is.things, thin });
+    this.w.scene.requestRender();
+    this.plan();
+  }
+  private count() { let n = 0; for (const s of this.stood.values()) n += s.is?.things ?? 0; return n; }
 
   /** Room round a live vehicle for what it flies until the next answer. */
   private withLead(part: Pick<SceneryBody, "lat" | "lon" | "alt">, lead: Stood["lead"], t: Tile) {
@@ -266,7 +284,7 @@ class Scenery {
     if (!hook) return;
     const kinds: Record<string, number> = {};
     for (const s of all) for (const [k, v] of Object.entries(s.is ?? {})) if (k !== "lat" && k !== "lon" && k !== "things") kinds[k] = (kinds[k] ?? 0) + v;
-    Object.assign(hook, { settled, kinds, things: all.reduce((a, s) => a + (s.is?.things ?? 0), 0), bytes: all.reduce((a, s) => a + s.bytes, 0), seq: this.seq });
+    Object.assign(hook, { settled, kinds, things: this.count(), left: all.reduce((a, s) => a + s.left, 0), bytes: all.reduce((a, s) => a + s.bytes, 0), seq: this.seq });
     this.onAny(hook.things > 0);
   }
 

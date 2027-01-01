@@ -350,7 +350,8 @@ flight. Nothing is copied; each file keeps its own rate.
   no internet too) and **My maps**. Opening the picker downloads nothing.
   *Landscape* draws the place as it might look, anywhere on earth, with no internet: the heights, shores, main roads and where towns, woods and
   deserts are come from the app's data; each field, tree and roof is made up, and the map says so. A real photo you already have (your own
-  MBTiles, satellite pictures seen before) lies over it by itself.
+  MBTiles, satellite pictures seen before) lies over it by itself. Round a track there are [houses, trees and bridges](maps-and-3d.md#scenery) too: not real
+  either, never within 30 m of the track, and no number reads them.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server
     (XYZ / TMS, for example on the local network); it is used like any background, in exports too.
     *Never use the network* blocks a server on the internet, not one on this PC or a private address.

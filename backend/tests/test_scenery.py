@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(not basemap.available(), reason="no basemap data
 
 # eight unlike places, on every continent: none of them is known to the code
 PLACES = {"dense city": (35.68, 139.75), "small town": (38.84, -97.61), "desert": (26.5, 8.0), "wet forest": (-3.2, -60.2),
-          "high mountains": (27.9, 86.8), "farm land": (48.1, 1.7), "coast": (-33.75, 151.29), "snow": (-75.0, -60.0)}
+          "high mountains": (27.9, 86.8), "farm land": (48.1, 1.7), "coast": (-33.75, 151.29), "snow": (-75.0, 20.0), "sea": (-75.0, -60.0)}
 ASIDE, AROUND, SHARE = 30.0, 150.0, 0.5          # the contract: metres sideways of a track; within so many, no higher than this share of its height
 BUILT = ("house", "block", "tower")
 MAX_THINGS, MAX_MB = 20_000, 20                    # what stands within 2 km of one place, all of it: how many, and the bytes sent for them
@@ -158,7 +158,7 @@ def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
 
 
 def test_no_tree_above_its_line_in_a_desert_on_ice_or_on_a_road():
-    for name in ("desert", "snow"):
+    for name in ("desert", "snow", "sea"):
         assert sum(len(t) for t in _all(name, 2)) == 0, name
     # the Alps and the Himalaya: 850 m under the lasting snow (natural.SNOW) no tree, give or take the line's own raggedness (360 m)
     from app.natural import SNOW
@@ -210,14 +210,14 @@ def test_the_houses_stand_on_the_lots_the_ground_draws():
     """The same function gives both: the middle of a house is inside one drawn lot, and so is all of it."""
     from app import natural
     x, y = _xy(*PLACES["dense city"])
-    t = scenery.stand(x, y)
+    t, tile = scenery.stand(x, y), scenery._Tile(x, y)
     k = np.flatnonzero(_of(t, *BUILT))[:400]
     rim = _round_it(scenery.corners(t)[k])
     c = t.at[k][:, None]
     for i in range(len(k)):
         p = np.vstack([c[i], rim[i]])
         X, Y = (p[:, 0] + 180) / 360 * natural.EARTH, (1 - np.arcsinh(np.tan(np.radians(p[:, 1]))) / np.pi) / 2 * natural.EARTH
-        who, edge = scenery.lot_at(X, Y)
+        who, edge = scenery.lot_at(X, Y, tile)
         assert len(set(np.round(who, 6))) == 1 and edge.min() > 0
 
 
