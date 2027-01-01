@@ -59,9 +59,9 @@ class SceneryBody(BaseModel):
     lat: List[Optional[float]]
     lon: List[Optional[float]]
     alt: List[Optional[float]] = Field(description="metres above the sea as drawn; null: not known, as if on the ground")
-    apart: float = Field(0.0, ge=0, description="metres: no place of a track is further than this from one that is sent")
+    apart: float = Field(0.0, ge=0, allow_inf_nan=False, description="metres: no place of a track is further than this from one that is sent")
     light: bool = Field(False, description="no graphics card: fewer, and only near the track")
-    thin: float = Field(1.0, gt=0, le=1, description="a share of them: more would stand at once than the page may hold")
+    thin: float = Field(1.0, gt=0, le=1, allow_inf_nan=False, description="a share of them: more would stand at once than the page may hold")
     dark: bool = False
     east: bool = Field(False, description="the sun is in the east")
 

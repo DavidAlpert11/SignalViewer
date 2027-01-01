@@ -402,66 +402,113 @@ def lot_at(X: np.ndarray, Y: np.ndarray, q: _Tile) -> Tuple[np.ndarray, np.ndarr
 DECK_STEP, DECK_UP, BANK_M, INLET_M = 16.0, 5.0, 14.0, 250.0               # a bridge's piece (m of the plane), how high it is over the ground, how far over the bank it begins, the widest arm of the sea
 
 
-def _bridges(q: _Tile) -> Things:
-    """A deck wherever a known road is over a known river, or over an arm of the sea or a lake with land at both its ends: pieces of the road, each end of
-    one as high as the next begins. The crossing is real; its shape is by rule."""
-    if not q.ways or (q.stream_tree is None and q.in_water.max() == 0):
-        return NONE
-    from scipy.spatial import cKDTree
-    k, out = q.k, []
-    lo, hi = np.array([q.x0, q.y0]), np.array([float(q.X[-1, -1]), float(q.Y[-1, -1])])
-    flow = []                                                              # where the rivers are, which way they run, how wide
-    for p, wide, _r in q.streams:
-        near = ((np.maximum(p[:-1], p[1:]) >= lo - 300) & (np.minimum(p[:-1], p[1:]) <= hi + 300)).all(1)
-        for u, v in zip(p[:-1][near], np.diff(p, axis=0)[near]):
-            n = int(np.hypot(*v) / 4) + 1
-            flow.append(np.column_stack([u + v * (np.arange(n) / n)[:, None], np.tile([*(v / max(np.hypot(*v), 1e-9)), wide], (n, 1))]))
-    river = np.vstack(flow) if flow else np.zeros((0, 5))
-    for p, cls in q.ways:
-        s = np.append(0, np.cumsum(np.hypot(*np.diff(p, axis=0).T)))       # along the road from its own start: every tile has the same pieces
-        seg = np.flatnonzero(((np.maximum(p[:-1], p[1:]) >= lo) & (np.minimum(p[:-1], p[1:]) <= hi)).all(1))
-        if not len(seg):
-            continue
-        i = np.unique(np.concatenate([np.arange(math.ceil(s[g] / DECK_STEP), math.floor(s[g + 1] / DECK_STEP) + 1) for g in seg]))
-        if not len(i):
-            continue
-        at = i * DECK_STEP
-        x, y = np.interp(at, s, p[:, 0]), np.interp(at, s, p[:, 1])
-        here = (x >= lo[0]) & (x <= hi[0]) & (y >= lo[1]) & (y <= hi[1])
-        i, x, y = i[here], x[here], y[here]
-        if len(i) < 2:
-            continue
-        deep = np.full(len(i), -1e4)                                       # metres into the water, negative on land
-        if len(river):
-            d, j = cKDTree(river[:, :2]).query(np.column_stack([x, y]))
-            way = np.column_stack([np.gradient(x), np.gradient(y)])
-            way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
-            cross = np.abs(way[:, 0] * river[j, 3] - way[:, 1] * river[j, 2])           # (a road that runs along a river in the data is no bridge)
-            deep = np.where((cross > 0.35) & (q.to_water[q.pixel(x, y)] > 0), river[j, 4] / 2 - d * k, deep)
-        sea = q.pixel(x, y)
-        inlet = np.where(q.f.whole[sea], -q.to_water[sea], q.in_water[sea])
-        for first, end in _runs(inlet > 0, i):                                   # an arm of the water, with both its banks seen from here
-            if first > 0 and end < len(i) and (end - first) * DECK_STEP <= INLET_M and inlet[first:end].max() > 8:
-                m = slice(max(0, first - 2), end + 2)
-                deep[m] = np.maximum(deep[m], inlet[m])
-        on = deep > -BANK_M
-        for a, b in _runs(on, i):
-            if b - a < 2 or deep[a:b].max() < 3:
+def _depths(x: int, y: int, q: Optional[_Tile] = None) -> Dict[tuple, Tuple[np.ndarray, np.ndarray]]:
+    """How far into the water each place of each known road is (m; negative: on land), at places DECK_STEP apart from the road's own start, by the road:
+    those on this tile and one more round it. A place's depth is the one its OWN tile says: whoever builds a bridge there, they all say the same."""
+    def make() -> Dict[tuple, Tuple[np.ndarray, np.ndarray]]:
+        from scipy.spatial import cKDTree
+        t = q or _Tile(x, y)
+        out: Dict[tuple, Tuple[np.ndarray, np.ndarray]] = {}
+        if not t.ways or (t.stream_tree is None and t.in_water.max() == 0):
+            return out
+        lo, hi = np.array([t.x0, t.y0]), np.array([float(t.X[-1, -1]), float(t.Y[-1, -1])])
+        flow = []                                                          # where the rivers are, which way they run, how wide
+        for p, wide, _r in t.streams:
+            near = ((np.maximum(p[:-1], p[1:]) >= lo - 300) & (np.minimum(p[:-1], p[1:]) <= hi + 300)).all(1)
+            for u, v in zip(p[:-1][near], np.diff(p, axis=0)[near]):
+                n = int(np.hypot(*v) / 4) + 1
+                flow.append(np.column_stack([u + v * (np.arange(n) / n)[:, None], np.tile([*(v / max(np.hypot(*v), 1e-9)), wide], (n, 1))]))
+        river = np.vstack(flow) if flow else np.zeros((0, 5))
+        tree = cKDTree(river[:, :2]) if len(river) else None
+        for p, cls in t.ways:
+            s = np.append(0, np.cumsum(np.hypot(*np.diff(p, axis=0).T)))   # along the road from its own start: every tile has the same places
+            seg = np.flatnonzero(((np.maximum(p[:-1], p[1:]) >= lo) & (np.minimum(p[:-1], p[1:]) <= hi)).all(1))
+            if not len(seg):
                 continue
-            lon, lat = q.ll(x[a:b], y[a:b])
+            i = np.unique(np.concatenate([np.arange(math.ceil(s[g] / DECK_STEP), math.floor(s[g + 1] / DECK_STEP) + 1) for g in seg]))
+            X, Y = np.interp(i * DECK_STEP, s, p[:, 0]), np.interp(i * DECK_STEP, s, p[:, 1])
+            here = (X >= lo[0]) & (X <= hi[0]) & (Y >= lo[1]) & (Y <= hi[1])
+            i, X, Y = i[here], X[here], Y[here]
+            if not len(i):
+                continue
+            j = t.pixel(X, Y)
+            deep = np.full(len(i), -1e4)
+            if tree is not None:
+                d, r = tree.query(np.column_stack([X, Y]))
+                way = np.column_stack([np.interp((i + 1) * DECK_STEP, s, p[:, a]) - np.interp((i - 1) * DECK_STEP, s, p[:, a]) for a in (0, 1)])
+                way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+                cross = np.abs(way[:, 0] * river[r, 3] - way[:, 1] * river[r, 2])       # (a road that runs along a river in the data is no bridge)
+                deep = np.where((cross > 0.35) & (t.to_water[j] > 0), river[r, 4] / 2 - d * t.k, deep)
+            inlet = np.where(t.f.whole[j], -t.to_water[j], t.in_water[j])
+            for first, end in _runs(inlet > 0, i):                         # an arm of the water, with both its banks seen from here
+                if first > 0 and end < len(i) and (end - first) * DECK_STEP <= INLET_M and inlet[first:end].max() > 8:
+                    m = slice(max(0, first - 2), end + 2)
+                    deep[m] = np.maximum(deep[m], inlet[m])
+            w, rim = natural.EARTH / 2 ** LEVEL, DECK_STEP * 1.01
+            mine = (X >= x * w - rim) & (X < (x + 1) * w + rim) & (Y >= y * w - rim) & (Y < (y + 1) * w + rim)
+            if (deep[mine] > -BANK_M).any():
+                out[_road(p, cls)] = (i[mine], deep[mine])
+        return out
+    return _deep.once((x, y, basemap.ground_version()), make)
+
+
+def _road(p: np.ndarray, cls: int) -> tuple:
+    return cls, len(p), *p[0].tolist(), *p[-1].tolist()
+
+
+def _bridges(q: _Tile) -> Tuple[Things, Things]:
+    """A deck wherever a known road is over a known river, or over an arm of the sea or a lake with land at both its ends: pieces of the road, each end of
+    one as high as the next begins. The crossing is real; its shape is by rule. A bridge is followed from bank to bank, out of this tile too: (its
+    pieces that are of this tile, those of the same bridges that are of others)."""
+    k, mine, others = q.k, [], []
+    roads = {_road(p, cls): (p, cls) for p, cls in q.ways}
+    w = natural.EARTH / 2 ** LEVEL
+    for key, (i, deep) in _depths(q.x, q.y, q).items():
+        p, cls = roads[key]
+        s = np.append(0, np.cumsum(np.hypot(*np.diff(p, axis=0).T)))
+        known: Dict[int, float] = {}
+
+        def wet(n: int) -> float:
+            """What the place's own tile says of it; far on land: nothing known there, or past the road's end."""
+            if n not in known:
+                if not 0 <= n * DECK_STEP <= s[-1]:
+                    return -1e4
+                X, Y = np.interp(n * DECK_STEP, s, p[:, 0]), np.interp(n * DECK_STEP, s, p[:, 1])
+                i_, d_ = _depths(min(int(X // w), 2 ** LEVEL - 1), int(Y // w)).get(key, ((), ()))
+                known.update((int(a), float(b)) for a, b in zip(i_, d_) if (np.interp(a * DECK_STEP, s, p[:, 0]) // w, np.interp(a * DECK_STEP, s, p[:, 1]) // w) == (X // w, Y // w))
+                known.setdefault(n, -1e4)
+            return known[n]
+        past = -1                                                          # (the last place of the bridge before)
+        for n in i[deep > -BANK_M].tolist():
+            if n <= past or wet(n) <= -BANK_M:
+                continue
+            a = b = n
+            while wet(a - 1) > -BANK_M:
+                a -= 1
+            while wet(b + 1) > -BANK_M:
+                b += 1
+            past = b
+            at = np.arange(a, b + 1)
+            d = np.array([wet(m) for m in at.tolist()])
+            if len(at) < 2 or d.max() < 3:
+                continue
+            x, y = np.interp(at * DECK_STEP, s, p[:, 0]), np.interp(at * DECK_STEP, s, p[:, 1])
+            lon, lat = q.ll(x, y)
             g = drawn_ground(lat, lon)
             base = np.maximum.reduce([np.append(g[1:], g[-1]), g, np.insert(g[:-1], 0, g[0])])         # (level over a dip of our ground)
-            top = base + 0.4 + DECK_UP * natural._step(deep[a:b], -BANK_M, BANK_M)
-            n = b - a - 1
-            mx, my = (x[a:b - 1] + x[a + 1:b]) / 2, (y[a:b - 1] + y[a + 1:b]) / 2
-            ex, ey = np.diff(x[a:b]), -np.diff(y[a:b])
+            top = base + 0.4 + DECK_UP * natural._step(d, -BANK_M, BANK_M)
+            mx, my = (x[:-1] + x[1:]) / 2, (y[:-1] + y[1:]) / 2
+            ex, ey = np.diff(x), -np.diff(y)
             mlon, mlat = q.ll(mx, my)
             floor = np.minimum(g[:-1], g[1:])
-            pier = ((i[a:b - 1] % 3) == 0) & (deep[a:b - 1] > 0)
-            t = Things.of(BRIDGE, mlon, mlat, np.column_stack([np.hypot(ex, ey) * k, np.full(n, basemap._WIDE[cls] + 2)]), np.maximum(top[:-1], top[1:]) - floor, floor, np.arctan2(ey, ex), 0, 0.5, q.lie.dry[q.pixel(mx, my)], q.lie.white[q.pixel(mx, my)],
-                          np.column_stack([top[:-1], top[1:], pier]), np.tile([lon[0], lat[0], lon[-1], lat[-1]], (n, 1)))
-            out.append(t[q.mine(mx, my)])
-    return _join(out)
+            pier = ((at[:-1] % 3) == 0) & (d[:-1] > 0)
+            t = Things.of(BRIDGE, mlon, mlat, np.column_stack([np.hypot(ex, ey) * k, np.full(len(mx), basemap._WIDE[cls] + 2)]), np.maximum(top[:-1], top[1:]) - floor, floor, np.arctan2(ey, ex), 0, 0.5, q.lie.dry[q.pixel(mx, my)], q.lie.white[q.pixel(mx, my)],
+                          np.column_stack([top[:-1], top[1:], pier]), np.tile([lon[0], lat[0], lon[-1], lat[-1]], (len(mx), 1)))
+            here = q.mine(mx, my)
+            if here.any():
+                mine.append(t[here])
+                others.append(t[~here])
+    return _join(mine), _join(others)
 
 
 def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
@@ -476,31 +523,39 @@ def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
     return out + ([(a, len(on))] if a is not None else [])
 
 
-_kept = Recent(KEPT)
+_kept = Recent(KEPT)               # (a tile's things, the pieces of its bridges that are of other tiles)
+_deep = Recent(4 * KEPT)           # (small: the places of a road by a river)
 _pen = threading.Semaphore(2)    # tiles worked out at once: the ground's own are drawn beside them
 
 
 def forget() -> None:
     _kept.clear()
+    _deep.clear()
     _ground_tile.cache_clear()
     _towns.cache_clear()
 
 
 def kept_bytes() -> int:
-    return sum(t.nbytes for t in _kept.values()) + _ground_tile.cache_info().currsize * 4 * basemap.TERRAIN_SIZE ** 2 + _towns.cache_info().currsize * 4 * TOWN_PX ** 2
+    return sum(t.nbytes + b.nbytes for t, b in _kept.values()) + _ground_tile.cache_info().currsize * 4 * basemap.TERRAIN_SIZE ** 2 + _towns.cache_info().currsize * 4 * TOWN_PX ** 2
 
 
 def stand(x: int, y: int) -> Things:
     """Everything that stands on a tile, by the place alone (no track yet)."""
+    return _stand(x, y)[0]
+
+
+def _stand(x: int, y: int) -> Tuple[Things, Things]:
+    """... and the pieces of its bridges that are of other tiles."""
     n = 2 ** LEVEL
     if not (0 <= x < n and 0 <= y < n) or not basemap.available():
-        return NONE
+        return NONE, NONE
 
-    def make() -> Things:
+    def make() -> Tuple[Things, Things]:
         with _pen:
             basemap._load()
             q = _Tile(x, y)
-            return _join([_bridges(q), _houses(q), _trees(q)])
+            mine, others = _bridges(q)
+            return _join([mine, _houses(q), _trees(q)]), others
     return _kept.once((x, y, basemap.ground_version()), make)
 
 
@@ -558,23 +613,38 @@ def clear(t: Things, lat: np.ndarray, lon: np.ndarray, agl: np.ndarray, ground: 
     h = np.where(low & block, np.floor(np.minimum(most, 1e6) / FLOOR_M) * FLOOR_M, np.where(low & tree, most, h)).astype(np.float32)
     h = np.minimum(h, np.nextafter(np.where(low, most, np.inf).astype(np.float32), np.float32(0)))      # (never over it by a rounding)
     stay = (near > ASIDE_M) & np.where(low, np.where(block, h >= FLOOR_M * 0.999, tree & (h >= 0.65 * t.h)), True)
-    bridge = np.flatnonzero((t.kind == BRIDGE) & np.any(t.span, axis=1))
-    if len(bridge):                                                        # a bridge with a hole in it is none: all of it, or nothing
-        gone = {tuple(s) for s in t.span[bridge[~stay[bridge]]]}
-        ends = np.unique(t.span[bridge], axis=0)
-        for e in ends:                                                     # (what of it stands in the next tile)
-            a, b = _from(e[[0, 2]], e[[1, 3]], *o)
-            n = max(2, int(math.hypot(*(b - a)) / 10))
-            line = a + (b - a) * np.linspace(0, 1, n)[:, None]
-            if (np.hypot(p[:, None, 0] - line[None, :, 0], p[:, None, 1] - line[None, :, 1]).min(1) < ASIDE_M + 20).any():
-                gone.add(tuple(e))
-        stay[bridge] &= [tuple(s) not in gone for s in t.span[bridge]]
     out = t[stay]
     shrunk = (h / np.maximum(t.h, 1e-6))[stay]
     out.h = h[stay]
     out.size = np.where(tree[stay, None], out.size * shrunk[:, None], out.size)
     out.roof = np.where(shrunk < 1, 0, out.roof).astype(np.float32)
     return out
+
+
+def _bridges_left(t: Things, beyond: Things, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, near: float, off: float) -> np.ndarray:
+    """Which of a tile's pieces of bridges stand (one answer for each thing of `t`): a bridge with a hole in it is none, so all of it stands or nothing,
+    wherever its pieces are. Each is asked of as a whole and by itself - its own frame, its own places of the track - so that every tile it stands on
+    says the same. None of a bridge that goes on farther than `near` from the track, where the next tile would have none."""
+    left = np.zeros(len(t), bool)
+    mine = np.flatnonzero(t.kind == BRIDGE)
+    all_ = _join([t[mine], beyond])
+    for e in np.unique(t.span[mine], axis=0):
+        b = all_[(all_.span == e).all(1)]
+        b = b[np.lexsort((b.at[:, 1], b.at[:, 0]))]                        # (the same order whichever tile asks)
+        o = (float(e[0]), float(e[1]))
+        p, c = _from(lon, lat, *o), _from(b.at[:, 0], b.at[:, 1], *o)
+        far = np.full(len(b), np.inf)
+        here = np.flatnonzero(((p >= c.min(0) - near) & (p <= c.max(0) + near)).all(1))
+        for i in range(0, len(here), 4096):
+            far = np.minimum(far, np.hypot(*(p[None, here[i:i + 4096]] - c[:, None]).transpose(2, 0, 1)).min(1))
+        if far.max() > near:
+            continue
+        reach = AROUND_M + STEP_M + off + max(0.0, float(b.h.max()) - LOW_M) / RISE + float(b.size.max())
+        here = np.flatnonzero(((p >= c.min(0) - reach) & (p <= c.max(0) + reach)).all(1))
+        g = basemap.ground_at(lat[here], lon[here], fetch=False).astype(np.float64) if len(here) else np.zeros(0)
+        if len(clear(b, lat[here], lon[here], np.where(np.isfinite(alt[here]), alt[here] - g, 0.0), g, off)) == len(b):
+            left[mine[(t.span[mine] == e).all(1)]] = True
+    return left
 
 
 def _places(lat: Any, lon: Any, alt: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -602,11 +672,21 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     """A tile's things that stand with a track: near it everything that may (clear), farther fewer, none past NEAR_M. `alt`: metres above the sea; not
     known: as if it were on the ground; `apart`: metres a place of the track may lie off the ones given; `thin`:
     a share of them, everywhere alike (more would stand at once than a page may hold)."""
-    t = stand(x, y)
+    t, beyond = _stand(x, y)
     la, lo, z = _places(lat, lon, alt)
     if not len(t) or not len(la):
         return NONE
     near, full = (LIGHT_NEAR_M, LIGHT_FULL_M) if light else (NEAR_M, FULL_M)
+    off = STEP_M ** 2 / 8 / ASIDE_M + 0.2 + apart
+    bridge = t.kind == BRIDGE
+    bridges, t = t[bridge & _bridges_left(t, beyond, la, lo, z, near, off)] if bridge.any() else NONE, t[~bridge]
+    return _join([bridges, _beside_it(t, la, lo, z, near, full, light, off, thin)])
+
+
+def _beside_it(t: Things, la: np.ndarray, lo: np.ndarray, z: np.ndarray, near: float, full: float, light: bool, off: float, thin: float) -> Things:
+    """The houses and trees of around()."""
+    if not len(t):
+        return NONE
     o = (float(t.at[0, 0]), float(t.at[0, 1]))
     p, c = _from(lo, la, *o), _from(t.at[:, 0], t.at[:, 1], *o)
     here = ((p >= c.min(0) - near) & (p <= c.max(0) + near)).all(1)
@@ -621,12 +701,12 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     if light:
         share = np.where(t.kind <= TOWER, 0.95 - 0.75 * w ** 1.2, 0.8 - 0.7 * w ** 0.8)
     share = np.where(tree, np.maximum(share * thin, thin * FEW / max(1, int(tree.sum()))), share * thin)            # (a row of trees at a field is few: all of it)
-    t = t[(d <= near) & ((_chance(np.rint(t.at[:, 0] * 2e5), np.rint(t.at[:, 1] * 2e5), 391) < share) | (t.kind == BRIDGE))]
+    t = t[(d <= near) & (_chance(np.rint(t.at[:, 0] * 2e5), np.rint(t.at[:, 1] * 2e5), 391) < share)]
     if not len(t):
         return NONE
     reach = min(NEAR_M, AROUND_M + float(t.h.max()) / RISE)                        # past this nothing is asked of a thing
     near_ = ((p >= c.min(0) - reach) & (p <= c.max(0) + reach)).all(1)
-    la, lo, z, p, off = la[near_], lo[near_], z[near_], p[near_], STEP_M ** 2 / 8 / ASIDE_M + 0.2 + apart
+    la, lo, z, p = la[near_], lo[near_], z[near_], p[near_]
     if not len(p):
         return t
     g = basemap.ground_at(la, lo, fetch=False).astype(np.float64)
