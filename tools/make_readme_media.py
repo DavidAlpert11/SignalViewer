@@ -987,6 +987,7 @@ def img_42_report_process(b, app):
     ctx, pg = page(b, app)
     _what_changed(pg)
     pg.click(".areas button[data-area=report]")
+    pg.locator(".rd-head .seg button").nth(1).click()           # the example's report opens read: Both
     pg.wait_for_selector(".rd .rd-text", timeout=30000)
     pg.locator(".rd-text").fill("# Heavy payload: the roll in gusts\n\nThe roll peaked at **{{ max({heavy_payload.csv:Roll}) :.1f }}°** at "
                                 "{{ tmax({heavy_payload.csv:Roll}) :.1f }} s; motor 3 reached {{ max({heavy_payload.csv:Motor3}) :.0f }}.\n\n[[process]]\n\n[[tab1]]\n")

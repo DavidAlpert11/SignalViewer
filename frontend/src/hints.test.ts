@@ -10,33 +10,22 @@ beforeEach(() => { setPref("hintsSeen", null); setPref("hintsOff", null); useApp
 
 describe("DS1: tips shown once", () => {
   it("once per tip, remembered in the prefs", () => {
-    expect(hintOnce("span", "hintSpan")).toBe(true);
+    expect(hintOnce("mvTop", "mvTop")).toBe(true);
     expect(hints()).toHaveLength(1);
-    expect(hints()[0].text).toContain("right-click between them");
-    expect(hintOnce("span", "hintSpan")).toBe(false);
-    expect(getPrefValue("hintsSeen")).toEqual(["span"]);
-    expect(hintOnce("made", "hintMade")).toBe(true);
+    expect(hints()[0].text).toContain("File ▾");
+    expect(hintOnce("mvTop", "mvTop")).toBe(false);
+    expect(getPrefValue("hintsSeen")).toEqual(["mvTop"]);
+    expect(hintOnce("mvRuns", "mvRuns")).toBe(true);
     // UAT: one tip at a time - the newer one takes the older one's place
     expect(hints()).toHaveLength(1);
-    expect(hints()[0].key).toBe("hint-made");
+    expect(hints()[0].key).toBe("hint-mvRuns");
   });
   it("No more tips stops every tip; Show the tips again brings them back", () => {
-    hintOnce("span", "hintSpan");
+    hintOnce("mvTop", "mvTop");
     hints()[0].action2!.run();                     // "No more tips"
-    expect(hintOnce("made", "hintMade")).toBe(false);
+    expect(hintOnce("mvRuns", "mvRuns")).toBe(false);
     resetHints();
-    expect(hintOnce("span", "hintSpan")).toBe(true);
-  });
-  it("the first two chips selected show the selection's tip, with Show me", () => {
-    const off = watchHints();
-    useApp.setState({ multi: [{ plotId: "p", sig: "a/x" }] });
-    expect(hints()).toHaveLength(0);
-    useApp.setState({ multi: [{ plotId: "p", sig: "a/x" }, { plotId: "p", sig: "a/y" }] });
-    expect(hints()).toHaveLength(1);
-    expect(hints()[0].action?.label).toBe("Show me");
-    useApp.setState({ multi: [] }); useApp.setState({ multi: [{ plotId: "p", sig: "a/x" }, { plotId: "p", sig: "a/y" }] });
-    expect(hints()).toHaveLength(1);              // once
-    off();
+    expect(hintOnce("mvTop", "mvTop")).toBe(true);
   });
 });
 

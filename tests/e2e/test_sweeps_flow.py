@@ -86,7 +86,7 @@ def _sweep_report(pg, name, fmt="HTML"):
     """COH-5: Sweeps' File ▾ ▸ Report… puts [[sweep]] in the one report document; the Report screen makes the file
     (TR7: the Sweeps Report tab is gone - File ▾ and Ctrl+K are the ways in)."""
     _bar_menu(pg, "Study", "Report…")
-    pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep')", timeout=30000)
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep')", timeout=30000)
     if fmt == "HTML":
         pg.locator(".replay-make").click()
     else:

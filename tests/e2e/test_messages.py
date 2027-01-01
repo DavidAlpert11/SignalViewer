@@ -39,7 +39,7 @@ def test_the_serial_link_example_opens_the_link_review(pg):
     pg.wait_for_function("(() => { const t = document.querySelector('.page.messages .msgp-current')?.innerText || ''; return t.includes('AA 55') && t.includes('EB 90'); })()", timeout=30000)
     pg.locator(".demo-guide .demo-finish").click()                   # Show the result: the three steps left
     pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=120000)
-    pg.wait_for_selector(".rd .rd-text", timeout=30000)
+    pg.wait_for_selector(".rd .rd-body.rd-show", timeout=30000)                 # the report, read
     assert "[[messages tx_byte, rx_byte]]" in S(pg, "s.ws.report.doc.text")                # the example's written report
     assert S(pg, "s.ws.tabs.some(t => t.name.startsWith('rx_byte - messages'))")           # the recordings' tabs made on the way
     # the packet's make-up, requests and replies, the handshake and its reconnect - in the preview

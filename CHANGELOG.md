@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **The first minute with the keyboard.** In *Open files*, a path you type (a drive, `/`, `\` or `~`) goes to the path box and Enter opens it. After a file or a view opens, the keyboard is on the next step: the button over the empty plot, then the plot.
+- **A report opens to be read.** From an example's *Show the result*, a ready report or a session, it opens as the page, in the whole width. *Write* or *Both* is one press away, and the editor stays as you left it.
+- **Fewer notices.** No *N tabs, N plots opened* when a view opens by itself, and no tip after selecting two lines, two cursors, a new signal or a second file. Notices with *Undo* and errors stay.
 - **The answer is drawn on the signal.** A requirement kept with a recording (a limit, overshoot, settling, following a command) is drawn on its signal: the limit, the part beyond it, how far and for how long, or by how much it was met. *It overshoots by 20.2 %, and settles 0.23 s too late.*
   Press a requirement in *Checks*; a file that opens with one that failed says it over the empty plot, one press from the picture. The report shows the same picture, on the page, in PDF and in Word.
 - **A file opens empty and light, with suggestions.** No plots are drawn by themselves any more: the signals are in the list, and the empty plot offers one row - for a run its *Map and full check*, the views that fit, a quick look, the automatic report. Several files opened together are offered *Compare* first.

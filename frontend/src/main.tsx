@@ -84,7 +84,7 @@ void Promise.allSettled([loadPrefs(), loadOperations()]).then(async () => {
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
   void maybeShowWhatsNew();    // DS1: What's new, once after an update (never for a new user, never under automation)
-  watchHints();                // DS1: a short tip the first time (two chips selected, two cursors...) - never under automation
+  watchHints();                // DS1: what left its place, said once - never under automation
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
   watchGroups();               // RG3: the workspace's joined recordings -> the backend
   watchOrder();                // LY4: the recordings' order (who is A) -> the backend

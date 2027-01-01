@@ -59,7 +59,7 @@ def _add(pg, cid, item):
 
 def _export(pg, name):
     pg.locator(".areas button[data-area=report]").click()
-    pg.wait_for_selector(".rd .rd-text")
+    pg.wait_for_selector(".rd .replay-make")
     for item, ext in ((None, "html"), ("Word", "docx")):
         if item is None:
             pg.locator(".replay-make").click()

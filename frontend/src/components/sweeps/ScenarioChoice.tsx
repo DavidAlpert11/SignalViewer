@@ -4,6 +4,7 @@
    every point. The cost is said before running ("8 points × 6 scenarios = 48 runs") and a budget of runs as points.
    It holds for every way a round is proposed (round 1, the envelope's next part, near the best, genetic, my
    optimizer, by hand, the suggested sets sent). The study's `next.scenarios` (one Undo); svcore/scenarios.py runs it. */
+import { handsBusy } from "../../keys";
 import { useEffect, useRef } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -34,7 +35,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
     asked.current = false;
     openFolds(box.current);
     box.current.scrollIntoView({ block: "center" });
-    box.current.querySelector<HTMLButtonElement>("button.on")?.focus();
+    if (!handsBusy(document.activeElement)) box.current.querySelector<HTMLButtonElement>("button.on")?.focus();
   };
   const has = !!pool?.scenarios?.has;
   useEffect(() => {

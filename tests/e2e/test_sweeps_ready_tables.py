@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_features import edit_report, env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _holding  # noqa: E402
 from test_sweeps_data_columns import _add_table  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _sweep_report, _to_sweeps  # noqa: E402
@@ -101,6 +101,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     html = _sweep_report(pg, "only_b.html")
     assert "merged (" not in html and "Not counted: design_A, design_C" in html and "Iterations" not in html
     # J3: the report's own title follows what is counted ("design_A + design_B + design_C" was written before)
+    edit_report(pg)                                                # read until now: its title is in the editor
     title = "() => document.querySelector('.rd-text').value.split('\\n').find((l) => l.startsWith('# '))"
     assert "<title>design_B</title>" in plain(html) and pg.evaluate(title) == "# design_B"
     _to_sweeps(pg)
@@ -123,7 +124,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     pg.keyboard.press("Escape")
     # a title that was typed stays, whatever is counted next
     _bar_menu(pg, "Study", "Report…")
-    pg.wait_for_selector(".rd-text")
+    edit_report(pg)                                                # put there from Sweeps: it opens read
     pg.locator(".rd-text").fill(pg.locator(".rd-text").input_value().replace("# design_B", "# My three designs", 1))
     pg.locator(".rd-text").press("Tab")
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('# My three designs')")
@@ -169,6 +170,7 @@ def test_the_table_worked_on_names_the_report_and_the_reopened_study(pg, tmp_pat
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('design_B.csv')")
     _limits(pg)
     _bar_menu(pg, "Study", "Report…")
+    edit_report(pg)
     pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep design_B]]')", timeout=30000)
     _to_sweeps(pg)
     _bar_menu(pg, "Study", "Save the study")
