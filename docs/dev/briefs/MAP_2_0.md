@@ -17,6 +17,8 @@ The owner asked whether to build a map of the level of a video he saw (it cannot
 | 10 | A colour scale for everybody | no: the error is green to red |
 | 11 | Offline, without a graphics card | yes, slowly |
 
+**M1 and M2 are on main (2027-01-01).** The first picture 5.5 - 6.2 s -> 4.5 - 4.8, the whole 11 - 13 -> 6 (software drawing, a busy machine).
+
 ## The changes, in order (M1 and M2 are one task)
 - **M1. Height at a glance:** the curtain by itself in the free view when the vehicle is off the ground (the reference alone), the height written at its highest point and at crossings; *Alt* means one thing on the map and on the plot (the GNC example: -174.5 on one, 41 on the other).
 - **M2. Calm ground first:** the drawing opens, the landscape is one press away, and whoever chose a ground keeps it; the error from blue to orange. (The manager's decision, 2026-12-31: his word is *a made-up ground is a choice, never the default*. Undo: `geoBase` in `store/slices`.)
