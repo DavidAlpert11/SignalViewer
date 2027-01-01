@@ -92,6 +92,9 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-01, MAP M7 mended after its review: a bridge is followed from bank to bank and stands whole or not at all, the same in every tile; a live track asks again only for the tiles it touches; places put
+  on the open map; the share of a dense place ends there; the drawn line of a long track. Known and left: a live track past 3,000 samples is thinned anew every 375, and where its drawn line then cuts a
+  corner the tiles there are hidden until the answer (`globe/sceneryWay.ts`). e2e: test_map_scenery and the map files beside it.
 - 2026-12-31, E4 (docs): TASKS and ROADMAP cut, finished briefs / prompts / reviews removed, `OWNER.md` and `tools/drive.py`. Docs only.
 - 2026-12-31, 2.0 session 2: a clock that starts again, and stretches marked by hand (`agent/clock-parts`): an opus review found 15 things, all answered, each with a test. e2e: test_clock_parts, and the whole check on GitHub.
 - 2026-12-31, 2.0 session 1: vision locked, research, `ACCURACY.md`; stage 2 measured and planned (`briefs/NEXT.md`).
