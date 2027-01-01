@@ -35,22 +35,28 @@ def track(obj: Optional[Dict], read: Reader) -> Optional[Track]:
     return [t[ok], la[ok], lo[ok]] if ok.sum() >= 20 else None
 
 
-def apart(a: Track, b: Track, lag: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
-    """How far b is from a (m, horizontal), at b's samples inside a's time; lag: b is this much behind (below 0: a is)."""
+def offsets(a: Track, b: Track, lag: float = 0.0) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Where b is from a (t, m north, m east), at b's samples inside a's time; lag: b is this much behind (below 0: a is)."""
     from svcore.chain import _local
     t = b[0]
     w = (t - lag >= a[0][0]) & (t - lag <= a[0][-1])
     n, e = _local(float(np.median(a[1])), float(np.median(a[2])), np.r_[a[1], b[1][w]], np.r_[a[2], b[2][w]])
     k = len(a[0])
     at = t[w] - lag
-    d = np.hypot(n[k:] - np.interp(at, a[0], n[:k]), e[k:] - np.interp(at, a[0], e[:k]))
+    dn, de = n[k:] - np.interp(at, a[0], n[:k]), e[k:] - np.interp(at, a[0], e[:k])
     # a hole in the reference is not a straight line flown: nothing is said inside it
     step = np.diff(a[0])
     if len(step):
         i = np.clip(np.searchsorted(a[0], at, "right") - 1, 0, len(step) - 1)
         ok = step[i] <= max(1.0, 5 * float(np.median(step)))
-        return t[w][ok], d[ok]
-    return t[w], d
+        return t[w][ok], dn[ok], de[ok]
+    return t[w], dn, de
+
+
+def apart(a: Track, b: Track, lag: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
+    """How far b is from a (m, horizontal), at b's samples inside a's time; lag: b is this much behind (below 0: a is)."""
+    t, dn, de = offsets(a, b, lag)
+    return t, np.hypot(dn, de)
 
 
 def fixes(tr: Track) -> Track:

@@ -5,7 +5,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app import heights_seen
+from app import gap_seen, heights_seen
 from app.common import heavy
 from app.routes.export import acmi_objects
 from app.store import store
@@ -93,3 +93,65 @@ def _of_map(objects: List[Dict[str, Any]], reference: Optional[str], plain: bool
 async def track_heights(req: HeightsRequest):
     """What a map says of its tracks' heights (app/heights_seen.py): is each off the ground, the highest point, where two cross."""
     return await heavy(_of_map, [o.model_dump() for o in req.objects], req.reference, req.plain, req.paper)
+
+
+class GapObject(SeenObject):
+    """An object of a map, as far as its place goes."""
+    run: str = Field(description="the recording it is from")
+    name: Optional[str] = None
+
+
+class GapRequest(BaseModel):
+    objects: List[GapObject]
+    reference: Optional[str] = Field(None, description="the map's pair: the id of the reference")
+    compared: Optional[str] = Field(None, description="... and of the one compared with it")
+    paper: bool = Field(False, description="a plain ground a person made: a few metres apart is two objects")
+
+
+class WildPlace(BaseModel):
+    """A place off the track in a sample or two."""
+    d: float
+    t: float
+    n: int = Field(description="samples")
+
+
+class ClockShift(BaseModel):
+    s: float = Field(description="s the solution's clock would be late (below 0: early)")
+    left: float = Field(description="m: the largest gap then")
+
+
+class HeightGap(BaseModel):
+    max: float = Field(description="m, the solution's height from the reference's")
+    t: float
+    all: Optional[float] = Field(description="m, where it is about the same all along")
+
+
+class TrackGap(BaseModel):
+    """The largest gap between a solution and what it is compared with, sideways, as app/run_nav.py has it."""
+    id: str
+    of: Optional[str] = Field(description="what it is compared with; null: the other solutions together")
+    d: float
+    t: float
+    lat: float
+    lon: float
+    lag: float = Field(description="s: its own delay, taken out")
+    scatter: Optional[float] = Field(description="m of it that are the receiver's own it is measured from")
+    far: List[WildPlace] = Field(description="farther out, in a sample or two alone")
+    shift: Optional[ClockShift]
+    shared: Optional[float] = Field(description="0 - 1, how much of its time the two share; null: nearly all")
+    upright: bool = Field(description="the two heights are above one zero and were compared too")
+    height: Optional[HeightGap] = Field(description="where it is the larger gap, and the two heights are above one zero")
+
+
+class GapsAnswer(BaseModel):
+    gaps: List[TrackGap] = Field(description="of each solution, the farthest first")
+
+
+def _gaps_of(req: GapRequest) -> Dict[str, Any]:
+    return {"gaps": gap_seen.seen(store, [{**o.model_dump(), "paper": req.paper} for o in req.objects], req.reference, req.compared)}
+
+
+@router.post("/api/track_gaps", response_model=GapsAnswer)
+async def track_gaps(req: GapRequest):
+    """The largest gap between the map's solutions and what they are compared with (app/gap_seen.py)."""
+    return await heavy(_gaps_of, req)

@@ -4,7 +4,7 @@ import type { Structure } from "./store/model";
 import { translate } from "./i18n";
 import type { NoiseVerdict } from "./noise";
 import { batcher } from "./dataBatch";
-import type { Answers, HeightsRequest, Place } from "./api.gen";
+import type { Answers, GapRequest, HeightsRequest, Place } from "./api.gen";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
 
 /* ARCH-2: what the routes of the map's objects and of the map answer - made from the server's own types (tools/make_api_types.py) */
@@ -1054,6 +1054,8 @@ export const api = {
   outcomes: (body: { lat: string; lon: string; alt: string | null; aims: { id: string; role: string; lat: string; lon: string; alt: string | null }[] }) => call<Outcomes>("/api/outcomes", body),
   /** M1: is each track off the ground, the reference's highest point, where two cross seen from above (app/heights_seen.py) */
   trackHeights: (body: HeightsRequest) => call<TrackHeights>("/api/track_heights", body),
+  /** M4: the largest gap between the map's solutions and what they are compared with (app/gap_seen.py) */
+  trackGaps: (body: GapRequest) => call<Answers["POST /api/track_gaps"]>("/api/track_gaps", body).then((r) => r.gaps),
   groundAt: (lat: number, lon: number) => call<Answers["GET /api/ground"]>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>

@@ -10,6 +10,7 @@ import { countRender } from "../perf";
 import { modelFields, useMeshVersion } from "../placeModel";
 import { shownPlaces } from "../places";
 import { pairOf } from "../relation";
+import { goToFinding } from "../quality";
 import { loadRunModes } from "../runModes";
 import { poleOf, sceneOf } from "../sceneSize";
 import { actions, activeTab, useApp, type MapObject, type Plot } from "../store";
@@ -22,6 +23,7 @@ import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
 import { useGround, useGroundLook } from "./globe/ground";
 import { curtainByItself, useHeights, useHeightWords } from "./globe/heights";
+import { gapLine, useGaps } from "./globe/gap";
 import { underSaid } from "./globe/hidden";
 import { useTrackLines } from "./globe/lines";
 import { MeasureBox, RingTipBox } from "./globe/MapBoxes";
@@ -44,7 +46,7 @@ import { referenceOf, useKinds, useTrackColors, useTracks } from "./globe/tracks
 import { useVectorArrows } from "./globe/vectors";
 import { type GlobeParts, type GlobeView, type Live, newLive, noParts } from "./globe/view";
 import { onlyLight, useGlobeWidget } from "./globe/widget";
-import type { Readout } from "./globe3dParts";
+import { heightAt, type Readout } from "./globe3dParts";
 import HeightProfile from "./HeightProfile";
 import MapBar from "./MapBar";
 import MapLayers from "./MapLayers";
@@ -214,7 +216,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
   const note = useNote(view, look, notToScale);
   const low = underSaid(objects, heights.under, t, lang);
-  usePicture(view, [note, low?.text].filter(Boolean).join(" · "));
+  const apart = gapLine(useGaps(view), objects, t, lang);
+  usePicture(view, [apart.map((x) => x.text).join(" · "), low?.text, note].filter(Boolean).join(" · "));
+  const toGap = ({ g }: (typeof apart)[number]) => {
+    const at = g.height && g.height.all === null ? g.height.t : g.t;
+    goToFinding(at, null);
+    const o = objects.find((x) => x.id === g.id), tr = tracks[g.id], i = tr ? Math.max(0, tr.t.findIndex((x) => x >= at)) : 0;
+    flyTo({ lat: g.lat, lon: g.lon, alt: o && tr ? heightAt(o, tr, i) : undefined, range: Math.max(150, Math.min(3000, 8 * Math.max(g.d, Math.abs(g.height?.max ?? 0)))), pitch: -50 });
+  };
   const { errPrim, errInfo } = useErrorSurface(view);
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its
   // own is drawn on it (2 m over heights finer than the ground's own triangles: pieces of it went under)
@@ -266,7 +275,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {cz && objects.length > 0 && !measuring && !detached && !clean && <CameraHint centred={!!plot.followObject} above={above} />}
       {measuring && <MeasureBox points={measurePts.length} measured={measured} measureCoarse={measureCoarse} />}
       {detached && ownExt && <OwnTimeBar plot={plot} own={own} ownExt={ownExt} />}
-      {(note || low) && <div className="ground-note" role="note">{note}{note && low ? " · " : ""}{low && <button className="ground-under" title={t("underHint", { k: fmtDistance(low.u.doubt, lang) })} onClick={() => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 })}>{low.text}</button>}</div>}
+      {/* the one place of such lines: the gap first, then where a track does not fit the ground, then what the ground itself is */}
+      {(note || low || apart.length > 0) && <div className="ground-note" role="note">
+        {apart.length > 0 && <div className="gap-line">{apart.map((x, i) => <span key={x.g.id}>{i ? " · " : ""}<button className="ground-under" title={t("gapHint")} onClick={() => toGap(x)}>{x.text}</button></span>)}</div>}
+        {low && <button className="ground-under" title={t("underHint", { k: fmtDistance(low.u.doubt, lang) })} onClick={() => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 })}>{low.text}</button>}{note && low ? " · " : ""}{note}</div>}
       {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <RingTipBox ringTip={ringTip} />}
       {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}
