@@ -593,7 +593,7 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
             tau = u[:-1] if len(u) < 90 else np.linspace(u[0], u[-2], 90)
             cell = float(tau[1] - tau[0]) if len(u) >= 90 else 0.0
             x = np.maximum(u[None, :] - tau[:, None], 0.0)
-            span = max(float(u[-1] - tt[max(0, n0 - 1)]), 1e-300)
+            span = max(float(u[-1] - tt[max(0, n0 - 1)]), float(u[1] - u[0]))
             Q = np.linalg.qr(np.vander((u - u[0]) / max(float(u[-1] - u[0]), 1e-300), q + 1, increasing=True))[0]
             v0 = v - Q @ (Q.T @ v)
             total = float(v0 @ v0)
@@ -652,7 +652,7 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
         return None                                                       # (a soft start of a few samples looks the same in a noise)
     for q in np.flatnonzero(d > .3 * top):
         before = np.abs(d[max(0, q - 5):q])
-        if len(before) >= 4 and before.max() <= .1 * top + 3 * noise:
+        if len(before) >= 4 and before.max() <= min(.1 * top + 3 * noise, d[q] / 3):
             return a + int(q) + 1
         return None
     return None
@@ -661,7 +661,8 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
 SHOWN = (None, (5.0, 5), (7.0, 7), (5 / 9, 5), None, (5 / 81, 5))      # a power p of the time adds up to r by the (2p + 1) r, to the 1 / (2p + 1): of each form (factor, root)
 SURE_FORM = 11.0
-LIKE = .06              # of a rise: so much its form may be off by
+LIKE = .06              # of a rise: so much its form may be off by, and in seconds no more than a quarter of the shortest time looked back
+LIKE_MOST = .25
 CLEAR = .025            # noise under this share of the rise: its first samples can be read one by one
 HIDES = .035            # noise over this share of the rise hides its soft foot: that much of it is not asked for
 
@@ -815,7 +816,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             if .001 * abs(size) < rough and own < (HIDES * size) ** 2:                   # (what it did is like one of these forms, and no more: in so small a noise that is what the band misses by)
-                lo, hi = lo - LIKE * line, hi + LIKE * line
+                lo, hi = lo - min(LIKE * line, LIKE_MOST), hi + min(LIKE * line, LIKE_MOST)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
     if ramp and not was:
         lo, hi = (v_ - lines.t0 for v_ in _widened(f, lo + lines.t0, hi + lines.t0, line, size, formed))

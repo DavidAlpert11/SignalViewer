@@ -479,7 +479,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         # the one that speaks for it: of its large ones (a spike counts half), the one in its very moment, else the last before it, else one that cannot be told; else the first after
         weight = {q: abs(x.size) * (.5 if x.kind == "spike" else 1) for q, x in near.items()}
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
-        lead = next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("with", "before", "cannotTell")) if x), [])
+        # (... and one that may be in its very moment, as far as that is known, comes before what the signal did earlier: that stands under it)
+        about = [q for q in large if told[q][0] == "with"] or [q for q in large if told[q][0] == "cannotTell" and near[q].lo <= s.hi and near[q].hi >= s.lo]
+        lead = about or next((x for x in ([q for q in large if told[q][0] == g_] for g_ in ("before", "cannotTell")) if x), [])
         q = lead[-1] if lead else large[0]
         leap = leap_of(f, q)
         if leap is not None and leap in near:
