@@ -15,6 +15,7 @@ import bisect
 import collections
 import concurrent.futures as cf
 import contextlib
+import gc
 import io
 import itertools
 import os
@@ -36,6 +37,7 @@ _PIDS = itertools.count(2 ** 30)                     # (numbers no process has: 
 _CODE = {}
 SLOWER = 1000.
 _START = threading.Thread.start
+_WALK = threading.Lock()
 _MINE = threading.local()                            # the program a thread is
 
 
@@ -333,6 +335,24 @@ class Pool(cf.ThreadPoolExecutor):
             self.world.stir()
 
 
+def _files(frame):
+    """The files of a frame and of all that called it, of a thread that runs meanwhile. `f_back` makes the caller's frame an object, and in Python 3.11
+    making it may collect garbage: what is collected (a file, a lock) lets the thread go on and leave that very frame, whose memory is then written to
+    (Windows, 2026-12-31: access violation; forced on 3.11.18 by a collection at every allocation: 7 of 12 processes crashed, and none of 12 this way).
+    So nothing is collected during the walk."""
+    with _WALK:                                       # (one at a time: the first to end would let the other's collect)
+        was, out = gc.isenabled(), []
+        gc.disable()
+        try:
+            while frame is not None:
+                out.append(frame.f_code.co_filename)
+                frame = frame.f_back
+        finally:
+            if was:
+                gc.enable()
+    return out
+
+
 class Pretend(outside.Outside):
     def __init__(self):
         self.lock = threading.Lock()
@@ -391,15 +411,8 @@ class Pretend(outside.Outside):
                 return True
             name = os.path.normcase(f.f_code.co_filename)
             waits = t.ident in self.asleep if name == _WAITS[-1] else name.startswith(_WAITS)
-            if not waits or name in (_WAITS[0], _WAITS[2]):
-                g = f
-                while g is not None:
-                    code = getattr(g, "f_code", None)
-                    if not hasattr(code, "co_filename"):          # (a frame of another thread that ended as it was looked at - seen once, on Windows with 3.11: it works)
-                        return True
-                    if code.co_filename == subprocess.__file__:
-                        return True
-                    g = g.f_back
+            if (not waits or name in (_WAITS[0], _WAITS[2])) and subprocess.__file__ in _files(f):
+                return True
             if not waits:
                 now = (id(f), f.f_lasti, _cpu(t))
                 was = self.still.get(t.ident)

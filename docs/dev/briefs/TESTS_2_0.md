@@ -42,4 +42,6 @@ the needle on a time plot's canvas (ACCURACY row 11). Then **4**; then **4b** th
 So that it does not grow back, `tools/layers.py check` is to hold: a new browser file is a story; the count of fixed sleeps only falls; a backend file over 60 s or a browser file over 120 s needs its line. A new test is shown red once by a planted fault.
 To keep although it looks odd: the matrix of recordings, *one voice* and *reports agree*, the random walks, the tests that count copies.
 
+**2026-12-31, stopped here:** the whole check takes 10.5 - 10.8 minutes and was green several times. 1b and 4b are on main; 4b gave little (236 -> 197 fixed seconds: most guard *nothing happens*, or belong to screenshots). 4, 5, 3 and B5 wait until a task passes there.
+
 **Stop** when the whole check is at most 10 minutes and green twice on one commit. After that a file is converted only when a task passes there, or when it is among the 20 longest and saves over 100 s.

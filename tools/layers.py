@@ -34,6 +34,10 @@ import xml.etree.ElementTree
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE = os.path.join(ROOT, "tools", "test_layers.json")
 SUITES = {"backend": "backend/tests", "e2e": "tests/e2e"}
+# fixed sleeps written in the browser tests (a number of milliseconds or seconds). A test waits for the end state; one that guards
+# "nothing happens" says so beside it. The number only falls: lowered here with each one that goes
+SLEEPS = 291
+SLEEP = re.compile(r"(?:wait_for_timeout|time\.sleep)\(\s*[\d_.]+\s*\)")
 
 
 def from_log(log) -> dict:
@@ -191,8 +195,16 @@ def said(junit):
     print("files' seconds: " + json.dumps({k: round(v, 1) for k, v in took.items()}))
 
 
+def sleeps():
+    total = 0
+    for f in glob.glob(os.path.join(ROOT, SUITES["e2e"], "*.py")):
+        with open(f, encoding="utf-8") as h:
+            total += len(SLEEP.findall(h.read()))
+    return total
+
+
 def check():
-    """0 when every file with tests is one a suite runs"""
+    """0 when every file with tests is one a suite runs, and the browser tests sleep no more than they did"""
     rows = load()["backend"]
     run = {f for s in SUITES for f in suite_files(s)}
     lost = []
@@ -211,7 +223,13 @@ def check():
     print(f"layers: {len(have)} files, {sum(map(len, have.values()))} tests. NEVER MEASURED: {len(new)} tests"
           + (f", {unknown} whole files among them" if unknown else "") + (" (in core until they are, however slow)" if new else "")
           + f"; {len(gone)} of core no longer there" + (" - time to measure anew (gh workflow run measure, or python tools/make_test_map.py)" if len(new) + len(gone) > 150 else ""))
-    return 1 if lost or twice else 0
+    slept = sleeps()
+    if slept > SLEEPS:
+        print(f"MORE FIXED SLEEPS  {slept} in tests/e2e, {SLEEPS} before: wait for the end state instead (expect, wait_for_function, "
+              "test_features.py frames / settled / camera_rests)")
+    elif slept < SLEEPS:
+        print(f"fixed sleeps in tests/e2e: {slept} - set SLEEPS in tools/layers.py to it, so that it does not grow back")
+    return 1 if lost or twice or slept > SLEEPS else 0
 
 
 if __name__ == "__main__":

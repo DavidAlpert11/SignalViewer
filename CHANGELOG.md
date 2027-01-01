@@ -32,6 +32,8 @@
 - **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
 - **Windows downloads: the Setup and one portable `.7z`.** The portable `.zip` is not made any more (it was the same package, bigger). Windows 11 opens a `.7z` by itself; Windows 10 needs 7-Zip, or take the Setup.
   A portable copy you already have (1.58.0 and later) updates itself from the `.7z`, with or without 7-Zip; a `.zip` in an updates folder is still read.
+- **Fixed, Sweeps:** a study that begins later no longer gives up, and no longer begins too early, when its network drive is away as its time comes. A computer that wakes after its study was taken back starts no further run, and *Stop now* also ends a run that is just being started there.
+- **Sweeps, a program that could not be started** is said so: which one, why (there is no such program, it may not be run, its first line asks for something that is not there) and what to check - in place of an exit code.
 
 ## 1.65.1 – 2026-12-30
 

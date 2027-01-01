@@ -11,7 +11,7 @@ SAY = "() => window.__sv.state().toast({ kind: 'info', text: 'a track was made',
 def test_a_notice_does_not_leave_while_the_page_is_held_or_the_pointer_is_on_its_button(pg):
     # said, and at once the page is held for longer than the notice lives (as while a 3D map is first drawn)
     pg.evaluate(f"() => {{ ({SAY})(); const t = performance.now(); while (performance.now() - t < 6000) {{}} }}")
-    pg.wait_for_timeout(500)
+    pg.wait_for_timeout(500)                                     # guards "nothing happens": the notice does not leave as the page wakes
     button = pg.locator(".toast button", has_text="Compare")
     assert button.count() == 1
     button.hover()
