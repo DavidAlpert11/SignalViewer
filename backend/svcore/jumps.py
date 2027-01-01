@@ -36,6 +36,7 @@ class Jump:
     samples: int = 0            # of a spike
     i: int = 0                  # its first sample
     j: int = 0                  # the first sample after the rise
+    fitted: bool = False        # a rise whose beginning is the best line's: it may have begun within the sample before `lo`, unseen in the noise
     slow: bool = False          # it goes on and on, and within the seconds looked at it hardly leaves its noise: a climb that began, no jump
 
 
@@ -64,6 +65,11 @@ class Jumps:
 
     def __len__(self) -> int:
         return len(self.at)
+
+    @property
+    def step(self) -> float:
+        """Its sample time; 0: it is written only when it changes, so the time between two of its entries says nothing of how well one is known."""
+        return 0.0 if self.on_change else self.dt
 
     def fit(self, k: int) -> Optional[Jump]:
         """The k-th jump with its time and size; None: looked at closely it is none."""
@@ -160,11 +166,13 @@ def find(t, y, state: bool = False, widest: float = 1.0, turn: Optional[float] =
     out.flat = top == low
     if out.flat:
         return out
+    # two or three whole numbers: an event log of a short recording, too short to be known as a state by its levels
+    state = out.state = bool(state or n < 4 and np.all(np.mod(y, 1) == 0))
     at = np.flatnonzero(y[1:] != y[:-1]) + 1 if state else np.zeros(0, int)
     if len(at) >= 8 and np.mean((np.diff(at) == 1) & (y[at[1:]] == y[at[:-1]-1])) > .15:
         state = out.state = False                                         # whole numbers with a noise: what is undone at the next sample is no state
     if state:
-        out.on_change = n >= 3 and len(at) >= .8 * (n - 1)
+        out.on_change = len(at) >= .8 * (n - 1)
         out.first = out.last = out.peak = at
         out.up_for = np.zeros(len(at), int)
         out.at, out.up, out.rough = t[at], np.where(y[at] > y[at - 1], 1, -1), np.abs(y[at] - y[at - 1])
@@ -680,7 +688,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     digit = digit_of(y[max(0, i - 50):j + 50])
     if digit and abs(size) < 1.5 * digit and len(np.unique(y[max(0, i - 2000):j + 2000])) > 3:
         return None                                                       # its last digit turned
-    return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i),
+    return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i), fitted=bool(ramp and not was),
                 slow=bool(ramp and not was and line > 1.5 * f.widest and abs(climb) * f.widest < 4 * f.noise))
 
 

@@ -521,14 +521,15 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     if jump["cameBack"]:
         out.append(f"It came back to the level it had before {_t(jump['cameBack']['t'])}.")
     lk = inv["looked"]
-    out.append(f"Looked from {tsec(lk['from'])} to {tsec(lk['to'])} s." + (f" {name} itself begins only {_num(jump['t'] - lk['begins'])} s before its jump: what is usual for it is hardly known." if lk["cut"] else ""))
+    out.append(f"Looked from {tsec(lk['from'])} to {tsec(lk['to'])} s." + (f" The recording of {name} begins {_num(jump['t'] - lk['begins'])} s before its jump: what it did earlier is not known." if lk["cut"] else ""))
     if inv["made"]:
         out += ["", f"What {name} is made of - each put back to what it was, and the rest worked out again:"]
         out += [f"  {x['name']}: " + ("cannot be worked out" if x["share"] is None else f"{100 * x['share']:.0f} % of the jump") for x in inv["made"]["inputs"]]
     def note(g: str, x: Dict[str, Any]) -> str:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
-        also = ", ".join(f"{abs(y['rel']):.3g} s {'before' if y['rel'] < 0 else 'after'}" for y in x["also"])
+        beside = lambda y: {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")  # noqa: E731
+        also = ", ".join(f"by {_num(y['size'])} {beside(y)}" for y in x["also"]) if x["why"] != "clock" else ""
         return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
     for g, head in moved:

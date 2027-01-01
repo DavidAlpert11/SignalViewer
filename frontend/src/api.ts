@@ -210,7 +210,7 @@ export type JumpGroup = "before" | "with" | "after" | "cannotTell";
 /** One other signal: its change beside the jump, before how many of the signal's n jumps it moved, how often with none after. */
 export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
   rel: number; relLo: number; relHi: number; times: number; together: string[];
-  /** its other changes near the jump */ also: { t: number; rel: number; size: number }[];
+  /** its other changes near the jump */ also: { t: number; rel: number; size: number; group: JumpGroup }[];
   count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady" } }
 export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { id: string; name: string }; stretch: [number, number];
   looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean } | null;

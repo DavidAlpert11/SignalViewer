@@ -182,10 +182,12 @@ flight. Nothing is copied; each file keeps its own rate.
   **with it** and **after it**, each with its time. A signal recorded slowly, noise, a slow rise or a gap hide when a change
   began; when the two times overlap it stands under *Which came first cannot be told*, with the reason. What changes
   all the time, and what is made from the signal itself, is said apart.
-  Its other changes beside the jump (the way back after a rise) are said under it.
+  Its other changes beside the jump (the way back after a rise) are said under it, each with how much and when.
   Under each one: before how many of the signal's jumps in this recording it moved, and how often it moved with no jump
-  after. *More often than chance* is said from three jumps on, and only when it is so; of one jump the app says that it
-  may be chance. Press another jump to ask about it. The two cursors stand on the stretch: move them and press *Ask about ...
+  after. *More often than chance* is said from three jumps on, and only when it is so (never where most of the other signals
+  moved before those jumps too, unless the jump came last of all each time); of one jump the app says that it may be chance.
+  A log that is written only when it changes (a flight mode, an error code) can be asked about like any other signal; an entry
+  written in the very sample of the jump stands *with* it. Press another jump to ask about it. The two cursors stand on the stretch: move them and press *Ask about ...
   instead*. For a signal you made, *What it is made of* says how much of the jump comes from each of its signals: each one is put back to what it was
   and the rest is worked out again.
   *Before* is not *because*: something that was not recorded may have moved both. Only jumps are looked at here (a level, a

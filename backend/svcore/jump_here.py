@@ -22,6 +22,8 @@ SURE = .01              # chance, over all the candidates together
 STEADY = .25            # gaps scattered under this share of the usual one: a cycle
 BUSY = .5               # a change in the seconds before at this share of all moments: it says nothing
 NEAR = 5                # times the seconds looked back: a jump's own surroundings
+TIE = .1                # of a sample time: two that are so near each other are one
+MANY = 4                # other signals from which "most of them" means something
 CLOSER = 3              # ... the closer ones, over all the signals together
 CLOSE = 60              # jumps of the signal up to which every candidate's time beside each is worked out exactly
 
@@ -108,13 +110,19 @@ def came_back(f: Jumps, k: int) -> Optional[dict]:
 
 # ------------------------------------------------------------------ (b) before, with, after
 def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
-    """(group, why it cannot be told) of a candidate's change beside the jump: by the bands their times are known in, never by the best guess."""
-    if p.hi <= s.lo:
+    """(group, why it cannot be told) of a candidate's change beside the jump: by the bands their times are known in, never by the best guess.
+    dt: the sample time of each; 0: it is written only when it changes, at that very moment (lo = hi)."""
+    dt = min(dt_p or dt_s, dt_s or dt_p)
+    # an entry written at the sample in which the other first differs (or just beside it): one moment to anyone who reads the log, whichever of the two is the entry
+    tie = (p.lo == p.hi or s.lo == s.hi) and abs(p.hi - s.hi) <= TIE * dt
+    # ... and so is the sample from which a rise is first seen in its noise: a little of it may have come before
+    tie = tie or p.lo == p.hi and s.fitted and abs(p.hi - s.lo) <= TIE * dt or s.lo == s.hi and p.fitted and abs(s.hi - p.lo) <= TIE * dt
+    if p.hi <= s.lo and not tie:
         return "before", ""
-    if p.lo >= s.hi:
+    if p.lo >= s.hi and not tie:
         return "after", ""
     apart = max(p.hi - s.lo, s.hi - p.lo)                                  # they may be so far apart, at the most
-    if apart <= 2 * min(dt_p, dt_s) * 1.001 and "gap" not in (p.why, s.why):
+    if apart <= (2 * 1.001 + TIE) * dt and "gap" not in (p.why, s.why):
         return "with", ""
     if "gap" in (p.why, s.why):
         return "cannotTell", "gap"
@@ -217,15 +225,20 @@ def cover_near(times: np.ndarray, jumps: np.ndarray, w: float, far: float = NEAR
     return float(np.mean((i >= 0) & (x - times[np.maximum(i, 0)] <= w))) if len(times) else 0.0
 
 
-def busier(found: Dict[str, Jumps], jumps: List[Jump], w: float) -> Dict[str, float]:
+def span_of(f: Jumps, span: Tuple[float, float]) -> Tuple[float, float]:
+    """The time a signal is known in: from its first sample to its last - an event log's whole recording, for its last entry is its last change and not its end."""
+    return span if f.on_change else (float(f.t[0]), float(f.t[-1]))
+
+
+def busier(found: Dict[str, Jumps], jumps: List[Jump], w: float, span: Tuple[float, float]) -> Dict[str, float]:
     """For each candidate: how many times busier the OTHER signals are round these jumps than elsewhere. A few changes of one signal cannot say it; all of
     them together do. Read where nothing that leads to the jump can be: in the same seconds AFTER it, and a little farther on both sides. In a manoeuvre, however
     short, everything moves after the jump as it did before it; before a jump that something led to, there is more."""
     at = np.array([x.t for x in jumps[:: max(1, len(jumps) // 100)]])
-    whole = {i: cover(f.at, w, float(f.t[0]), float(f.t[-1])) for i, f in found.items() if len(f)}
+    whole = {i: cover(f.at, w, *span_of(f, span)) for i, f in found.items() if len(f)}
     near = {i: cover_near(found[i].at, at, w, CLOSER) for i in whole}
     on = {i: _onward(found[i], w) for i in whole}
-    usual = {i: cover(on[i], w, float(found[i].t[0]), float(found[i].t[-1])) for i in whole}
+    usual = {i: cover(on[i], w, *span_of(found[i], span)) for i in whole}
     after = {i: float(np.mean(_within(on[i], at, at + w))) for i in whole}
     sums = [sum(x.values()) for x in (whole, near, after, usual)]
     out = {}
@@ -234,6 +247,29 @@ def busier(found: Dict[str, Jumps], jumps: List[Jump], w: float) -> Dict[str, fl
         rest, rest_on = sums[0] - whole[i], sums[3] - usual[i]
         out[i] = max(1.0, (sums[1] - near[i]) / rest if rest > 0 else 1.0, _at_most(sums[2] - after[i], n) / rest_on if rest_on > 0 else 1.0)
     return out
+
+
+def most_before(found: Dict[str, Jumps], jumps: List[Jump], w: float) -> Dict[str, float]:
+    """For each candidate: before what share of these jumps the middle one of the OTHER signals that ever move moved too, whichever way. In a stretch in which
+    everything is busy most of them did, and to have moved before every jump is then no sign, however seldom it is elsewhere.
+    But where the jump is the very last of all that moves, time after time, it is no such stretch: there it would be the last of m + 1 once in m + 1."""
+    some = jumps[:: max(1, len(jumps) // 100)]
+    at, lo, hi = (np.array(x) for x in zip(*((x.t, x.lo, x.hi) for x in some)))
+    moving = {i: f for i, f in found.items() if len(f)}
+    if len(moving) <= MANY:
+        return {i: 0.0 for i in moving}
+    share, near, last = {}, np.zeros(len(some)), np.ones(len(some), bool)
+    for i, f in moving.items():
+        a, b, c, d = (np.searchsorted(f.at, x, "right") for x in (at - w, lo, hi, at + w))
+        before, after = np.maximum(b - a, 0), np.maximum(d - c, 0)
+        share[i] = float(np.mean(before > 0))
+        # (out before it and back after it, once: that is one thing, and it began before)
+        back = (before == 1) & (after == 1) & (f.up[np.maximum(b - 1, 0)] == -f.up[np.minimum(c, len(f) - 1)])
+        near += before + after > 0
+        last &= (after == 0) | back
+    if last.all() and float(np.prod(1 / (near + 1))) <= SURE:
+        return {i: 0.0 for i in moving}
+    return {i: float(np.median([v for k, v in share.items() if k != i])) for i in moving}
 
 
 def _at_most(mean: float, n: int) -> float:
@@ -252,8 +288,10 @@ def _within(times: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
     return np.searchsorted(times, hi, "right") > np.searchsorted(times, lo, "right")
 
 
-def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, float], candidates: int, s_steady: bool, exact: bool, busy: float = 1.0) -> Count:
-    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change), and whether that is more than chance."""
+def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, float], candidates: int, s_steady: bool, exact: bool, busy: float = 1.0, least: float = 0.0,
+          step: float = 0.0) -> Count:
+    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change), and whether that is more than chance.
+    busy, least: what the other signals say of these seconds (`busier`, `most_before`); step: the sample time of the signal asked about."""
     any_way = f.state and len(np.unique(f.y[f.first])) > 2                     # (a mode: into another one; on and off: the way it went now)
     like = np.ones(len(f), bool) if any_way else f.up == f.up[mine]
     times = f.at[like]
@@ -268,12 +306,12 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
             x = f.fit(int(which[q])) if exact else None
             if exact and x is None:
                 continue
-            t, hi = (x.t, x.hi) if x else (float(times[q]), float(times[q]))
-            if t >= s.t - w and t <= s.hi + f.dt:
+            t = x.t if x else float(times[q])
+            if t >= s.t - w and t <= s.hi + max(f.step, TIE * step):
                 used[q] = True
-            found = found or bool(hi <= s.lo and t >= s.t - w)
+            found = found or bool(t >= s.t - w and (order(x, s, f.step, step)[0] == "before" if x else t < s.lo))
         k += found
-    c = max(busy * cover(times, w, *span), cover_near(times, np.array([s.t for s in jumps]), w))
+    c = max(least, busy * cover(times, w, *span), cover_near(times, np.array([s.t for s in jumps]), w))
     ways = 1 if any_way or len(f) == len(times) else 2                       # (the way it moved now was not known beforehand)
     chance = min(1.0, tail(k, n, c) * ways * max(1, candidates)) if n > 1 else 1.0
     # two that each repeat by themselves meet the same way every time, or never: no count tells anything. One alone meets the other as chance has it
@@ -322,6 +360,15 @@ def _nearest(f: Jumps, a: float, b: float) -> Optional[float]:
     return next((x.t for x in (f.fit(int(k)) for k in order_) if x and not x.slow), None)
 
 
+def _too_little_before(g: Jumps, s: Jump, others: Dict[str, Jumps]) -> bool:
+    """Under FEW samples before the jump: what is usual is not known. One that is written only when it changes has one entry for each change, however long it stood: for
+    it the time it stood in is measured, in samples of what was recorded beside it."""
+    if not g.on_change:
+        return s.i < J.FEW
+    steps = [f.step for f in others.values() if f.step]
+    return bool(steps) and s.t - float(g.t[0]) < J.FEW * float(np.median(steps))
+
+
 def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: Dict[str, str], clocks: Dict[str, str], made_of_it: List[str]) -> Dict[str, Any]:
     """The whole answer but for what a made signal is made of. `others`: the candidates' jumps by id; `clocks`: whose clock each is on; `made_of_it`:
     those made from S, known by their recipe."""
@@ -339,9 +386,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         return none_here(asked, name, "none", nearest=_nearest(g, a, b))
     s = g.fit(k)
     assert s is not None
-    if s.i < J.FEW:
+    if _too_little_before(g, s, others):
         return none_here(asked, name, "few", at=s.t)
-    w = max(1.0, b - a, s.lo - a, 5 * g.dt)
+    w = max(1.0, b - a, s.lo - a, 5 * g.step)
     begin = min([float(g.t[0]), *(float(f.t[0]) for f in others.values() if len(f.t))])
     end = max([float(g.t[-1]), *(float(f.t[-1]) for f in others.values() if len(f.t))])
     own = float(g.t[0])                                                    # where the signal itself begins: before it, what is usual of it is not known
@@ -357,21 +404,23 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     out: Dict[str, Any] = {x: [] for x in GROUPS}
     made, busy = [{"id": i, "name": names[i], "how": "recipe"} for i in made_of_it], []
     chances = []
-    how_busy = busier(asked_of, jumps, w) if len(jumps) > 1 else {}
+    how_busy = busier(asked_of, jumps, w, (begin, end)) if len(jumps) > 1 else {}
+    least = most_before(asked_of, jumps, w) if len(jumps) > 1 else {}
     for i, f in asked_of.items():
         if not len(f):
             continue
         other_clock = clocks.get(i) != clocks.get(asked.signal)
-        c = cover(f.at, w, *(float(f.t[0]), float(f.t[-1])))
+        known = span_of(f, (begin, end))
+        c = cover(f.at, w, *known)
         if c < BUSY:                                                      # (one that always moves says nothing here either)
             chances.append(c)
         near = [q for q in in_stretch(f, s.t - w, looked["to"]) if f.fit(q).hi >= s.lo - w]        # type: ignore[union-attr]
         if not near:
             continue
         if c >= BUSY and len(f) >= 8:
-            busy.append({"id": i, "name": names[i], "n": len(f), "seconds": float(f.t[-1] - f.t[0])})
+            busy.append({"id": i, "name": names[i], "n": len(f), "seconds": known[1] - known[0]})
             continue
-        told = {q: order(f.fit(q), s, f.dt, g.dt) for q in near}                                  # type: ignore[arg-type]
+        told = {q: order(f.fit(q), s, f.step, g.step) for q in near}                                  # type: ignore[arg-type]
         # the one that speaks for it: of its large ones (a spike counts half), the one in its very moment, else the last before it, else one that cannot be told; else the first after
         weight = {q: abs(f.fit(q).size) * (.5 if f.fit(q).kind == "spike" else 1) for q in near}    # type: ignore[union-attr]
         large = [q for q in near if weight[q] >= .5 * max(weight.values())]
@@ -385,11 +434,12 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             made.append({"id": i, "name": names[i], "how": "smoothed"})
             continue
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
-        n = count(f, q, jumps if not other_clock else [s], w, (float(f.t[0]), float(f.t[-1])), len(asked_of), s_steady, exact, how_busy.get(i, 1.0))
+        n = count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
         out[group].append({"id": i, "name": names[i], "group": group, "why": why, "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
                            "times": len(near), "count": n, "together": [],
                            # its other large changes beside the jump (the way back after a rise): not hidden behind the one it stands by
-                           "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size)} for e in sorted((f.fit(z) for z in large if z != q), key=lambda e: abs(e.t - s.t))[:3]]})        # type: ignore[union-attr,arg-type,return-value]
+                           "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
+                                    for z, e in sorted(((z, f.fit(z)) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})        # type: ignore[union-attr,arg-type,return-value]
     for group in GROUPS:
         out[group].sort(key=lambda x: (x["change"]["t"], x["change"]["hi"]))
         for x in out[group]:
@@ -433,7 +483,7 @@ def shares(src, sid: str, g: Jumps, s: Jump, found: Dict[str, Jumps], w: float) 
     t, y = src.signal(sid)
     t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
     end = max(s.hi, s.t + s.rise)
-    room = max(5 * g.dt, min(.25, .25 * w))
+    room = max(5 * g.step, min(.25, .25 * w))
     # the level just before and just after, read at the same moments of every version (a spike: its top)
     before, after = (s.lo - room, s.lo), (s.t, s.t + (max(0, s.samples - 1) * g.dt)) if s.kind == "spike" else (end, end + room)
 

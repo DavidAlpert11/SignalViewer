@@ -126,7 +126,7 @@ def at(t):
 
 def counted(cand, s, candidates=30, found=None):
     f, ss = moved_at(cand), [at(x) for x in np.sort(s)]
-    busy = H.busier(found, ss, 1.0) if found else {}
+    busy = H.busier(found, ss, 1.0, (0, 600)) if found else {}
     return H.count(f, 0, ss, 1.0, (0, 600), candidates, H.steady(np.array([x.t for x in ss])), False, next(iter(busy.values()), 1.0))
 
 
@@ -167,7 +167,7 @@ def test_what_only_moves_in_the_same_manoeuvres_is_not_more_than_chance(monkeypa
             s = m + rng.uniform(0, 10, len(m))
             c = {i: moved_at((m[:, None] + rng.uniform(0, 10, (len(m), 8))).ravel()) for i in range(10)}
             ss = [at(x) for x in np.sort(s)]
-            busy = H.busier(c, ss, 1.0)
+            busy = H.busier(c, ss, 1.0, (0, 600))
             out += any(H.count(f, 0, ss, 1.0, (0, 600), 10, False, False, busy[i])["more"] for i, f in c.items())
         return out
     assert false_ones() <= 1
@@ -289,7 +289,7 @@ def test_a_rise_is_placed_by_its_beginning_and_not_by_the_line_through_all_of_it
 
 
 @pytest.mark.parametrize("name,rule", [
-    ("a smoothed copy, rounded to one decimal", (H, "made_from", lambda *_a: "")), ("shared manoeuvres of 2 s, to 2 changes, 10 others", (H, "_within", lambda t, lo, _hi: np.zeros(len(lo), bool))),
+    ("a smoothed copy, rounded to one decimal", (H, "made_from", lambda *_a: "")),
     ("rounded to whole numbers", (J, "digit_of", lambda _y: 0.0))])
 def test_without_its_rule_that_kind_goes_wrong(name, rule, monkeypatch):
     monkeypatch.setattr(*rule)
@@ -314,3 +314,75 @@ def test_a_slow_climb_that_begins_is_said_and_is_no_jump():
     sig = {"S": (T, np.clip(T - 30, 0, 99) * .8 + noise(4, .3)), "P": (T, 5.0 * (T >= 29.9) + noise(5))}
     r = H.why_here(src_of(sig), H.Asked("r/S", 29.5, 31, runs=["r"]))
     assert r["jump"] is None and r["none"] in ("slow", "none") and not W.groups(r)
+
+
+# ------------------------------------------------------------------ event logs: one entry for each change (a mode, an error code), and nothing between
+def asked_of(sig, name, a, b, states):
+    return H.why_here(src_of(sig, discrete=lambda i: i.split("/", 1)[1] in states), H.Asked(f"r/{name}", a, b, runs=["r"]))
+
+
+def test_an_entry_in_the_very_sample_of_the_jump_is_with_it_whichever_is_asked_about():
+    t = np.arange(0, 60, .04)
+    k = 750
+    for late in (0, 1e-4):                                                # (or written a little after the sample it belongs to)
+        sig = {"S": (t, 10.0 * (np.arange(len(t)) >= k) + np.random.default_rng(1).normal(0, .1, len(t))),
+               "Mode": (np.array([1.0, t[200], t[k] + late]), np.array([0.0, 1.0, 2.0])), "Why": (np.array([1.0, t[k] + late]), np.array([0.0, 4.0]))}
+        for name, others in (("S", ("Mode", "Why")), ("Mode", ("S", "Why")), ("Why", ("S", "Mode"))):
+            stands = W.groups(asked_of(sig, name, t[k] - 1, t[k] + 1, ("Mode", "Why")))
+            assert stands == {n: "with" for n in others}, (late, name)
+
+
+def test_an_entry_a_sample_before_or_after_keeps_its_order():
+    t = np.arange(0, 60, .04)
+    sig = {"S": (t, 10.0 * (np.arange(len(t)) >= 750)), "E": (np.array([1.0, 9.0, t[749]]), np.arange(3.0)), "L": (np.array([1.0, 9.0, t[751]]), np.arange(3.0))}
+    stands = W.groups(asked_of(sig, "S", 29, 31, ("E", "L")))
+    assert stands == {"E": "before", "L": "after"}
+
+
+def test_an_event_log_is_asked_about_from_its_second_entry_by_the_time_it_stood_and_not_by_its_samples():
+    def first_change(stood):
+        sig = {"S": (T, 5.0 * (T >= 29.8) + noise(1)), "Mode": (np.array([30 - stood, 30.0]), np.array([0.0, 3.0]))}
+        return asked_of(sig, "Mode", 29.5, 31, ("Mode",))
+    r = first_change(20)
+    assert r["jump"]["kind"] == "state" and W.groups(r) == {"S": "before"} and r["looked"]["seconds"] == pytest.approx(1.5) and not r["looked"]["cut"]
+    # eight samples of what was recorded beside it: 0.08 s
+    assert first_change(.07)["none"] == "few" and first_change(.09)["jump"]
+    # a sampled one is measured by its samples, as it was
+    assert asked_of({"S": (T, 5.0 * (T >= T[5]))}, "S", 0, 1, ())["none"] == "few"
+
+
+def test_an_entry_with_no_jump_near_is_counted_as_one():
+    """(the time between two entries is no sample time: with it, every entry of the next half minute counted as beside the jump)"""
+    jumps = np.array([100.0, 200.0, 300.0])
+    sig = {"S": (np.arange(0, 400, .05),) * 2, "Mode": (np.r_[0, np.sort(np.r_[jumps - .3, 120, 230])], np.arange(6.0))}
+    sig["S"] = (sig["S"][0], 10.0 * np.searchsorted(jumps, sig["S"][0], "right"))
+    c = asked_of(sig, "S", 99.5, 101, ("Mode",))["before"][0]["count"]
+    assert (c["k"], c["n"], c["without"]) == (3, 3, 2)
+
+
+def test_what_else_it_did_says_how_much_and_where_it_stands():
+    gust = (T >= 29.5) & (T < 30)
+    also = asked_of({"S": (T, 5.0 * (T >= 30) + noise(1)), "gust": (T, 9.0 * gust + noise(2))}, "S", 29.8, 30.8, ())
+    x = next(x for g in H.GROUPS for x in also[g] if x["name"] == "gust")
+    assert x["group"] == "with" and [(a["group"], round(a["size"])) for a in x["also"]] == [("before", 9)]
+
+
+def test_in_a_busy_stretch_nothing_is_more_than_chance_but_where_the_jump_is_the_last_of_all_it_may_be(monkeypatch):
+    def more(after):
+        s = np.array([100.0, 210.0, 350.0, 480.0])
+        c = {i: moved_at(s + (.3 if i == after else -.05 * (i + 1)) * np.ones(4)) for i in range(6)}
+        ss = [at(x) for x in s]
+        return [H.count(f, 0, ss, 1.0, (0, 600), 6, False, False, 1.0, H.most_before(c, ss, 1.0)[i])["more"] for i, f in c.items()]
+    assert all(more(after=None)) and not any(more(after=5))
+    monkeypatch.setattr(H, "most_before", lambda c, *_a: {i: 0.0 for i in c})
+    assert any(more(after=5))
+
+
+def test_without_its_rule_a_burst_is_taken_for_a_sign(monkeypatch):
+    monkeypatch.setattr(H, "most_before", lambda c, *_a: {i: 0.0 for i in c})
+    assert any("a word of strength" in x for x in unseen("bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 others", range(60)))
+    # with few signals beside it there is no "most of them": then what follows a jump is all that tells a manoeuvre
+    name = "shared manoeuvres of 2 s, to 2 changes, 10 others"
+    assert not unseen(name, range(12))
+    monkeypatch.setattr(H, "_within", lambda t, lo, _hi: np.zeros(len(lo), bool))
+    assert unseen(name, range(12))

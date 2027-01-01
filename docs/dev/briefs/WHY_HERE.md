@@ -14,4 +14,10 @@ Measured: with a louder jump beside it, today's question was about the wrong sig
 5. **The other jumps in this recording:** *3 of 3, never without*, judged against chance (the statistic and its two repairs are in the cases). One jump: *it changed 0.3 s before; its only jump here, so it may be chance*.
 Later: a set of signals; the other open recordings; two clocks.
 
+**Known and left (2027-01-01):**
+- A curve that had been bending before it turned is placed by its last digits: `6dof.vel.e` of `mission_run.csv` (12.489, 12.490, then 12.504 at 100.0 s) is said to move 0.3 s before the roll when the stretch is 3 s or longer; truly they move in one sample. With a shorter stretch its place *cannot be told*. Its beginning is asked of a level, and a level it had not.
+- A return is listed by its candidate's largest change before it, so for the roll's way back (`heavy_payload.csv`, 39.1 s) the wind stands by its rise, and its own fall is under it (by how much, and when).
+- An event log in which more than a fifth of the entries repeat the value before them is taken for a sampled signal: its change is then known only since the entry before, and *cannot be told*.
+- With four other moving signals or fewer there is no "most of them" to know a busy stretch by; what follows the jumps is all that tells it.
+
 Never "the cause". No names of signals in the rule (the owner's RULE). The limits: ACCURACY.md row 16, committed before the build.

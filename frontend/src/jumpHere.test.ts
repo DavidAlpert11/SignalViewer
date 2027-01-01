@@ -46,7 +46,11 @@ describe("why did this jump here, in words", () => {
     // (none before, and "never without one", contradict each other)
     expect(countSaid(t, cand({}, { said: "none", n: 2, k: 0, without: 0 }))).toBe("");
     expect(relSaid(t, "en", cand({ group: "with", rel: 0, relLo: -0.02, relHi: 0.03 }))).toBe("within 0.03 s of it");
-    expect(alsoSaid(t, "en", cand({ also: [{ t: 30.1, rel: 0.1, size: -3 }] }))).toBe("It also moved 0.1 s after.");
+    expect(relSaid(t, "en", cand({ group: "with", rel: 0, relLo: 0, relHi: 0 }))).toBe("at the same moment");
+    expect(relSaid(t, "en", cand({ group: "cannotTell", why: "noise", rel: 0, relLo: -0.12, relHi: 0.04 }))).toBe("within 0.12 s of it");
+    expect(alsoSaid(t, "en", cand({ also: [{ t: 30.1, rel: 0.1, size: -3, group: "after" }] }))).toBe("It also moved by -3, 0.1 s after.");
+    // what is at one time with the jump is said to be with it, never before or after by 0 s
+    expect(alsoSaid(t, "en", cand({ also: [{ t: 30, rel: 0, size: 2, group: "cannotTell" }, { t: 29.96, rel: -0.04, size: 1, group: "with" }] }))).toBe("It also moved by 2, with it; by 1, with it.");
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Together with Q, R: which of them came first cannot be told.");
   });
   it("never says that one did it", () => {

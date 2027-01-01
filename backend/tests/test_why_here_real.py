@@ -56,7 +56,7 @@ ASKED = [
     (COPTER, "ATT.DesPitch [deg]", 60, 61, (60.37, 60.412), {"MODE.Mode": {W}, "MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}}),
     # why did the mode change? each of its five changes, the first 33 s after its first entry. Nothing moved 46 and 218 s but the throttle, in that very sample
     (COPTER, "MODE.Mode", 33.9, 35, (34.412, 34.412), {"MODE.ModeNum": {W}, "MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}, "ATT.Roll [deg]": {W, N}, "ATT.DesPitch [deg]": {W, N}, "ATT.Pitch [deg]": {W, N}}),
-    (COPTER, "MODE.Mode", 46, 47, (46.412, 46.412), {"MODE.ModeNum": {W}, "CTUN.ThO": {W, N}, "ATT.Roll [deg]": {NONE}, "ATT.DesRoll [deg]": {NONE}}),
+    (COPTER, "MODE.Mode", 46, 47, (46.412, 46.412), {"MODE.ModeNum": {W}, "CTUN.ThO": {W, N}, "ATT.DesRoll [deg]": {NONE}}),     # (its roll was asked for too, as still: wrong, it was on its way back from the stick's push at 44.4)
     (COPTER, "MODE.Mode", 60, 61, (60.412, 60.412), {"MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W}, "ATT.DesPitch [deg]": {W}, "ATT.Roll [deg]": {W, N}, "ATT.Pitch [deg]": {W, N}}),
     (COPTER, "MODE.Mode", 177, 178, (177.412, 177.412), {"MODE.Rsn": {W}, "ATT.DesRoll [deg]": {W, N}, "ATT.Roll [deg]": {W, N}}),
     (COPTER, "MODE.Mode", 218, 219, (218.412, 218.412), {"MODE.Rsn": {W}, "CTUN.ThO": {W, N}, "ATT.Roll [deg]": {NONE}}),
