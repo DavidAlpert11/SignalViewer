@@ -91,8 +91,26 @@ def test_the_line_opens_with_a_change_of_level_never_with_nothing(tmp_path, took
         assert 18000 <= a["t0"] <= 18750 and a["signal"] == "coolant"
         assert front(s, rid, lang)["none"].replace("\u2068", "").startswith("coolant")
     if took == 1500:
-        a, b = (float(x) for x in re.search(r"between (\d+) s and (\d+) s", line(s, rid)["head"]).groups())
+        a, b = (float(x) for x in re.search(r"between (?:about )?(\d+) s and (\d+) s", line(s, rid)["head"]).groups())
         assert abs(a - 18600) <= 150 and abs(b - 20100) <= 150         # a two-hundredth of the recording
+
+
+def test_the_loss_leads_and_what_heated_after_it_is_never_before_it(tmp_path):
+    from app.reportparts import expand_all
+    r, t = np.random.default_rng(6), np.arange(0, 30000, 5.0)
+    after = np.maximum(t - 18600, 0)
+    for delay, want in ((0, "and bearing with it"), (1500, "It also holds: bearing went from 62.")):
+        bearing = 62 + 3 * np.sin(2 * np.pi * t / 3600) + r.normal(0, 0.3, t.size) + 48 * (1 - np.exp(-np.maximum(after - delay, 0) / 1800))
+        s, rid = _write(tmp_path, {"time": t, "coolant": 8 + r.normal(0, 0.05, t.size) - 4.9 * (t >= 18600), "bearing": bearing, "x": r.normal(0, 1, t.size)}, "c%d.csv" % delay)
+        a = line(s, rid)
+        said = (a["head"] + " " + a["brief"]).replace("\u2068", "").replace("\u2069", "")
+        assert said.startswith("coolant went from 8 to 3.1 at 18600 s and stayed there") and want in said, said
+        if delay:
+            assert 20000 <= float(re.search(r"between about (\d+) s", said).group(1)) <= 20400, said
+        # the report opens as the line does
+        for lang, none in (("en", "nothing stands out"), ("he", "שום דבר לא בולט")):
+            md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "bottomline", "arg": "", "opts": [], "runs": [rid]}], lang)
+            assert none not in md.lower() and "coolant" in md[:300], md[:500]
 
 
 def test_a_machine_that_works_at_two_levels_is_a_note_not_what_stands_out(tmp_path):

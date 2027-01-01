@@ -43,6 +43,26 @@ def test_a_level_that_took_its_time_is_said_from_when_until_when():
         assert g and abs(g["t"] / 100 - a) < 0.015 and abs(g["until"] / 100 - a - w) < 0.015 and abs(g["after"] - 3.1) < 0.1, (k, a, w, g)
 
 
+def test_what_left_second_is_never_said_first():
+    """A coolant lost at 18600 s and the bearing that heated after it: "between 17646 s and 26003 s", before its cause. One that left at
+    least a hundredth of the recording later is said later, or the two beginnings are known too roughly to say which was first."""
+    t, n = np.arange(0, 30000, 5.0), 0
+    for seed in range(150):
+        r = np.random.default_rng(seed)
+
+        def went(at):
+            took, size = r.uniform(60, 2500), r.uniform(3, 50)
+            way = np.clip((t - at) / took, 0, 1) if r.random() < 0.5 else 1 - np.exp(-np.maximum(t - at, 0) / (0.7 * took))
+            return 50 + size * (way * r.choice([-1, 1]) + r.choice([0, 0.03, 0.06]) * np.sin(2 * np.pi * t / 3600 + r.uniform(0, 6)) + r.uniform(0.002, 0.05) * r.normal(size=t.size))
+        at, late = r.uniform(5000, 15000), r.choice([0, 300, 600, 2000])
+        a, b = level_change(t, went(at)), level_change(t, went(at + late))
+        if a and b:
+            n += 1
+            assert b["t"] - a["t"] >= -max(300.0, a.get("apart", 0.0) + b.get("apart", 0.0)), (seed, at, late, a, b)
+            assert late < 2000 or b["t"] > a["t"], (seed, at, late, a, b)
+    assert n > 130, n
+
+
 def test_one_quantity_in_two_units():
     r = np.random.default_rng(3)
     pairs = [("C", "F"), ("bar", "psi"), ("m", "ft"), ("m/s", "km/h"), ("kPa", "bar")]

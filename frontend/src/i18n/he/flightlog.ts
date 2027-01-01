@@ -349,6 +349,7 @@ export const he: typeof en = {
   chkNotes: "יש בו גם - לא נקבע שזו תקלה",
   chkOfFound: "פרט של ממצא שלמעלה",
   noteLevel: "{a} עבר מ-{l} ל-{v} ב-{t} שנ׳ ונשאר שם",
+  noteSlowAbout: "{a} עבר מ-{l} ל-{v} בערך מ-{t} שנ׳ עד {u} שנ׳ ונשאר שם",
   noteSlow: "{a} עבר מ-{l} ל-{v} מ-{t} שנ׳ עד {u} שנ׳ ונשאר שם", noteBetween: "{a} עובר בין {l} ל-{v}: {n} שינויים",
   noteUnits: "{a} ({ua}) ו-{b} ({ub}) הם אותו גודל בשתי יחידות",
   chkQualityMore: "‏+{n} נוספים – כולם בטבלת איכות הנתונים",

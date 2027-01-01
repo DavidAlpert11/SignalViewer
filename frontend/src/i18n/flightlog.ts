@@ -350,6 +350,7 @@ export const en = {
   chkNotes: "Also in it - not judged as faults",
   chkOfFound: "A detail of a finding above",
   noteLevel: "{a} went from {l} to {v} at {t} s and stayed there",
+  noteSlowAbout: "{a} went from {l} to {v} between about {t} s and {u} s and stayed there",
   noteSlow: "{a} went from {l} to {v} between {t} s and {u} s and stayed there", noteBetween: "{a} goes between {l} and {v}: {n} changes",
   noteUnits: "{a} ({ua}) and {b} ({ub}) are one quantity in two units",
   chkQualityMore: "+{n} more – all in the data-quality table",

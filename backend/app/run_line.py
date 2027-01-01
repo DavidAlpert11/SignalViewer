@@ -15,7 +15,7 @@ W: Dict[str, Dict[str, str]] = {
            "spikes": "{sig} jumped and came back {n} times, the farthest to {m}{u}, first at {t}",
            "spikes_least": "{sig} jumped and came back at least {n} times, the farthest to {m}{u}, once at {t}", "saturated": "{sig} stood flat at {v}{u}, its {edge} recorded value, for {d}, from {t}",
            "repeats": "{sig} repeats the same few values again and again for {d}, from {t}", "also": "Also: {list}.", "and_more": "; {n} more",
-           "holds": "It also holds: {list}.", "level": "{sig} went from {l} to {v}{u} at {t} and stayed there", "slow": "{sig} went from {l} to {v}{u} between {t} and {t1} and stayed there",
+           "holds": "It also holds: {list}.", "level": "{sig} went from {l} to {v}{u} at {t} and stayed there", "slow": "{sig} went from {l} to {v}{u} between {t} and {t1} and stayed there", "slow_about": "{sig} went from {l} to {v}{u} between about {t} and {t1} and stayed there",
            "between": "{sig} goes between {l} and {v}{u}: {n} changes", "units": "{sig} ({ua}) and {b} ({ub}) are one quantity in two units",
            "with1": ", and {b} with it", "with2": ", and {b} and {c} with it", "withN": ", and {b} and {n} more signals with it",
            "in": ", in {p}", "none": "Nothing stands out", "else": "Nothing else stands out", "more": "{n} more findings.", "more1": "One more finding.",
@@ -27,7 +27,7 @@ W: Dict[str, Dict[str, str]] = {
            "spikes": "{sig} קפץ וחזר {n} פעמים, הרחוקה ביותר ל־{m}{u}, לראשונה ב{t}",
            "spikes_least": "{sig} קפץ וחזר לפחות {n} פעמים, הרחוקה ביותר ל־{m}{u}, אחת מהן ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, הערך {edge} שהוקלט לו, במשך {d}, מ{t}",
            "repeats": "{sig} חוזר שוב ושוב על אותם ערכים במשך {d}, מ{t}", "also": "ועוד: {list}.", "and_more": "; ועוד {n}",
-           "holds": "יש בו גם: {list}.", "level": "{sig} עבר מ־{l} ל־{v}{u} ב{t} ונשאר שם", "slow": "{sig} עבר מ־{l} ל־{v}{u} מ{t} עד {t1} ונשאר שם",
+           "holds": "יש בו גם: {list}.", "level": "{sig} עבר מ־{l} ל־{v}{u} ב{t} ונשאר שם", "slow": "{sig} עבר מ־{l} ל־{v}{u} מ{t} עד {t1} ונשאר שם", "slow_about": "{sig} עבר מ־{l} ל־{v}{u} בערך מ{t} עד {t1} ונשאר שם",
            "between": "{sig} עובר בין {l} ל־{v}{u}: {n} שינויים", "units": "{sig} ({ua}) ו־{b} ({ub}) הם אותו גודל בשתי יחידות",
            "with1": ", ויחד איתו {b}", "with2": ", ויחד איתו {b} ו־{c}", "withN": ", ויחד איתו {b} ועוד {n} סיגנלים",
            "in": ", בזמן {p}", "none": "שום דבר לא בולט", "else": "שום דבר אחר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
@@ -107,13 +107,14 @@ def _notes(store, rid: str, ov: Dict[str, Any], w: Dict[str, str]) -> List[Dict[
             out.append({"text": w["between"].format(sig=_iso(x["signal"]), l=_num(x["before"]), v=_num(x["after"]), u=unit, n=x["times"]), "t0": x["a"], "signal": x["signal"], "kind": "between"})
             continue
         slow = x.get("until")
-        near = next((o for o in out if o["kind"] == "level" and abs(o["t0"] - x["a"]) <= 0.01 * (ov["end"] - ov["start"])), None)
+        near = next((o for o in out if o["kind"] == "level" and abs(o["t0"] - x["a"]) <= max(0.01 * (ov["end"] - ov["start"]), o["apart"] + x.get("apart", 0.0))), None)      # (nobody knows which of them was first: with it)
         if near:
             near["with"].append(x["signal"])
             continue
-        out.append({"text": w["slow" if slow else "level"].format(sig=_iso(x["signal"]), l=_num(x["before"]), v=_num(x["after"]), u=unit, t=_time(x["a"], w), t1=_time(slow, w).lstrip("\u05be") if slow else ""), "t0": x["a"], "signal": x["signal"], "kind": "level", "with": []})
+        out.append({"text": w["slow_about" if x.get("about") else "slow" if slow else "level"].format(sig=_iso(x["signal"]), l=_num(x["before"]), v=_num(x["after"]), u=unit, t=_time(x["a"], w), t1=_time(slow, w).lstrip("\u05be") if slow else ""), "t0": x["a"], "signal": x["signal"], "kind": "level", "apart": x.get("apart", 0.0), "with": []})
     for o in out:
         o["text"] += with_them(o.pop("with", []), w)
+        o.pop("apart", None)
     return out
 
 
