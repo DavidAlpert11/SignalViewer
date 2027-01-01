@@ -578,6 +578,8 @@ def why_here(src, asked: Asked) -> Dict[str, Any]:
     home = {asked.signal: src.clock_of(asked.signal), **{i: src.clock_of(i) for i in found}}
     out = answer(asked, name, g, found, {i: i.partition("/")[2] for i in [*found, *made_of_it]}, home, made_of_it)
     out["noData"] = no_data
+    if no_data and (out["short"] or {}).get("said") == "nothing":          # (what could not be read is not said not to have moved)
+        out["short"]["said"] = "alone"
     if out["jump"]:
         k = the_jump(g, asked.a, asked.b, asked.at)
         s = g.fit(k) if k is not None else None

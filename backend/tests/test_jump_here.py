@@ -414,8 +414,9 @@ def test_the_command_says_first_what_the_app_says_first(capsys):
     from signalviewer.investigation import FIRST
     with open(os.path.join(ROOT, "frontend", "src", "i18n", "investigate.ts"), encoding="utf-8") as fh:
         app = fh.read()
-    for said, key in (("more", "whFirstMore"), ("with", "whFirstWith"), ("before", "whFirstBefore"), ("chance", "whFirstChance"), ("nothing", "whNothing")):
-        assert f'{key}: "{FIRST[said]}"' in app, key
+    for said, words in FIRST.items():
+        key = "whNothing" if said == "nothing" else f"whFirst_{said}"
+        assert f'{key}: "{words}"' in app, key
     assert main(["changed", HEAVY, "--from", "38.8", "--to", "40", "--about", "Roll"]) == 0
     said = capsys.readouterr().out
     assert said.splitlines()[2] == "Most likely worth a look: Wind moved before it, more often than chance."

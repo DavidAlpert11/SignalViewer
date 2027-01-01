@@ -223,7 +223,9 @@ export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { 
   busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; still: number; noData: string[]; looked_at: number;
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null;
-  /** the first sentence */ short: { said: "more" | "with" | "before" | "chance" | "nothing"; name: string | null; s: number | null } | null }
+  /** the first sentence */ short: { said: JumpSaid; name: string | null; s: number | null; k: number | null; n: number | null } | null }
+export type JumpSaid = "more" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "beforeMany" | "withSteady" | "beforeSteady"
+  | "chance" | "untold" | "nothing" | "alone";
 export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: string; best: number }
 /** Q134: who leads whom - nodes in time order, an edge when B clearly follows A. */
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }

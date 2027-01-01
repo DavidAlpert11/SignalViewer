@@ -58,11 +58,13 @@ export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string
   return t(`whWhy_${x.why}`, { name: nameIn(own ? x.name : r.about.name), s: n3(c.hi - c.lo, lang), lo: at(c.lo, lang), hi: at(c.hi, lang) });
 }
 
-/** Before how many of the jumps, and how often without one; with one jump there is nothing to say of it. */
-export function countSaid(t: T, x: JumpCandidate): string {
+/** Before how many of the jumps, and how often without one; with one jump there is nothing to say of it. `none`: also that it was before none of them
+ *  (on a line that is shown first; in a list, where it stands says it). */
+export function countSaid(t: T, x: JumpCandidate, none = false): string {
   const { k, n, without, said } = x.count;
   if (said === "one" || n < 2) return "";
-  if (!k) return "";                                     // (before none of them: where it stands says it, and "never without one" would contradict it)
+  // (before none of them: "never without one" would contradict it)
+  if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
   const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
   return `${head}; ${without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}`;
 }
@@ -85,29 +87,36 @@ export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
     t("whLooked", { from: at(k.from, lang), s: n3(k.seconds, lang), to: at(k.to, lang) })], " ");
 }
 
-/** The one sentence. */
+/** The one sentence (svcore/jump_short.py chose which). */
 export function firstSaid(t: T, lang: Lang, r: JumpHere): string {
   if (!r.jump || !r.short) return noneSaid(t, lang, r);
-  const { said, name, s } = r.short;
+  const { said, name, s, k, n } = r.short;
   if (said === "nothing") return t("whNothing");
-  if (said === "chance") return t("whFirstChance");
-  return t(({ more: "whFirstMore", with: "whFirstWith", before: "whFirstBefore" } as const)[said], { name: nameIn(name!), s: n3(s!, lang) });
+  return t(`whFirst_${said}`, name === null ? {} : { name: nameIn(name), s: n3(s!, lang), k: k!, n: n! });
 }
 
 export interface TopLine { head: JumpCandidate; more: JumpCandidate[] }
-/** The lines shown in full, in their order, each with the others that are the same thing said twice. */
+/** The lines shown in full, in their order, each with the others of the same entry. */
 export function topLines(r: JumpHere): TopLine[] {
-  const marked = [...r.before, ...r.with].filter((x) => x.line);
+  const marked = GROUPS.flatMap((g) => r[g]).filter((x) => x.line);
   return marked.filter((x) => x.lead).sort((a, b) => a.line - b.line).map((head) => ({ head, more: marked.filter((x) => !x.lead && x.line === head.line) }));
 }
+
+/** What the lines are, by what the first sentence says. */
+export const topKey = (r: JumpHere) => (r.short?.said === "chance" ? "whTopSize" : /^more|^(with|before)$/.test(r.short?.said ?? "") ? "whTop" : "whTopBeside");
 
 /** Everything that is on no line, by group: what the fold opens. */
 export const folded = (r: JumpHere) => GROUPS.map((group) => ({ group, rows: r[group].filter((x) => !x.line) })).filter((g) => g.rows.length);
 
 const FOLD_KEY = { before: "whFoldBefore", with: "whFoldWith", cannotTell: "whFoldCannotTell", after: "whFoldAfter" } as const;
-export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map((g) => t(FOLD_KEY[g.group], { n: g.rows.length })), ", ") });
+export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map(({ group, rows }) =>
+  (rows.length === 1 ? t(`${FOLD_KEY[group]}One`) : t(FOLD_KEY[group], { n: rows.length }))), ", ") });
 
-export const joinedSaid = (t: T, n: number): string => (n === 1 ? t("whJoinedOne") : t("whJoined", { n }));
+/** The others written in the same entry: how many, and of which record. */
+export function joinedSaid(t: T, n: number, name: string): string {
+  const record = nameIn(name.replace(/\s*\[[^\]]*\]$/, "").replace(/\.[^.]*$/, ""));
+  return n === 1 ? t("whJoinedOne", { record }) : t("whJoined", { n, record });
+}
 
 /** The one reason a line is there, by the rule that put it there. */
 export function reasonSaid(t: T, lang: Lang, x: JumpCandidate): string {

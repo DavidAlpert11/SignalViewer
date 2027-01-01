@@ -54,25 +54,31 @@ describe("why did this jump here, in words", () => {
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Together with Q, R: which of them came first cannot be told.");
   });
   it("says first what was found, and nothing it does not know", () => {
-    expect(firstSaid(t, "en", answer({ short: { said: "more", name: "P", s: 0.3 } }))).toBe("Most likely worth a look: P moved before it, more often than chance.");
-    expect(firstSaid(t, "en", answer({ short: { said: "with", name: "MODE", s: 0.04 } }))).toBe("Most likely worth a look: MODE changed in the same moment.");
-    expect(firstSaid(t, "en", answer({ short: { said: "before", name: "MODE", s: 0.5 } }))).toBe("Most likely worth a look: MODE changed 0.5 s before it.");
-    expect(firstSaid(t, "en", answer({ short: { said: "chance", name: null, s: null } }))).toBe("Nothing that can be told from chance moved before it.");
+    const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n } }));
+    expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
+    expect(said("withFew")).toBe("MODE changed in the same moment; before only 1 of 10 jumps like this.");
+    expect(said("withFew", "MODE", 0)).toBe("MODE changed in the same moment; before only 0 of 10 jumps like this.");
+    expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
+    expect(said("withSteady")).not.toContain("worth a look");
+    expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");
+    expect(said("alone", null)).toBe("Nothing else to set beside it.");
     expect(firstSaid(t, "en", answer({ jump: null, none: "none" }))).toBe("There is no jump in S here.");
   });
   it("keeps the old headline's facts in one line", () => {
     expect(factSaid(t, "en", answer(), "S")).toBe("S jumped by 5 at 30 s. Looked from 29 s, 1 s before the jump, to 31 s.");
   });
-  it("shows the marked lines in their order, each with what is the same said twice, and counts every other one once", () => {
+  it("shows the marked lines in their order, each with the rest of its entry, and counts every other one once", () => {
     const at = (name: string, line: number, lead: boolean, group: JumpCandidate["group"] = "with") => cand({ id: `r/${name}`, name, line, lead, group });
     const r = answer({ with: [at("b", 2, true), at("a", 1, true), at("a2", 1, false), at("a3", 1, false), at("x", 0, false), at("y", 0, false)],
-      cannotTell: [at("u", 0, false, "cannotTell")], after: [at("v", 0, false, "after"), at("w", 0, false, "after")] });
-    expect(topLines(r).map((l) => [l.head.name, l.more.map((x) => x.name)])).toEqual([["a", ["a2", "a3"]], ["b", []]]);
+      cannotTell: [at("c", 3, true, "cannotTell"), at("u", 0, false, "cannotTell")], after: [at("v", 0, false, "after"), at("w", 0, false, "after")] });
+    expect(topLines(r).map((l) => [l.head.name, l.more.map((x) => x.name)])).toEqual([["a", ["a2", "a3"]], ["b", []], ["c", []]]);
     expect(foldSaid(t, folded(r))).toBe("Show the rest: 2 more moved with it, 1 cannot be told, 2 moved after it");
+    expect(foldSaid(tr("he"), folded(r))).toContain("לגבי 1 אי אפשר לדעת");
     // every candidate is on a line or in the fold, once
     const shown = [...topLines(r).flatMap((l) => [l.head, ...l.more]), ...folded(r).flatMap((g) => g.rows)].map((x) => x.name);
-    expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "u", "v", "w", "x", "y"]);
-    expect([joinedSaid(t, 1), joinedSaid(t, 2)]).toEqual(["and 1 more of it", "and 2 more of it"]);
+    expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "c", "u", "v", "w", "x", "y"]);
+    expect([joinedSaid(t, 1, "MODE.Mode"), joinedSaid(t, 2, "MODE.Mode [x]")]).toEqual(["1 more from MODE", "2 more from MODE"]);
+    expect(countSaid(t, cand({}, { said: "none", k: 0, n: 10, without: 12 }), true)).toBe("Before 0 of its 10 jumps; 12 times with no jump after");
   });
   it("gives each line the one reason of its rule", () => {
     expect(reasonSaid(t, "en", cand({ tier: 1 }))).toBe(countSaid(t, cand()));

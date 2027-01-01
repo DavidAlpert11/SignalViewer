@@ -4,7 +4,7 @@ import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topLines } from "../jumpHere";
+import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
@@ -66,12 +66,18 @@ export default function WhyHere() {
   const line = ({ head: x, more }: (typeof top)[number]) => {
     const open = opened.includes(x.line);
     const apart = { ...x, together: x.together.filter((n) => !more.some((m) => m.name === n)) };
-    return row(x, [reasonSaid(t, lang, x), alsoSaid(t, lang, x), x.tier === 1 ? "" : countSaid(t, x), togetherSaid(t, apart)],
+    const said = joinedSaid(t, more.length, x.name);
+    return row(x, [reasonSaid(t, lang, x), whySaid(t, lang, r!, x), alsoSaid(t, lang, x), x.tier === 1 ? "" : countSaid(t, x, true), togetherSaid(t, apart)],
       more.length > 0 && <div className="wh-joined">
-        <button className="linklike wh-more" aria-expanded={open} onClick={() => setOpened(open ? opened.filter((n) => n !== x.line) : [...opened, x.line])}>{joinedSaid(t, more.length)}</button>
+        <button className="linklike wh-more" aria-expanded={open} aria-label={t("whJoinedName", { said, name: nameIn(x.name) })}
+          onClick={() => setOpened(open ? opened.filter((n) => n !== x.line) : [...opened, x.line])}>{said}</button>
         {open && <ul className="wh-list">{more.map((y) => plain(y))}</ul>}
       </div>);
   };
+  // one jump: what moved before it may be chance (a first sentence that names an event has said it already)
+  const only = r?.others && r.others.n < 2 && groups.length > 0 ? [
+    r.short?.said === "with" || r.short?.said === "before" ? "" : t("whOnly"),
+    r.others.byChance >= 0.1 ? t("whByChance", { p: num(Math.round(100 * r.others.byChance)), s: num(r.looked!.seconds) }) : ""].filter(Boolean).join(" ") : "";
   const madeOf = (how: "recipe" | "smoothed") => (r?.madeFrom ?? []).filter((x) => x.how === how).map((x) => nameIn(x.name)).join(", ");
   return (
     <section className="wc-section wh-section" data-about={about} data-ready={r ? "1" : ""}>
@@ -93,10 +99,10 @@ export default function WhyHere() {
           <p className="card-title wh-first">{firstSaid(t, lang, r)}</p>
           <p className="card-meta wh-fact">{factSaid(t, lang, r, name)}</p>
           {r.jump.cameBack && <button className="btn outline sm wh-back" onClick={() => ask(r.jump!.cameBack!)}>{t("whAskThat")}</button>}
-          {r.others && r.others.n < 2 && groups.length > 0 && <p className="card-meta wh-only">{t("whOnly")}{r.others.byChance >= 0.1 ? ` ${t("whByChance", { p: num(Math.round(100 * r.others.byChance)), s: num(r.looked.seconds) })}` : ""}</p>}
+          {only && <p className="card-meta wh-only">{only}</p>}
         </div>
         {top.length > 0 && <div className="wh-top">
-          <h4 className="eyebrow">{t(r.short?.said === "chance" ? "whTopSize" : "whTop")}</h4>
+          <h4 className="eyebrow">{t(topKey(r))}</h4>
           <ul className="wh-list">{top.map(line)}</ul>
         </div>}
         {others.length > 0 && <button className="btn outline sm wh-fold" aria-expanded={rest} onClick={() => setRest(!rest)}>{foldSaid(t, others)}</button>}
