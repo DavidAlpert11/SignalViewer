@@ -11,4 +11,6 @@ Everything needed to go on is here, in git. Nothing that matters lives only in a
 6. **The code:** [`docs/dev/ARCHITECTURE.md`](docs/dev/ARCHITECTURE.md), five minutes. The numbers that must hold: [`docs/dev/ACCURACY.md`](docs/dev/ACCURACY.md).
 
 Unfinished work is on branches `agent/<task>`, each named in `NEXT.md`. The way back to the last release: branch `backup/v1.65.1-before-2.0`.
-Never: a tag, a release, a force push, deleting somebody's data. Those are the owner's.
+**Back up as you go:** `python tools/backup_work.py` pushes every `agent/*` branch and says what is not committed; a machine in the cloud is taken away without a word.
+Never: a tag, a release, a pull request he did not ask for, a force push, deleting somebody's data, a weaker test. Those are the owner's. In Claude Code a hook stops some of them (`.claude/hooks/guard.py`); elsewhere nothing does but this line.
+Names of tools (`SendMessage`, `create_session`, `/sv-company`) and of models in the company's pages are Claude Code's: read them as "ask the one who built it", "open a new session", "a strong model" and "a quick one".

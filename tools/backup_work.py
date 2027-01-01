@@ -13,7 +13,7 @@ def git(*a, cwd=None):
 
 
 def main():
-    bad = 0
+    bad = open_ = 0
     git("fetch", "-q", "origin")
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/agent")[1].split():
         n = int(git("rev-list", "--count", b, "--not", "--remotes=origin")[1] or 0)
@@ -28,8 +28,9 @@ def main():
         elif line.startswith("branch ") and at:
             n = len([x for x in git("status", "--short", cwd=at)[1].splitlines() if x])
             if n:
+                open_ += n
                 print(f"{line[18:]}: {n} files not committed in {at}")
-    print("backed up" if not bad else "NOT all of it is on GitHub")
+    print("NOT all of it is on GitHub" if bad else f"what is committed is on GitHub; {open_} files are not committed yet" if open_ else "all of it is on GitHub")
     return bad
 
 
