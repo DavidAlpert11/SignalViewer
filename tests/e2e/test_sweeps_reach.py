@@ -7,7 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg, set_language, open_example  # noqa: E402,F401
+from test_features import env, frames, pg, set_language, open_example  # noqa: E402,F401
 from test_sweeps_workspace import _to_sweeps  # noqa: E402
 
 STEPS = ("data", "columns", "results", "next")
@@ -100,7 +100,7 @@ def test_an_examples_line_that_comes_while_settings_is_open_leaves_it_the_keyboa
     assert pg.locator(".demo-guide").count() == 0
     held.pop().continue_()
     pg.wait_for_selector(".demo-guide")
-    pg.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")      # (what is done after it is drawn)
+    frames(pg)                                                                                    # (what is done after it is drawn)
     assert pg.evaluate("!!document.activeElement.closest('.dialog.settings')")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog.settings", state="detached")

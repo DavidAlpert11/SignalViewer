@@ -340,18 +340,19 @@ def test_the_headline_stays_the_chosen_ones_while_the_answer_is_worked_out(pg, t
     pg.fill(".cho-why .input", "the quiet one")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
-    held = []
-    pg.route("**/api/sweep/conclusion", held.append)
+    held, go = [], []
+    pg.route("**/api/sweep/conclusion", lambda r: r.continue_() if go else held.append(r))
     pg.evaluate(HEADLINES)
     for counted in ("0", "1"):
+        go.clear()
         pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
         pg.wait_for_selector(f".tp-chip[data-chip=r2][data-counted='{counted}']")
         pg.wait_for_selector(".fr-answer[data-mark=wait]")
         assert pg.locator("[data-testid=sw-chosen]").count() == 0
-        while pg.locator(".rv-body[data-busy='0']").count() == 0:                 # (asked again when a later answer came)
-            while held:
-                held.pop(0).continue_()
-            pg.wait_for_timeout(20)
+        go.append(1)                                                              # (asked again when a later answer came: those go through)
+        while held:
+            held.pop().continue_()
+        pg.wait_for_selector(".rv-body[data-busy='0']")
         pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
     heads = pg.evaluate("window.__heads")
     assert {h[0] for h in heads} == {"azimuth 52"} and {h[1] for h in heads} == {"check", "wait"}, heads
