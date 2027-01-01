@@ -10,7 +10,7 @@ import { useEscape } from "./Overlays";
 import { fileAt, openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
 import { homePlace } from "../homePlace";
-import { freeName, looksLikePath } from "../fileNames";
+import { freeName, startsSomewhere, typedOnList } from "../fileNames";
 import { safeFileName } from "../fileName";
 
 const LAST_DIR = "sv3.lastDir";        // opening data files (the key since 1.0 - kept)
@@ -306,7 +306,7 @@ export default function FileBrowser() {
   const enter = async (text: string): Promise<boolean> => {
     let clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
     // a path that does not start somewhere goes from the folder listed, as its completion does
-    if (clean && path && !/^([\\/~]|[a-zA-Z]:)/.test(clean)) clean = `${path.replace(/[\\/]$/, "")}${sep}${clean}`;
+    if (clean && path && !startsSomewhere(clean)) clean = `${path.replace(/[\\/]$/, "")}${sep}${clean}`;
     const failed = await go(clean, false, true);
     if (!failed) return true;
     const my = seq.current;
@@ -358,12 +358,14 @@ export default function FileBrowser() {
     const keep = () => dialogRef.current?.focus();
     if (e.key === "Backspace" && filter) { e.preventDefault(); setFilter(filter.slice(0, -1)); keep(); }
     else if (e.key === "Escape" && filter) { e.stopPropagation(); setFilter(""); keep(); }
-    else if (e.key.length === 1 && e.key !== " ") {
+    else if (e.key === "Enter" && filter === "~") { e.preventDefault(); setFilter(""); void enter(filter); }
+    else {
+      const typedKey = typedOnList(filter, e.key);
+      if (!typedKey) return;
       e.preventDefault();
-      const next = filter + e.key;
-      if (!looksLikePath(next)) { setFilter(next); keep(); return; }
+      if ("filter" in typedKey) { setFilter(typedKey.filter); keep(); return; }
       userTyped.current = true; edited.current = true;
-      setFilter(""); setTyped(next);
+      setFilter(""); setTyped(typedKey.path);
       pathRef.current?.focus();                          // (the caret goes to the end with the new text)
     }
   };

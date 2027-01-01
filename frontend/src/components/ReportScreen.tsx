@@ -23,7 +23,7 @@ import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, wasOpen, writeReady } from "../reportReady";
 import DemoGuide from "./DemoGuide";
-import { chooseView, editingKept, firstView, readReport, type ReportView as View } from "../reportLook";
+import { chooseView, editingKept, enterScreen, firstView, readReport, type ReportView as View } from "../reportLook";
 
 type Format = "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md";
 
@@ -116,6 +116,7 @@ export default function ReportScreen() {
   // LEAP: read or written (reportLook.ts) - decided as the screen opens: the first letter typed does not turn it
   const [first] = useState(() => firstView(editingKept(), !!ws.report?.doc?.text.trim()));
   const view = useApp((s) => s.reportView) ?? first;
+  useLayoutEffect(() => enterScreen(!!ws.report?.doc?.text.trim(), useApp.getState().reportWriting), []); // eslint-disable-line react-hooks/exhaustive-deps
   // N16c (owner, 2026-12-09: "in the report's screen, control the panels' sizes"): the library's width and the text's
   // share beside the preview, dragged on the lines between them (arrows on a focused line, a double click: as at first);
   // kept on this computer, not in the session (how the screen is laid out, not the report)
@@ -252,7 +253,10 @@ export default function ReportScreen() {
   const sweepNames = reportFrom === "sweeps" ? sweepForReport()?.names() ?? [] : [];
   const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
-  const startSweeps = () => { readReport(); return writeReady("sweeps", undefined, false).catch(failed); };
+  // a ready report's card goes as it is pressed: the keyboard goes to the views (Preview), not to the page's body
+  const views = useRef<HTMLDivElement>(null);
+  const toViews = () => views.current?.querySelector<HTMLButtonElement>("button:last-child")?.focus({ preventScroll: true });
+  const startSweeps = () => { toViews(); readReport(); return writeReady("sweeps", undefined, false).catch(failed); };
   // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
   // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
   const real = runs.filter((r) => r.format !== "derived");
@@ -272,7 +276,7 @@ export default function ReportScreen() {
   const about = fresh ? real.filter((r) => !pick || r.id === pick) : mine.runs;
   const which = about.length === real.length ? "" : about.length === 1 ? about[0].id : "some";
   const autoName = about.length === 1 ? about[0].name : t("rdStartAutoFiles", { n: about.length });
-  const startAuto = () => { readReport(); return writeReady("auto", about.length ? about : real, false).catch(failed); };
+  const startAuto = () => { toViews(); readReport(); return writeReady("auto", about.length ? about : real, false).catch(failed); };
   const choose = (id: string) => {
     const of = real.filter((r) => !id || r.id === id);
     if (fresh) { setPick(id); return; }
@@ -482,7 +486,7 @@ export default function ReportScreen() {
     <div className="rd" role="region" aria-label={t("report")}>
       <div className="rd-head page-head">
         <h2 className="rd-title page-title"><Icon.Report aria-hidden="true" />{t("report")}</h2>
-        <div className="seg" role="group">
+        <div className="seg" role="group" ref={views}>
           {(["write", "both", "show"] as View[]).map((v) => (
             <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => chooseView(v)}>{t(v === "write" ? "rdWrite" : v === "both" ? "rdBoth" : "rdShow")}</button>
           ))}

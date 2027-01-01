@@ -103,3 +103,15 @@ def test_show_the_result_of_an_example_reads_the_report_in_the_whole_width(pg): 
     pg.frame_locator(".rd-frame").locator("h1").wait_for()
     pg.set_viewport_size({"width": 900, "height": 620})          # a small window: the page still has the height
     pg.wait_for_function("document.querySelector('.rd-frame').getBoundingClientRect().height > 350")
+
+
+def test_enter_on_the_automatic_report_card_takes_the_keyboard_to_the_views(pg):  # noqa: F811
+    open_dialog(pg)
+    pg.keyboard.type(os.path.join(homework(pg), "step_measured.csv"))
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("window.__sv.state().runs.length === 1", timeout=30000)
+    command(pg, "report")
+    pg.locator(".rd-start-auto-go").focus()
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".rd-start-auto", state="detached", timeout=30000)
+    pg.wait_for_function("document.activeElement?.closest('.rd-head .seg') && document.activeElement.innerText === 'Preview'")
