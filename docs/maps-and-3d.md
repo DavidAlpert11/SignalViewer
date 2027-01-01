@@ -271,6 +271,9 @@ names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for
 
 **Heights at a glance** (`components/globe/heights.ts`; the answers: `POST /api/track_heights`, `backend/app/heights_seen.py`, rules and limits in `backend/svcore/aloft.py`; the
 report's page and picture read the same).
+- **A dashed stretch of a track** is under the ground we know, by more than that ground and the track's height are known to. One line on the map says how much of the track, how deep and how coarse the ground is; a press goes to the deepest place. It says that the
+  two do not fit, not which of them is wrong. A stretch that a hill only hides is drawn faint. Where heights are more than 1 km apart (most of the world offline: 3.7 km) nothing is said, and what is hidden is only drawn faint.
+  Over the sea and lakes nothing is said. About 1 in 60 of our test tracks was said falsely, mostly drives in steep country.
 - *The curtain by itself*: of the reference alone, in *Free* when it was off the ground and *From the side*; not from above, not with the camera on an object, never of a car or a boat.
 - *Off the ground*: a drone, a UAV or a missile that rose 5 m over the lowest it was over the ground; one that nothing names, 30 m - the ground under a road is known every 139 m, a dozen
   metres off both ways, and where it is known every few kilometres it has to rise past what the ground may be wrong by. Level all the way: 50 m, or 150 m unnamed. For 3 s, or a tenth of the recording: one wild sample is not a flight.

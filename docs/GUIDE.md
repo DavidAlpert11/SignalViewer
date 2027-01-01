@@ -355,6 +355,7 @@ flight. Nothing is copied; each file keeps its own rate.
   On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
   From above a drag moves the map also on the object; Ctrl+drag tilts it.
   In **Tools**: **Clean picture** - one press for a picture to show others, the tracks, the vehicle and what it aims at, nothing else; the vehicle's recorded attitude along the track, and a curtain from it to the ground - on any map of yours.
+- **A track that goes under the ground:** that part is dashed, and one line on the map says how much of the track, how deep, and how coarse the ground is known; a press goes to the deepest place. The height and the ground do not fit: it does not say which is wrong. What a hill only hides is drawn faint. Where heights are known every kilometre or more (most of the world offline), and over the sea and lakes, nothing is said.
 - **How high it flew:** a vehicle that left the ground has a curtain from its track down to the ground by itself, as you first see it and *From the side*; *Tools ▸ Curtain to the ground* takes it off, and
   what you choose stays with the map. The highest point of the reference says its height above the ground. *From above*, where two vehicles' tracks cross, the height of each is written, the higher one first. A car and a boat have none of these.
   *Alt* on the map is the number of the plot, with what it is above: the sea, the start or the ground.
