@@ -92,6 +92,7 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-01, 2.0 session 3, MAP M3: a track under the ground is dashed and one line says so (`svcore/under.py`, `globe/hidden.ts`); limits set first, judged on places never used. e2e: 14 map files and the whole check. The app holds its port while starting (`run.py take_port`).
 - 2027-01-01, 2.0 session 3: a bridge of the landscape is given whole by one tile, so no order of answers leaves half of it; room round a live vehicle with no holes. Three readings; the whole check on GitHub (53181825175).
   The spread (screen B) stopped by its own trial: the engine's times are mended first (`reviews/2_0/why_times_adi.md`).
 - 2027-01-01, MAP M7 mended after its review: a bridge is followed from bank to bank and stands whole or not at all, the same in every tile; a live track asks again only for the tiles it touches; places put
