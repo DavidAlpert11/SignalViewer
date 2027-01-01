@@ -159,8 +159,8 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     if not an_entry and apart <= 2.001 * dt and not gap:
         return "with", ""
     # (an entry has its own time, and beside a step it stands; a ramp or a soft start is seen only a sample after it set off, for it sets off from a height of 0)
-    # (and of two that stood exactly still and stepped, each band is the time between two samples and no guess: there too it stands)
-    exact = all(x.lo == x.hi or x.kind in ("step", "state") and not x.fitted for x in (p, s))
+    # (and of two that stepped, each from one of its samples to the next, a band is the time between those two and no guess: there too it stands)
+    exact = all(x.lo == x.hi or x.kind in ("step", "state") and (not x.fitted or x.hi - x.lo <= 1.001 * own) for x, own in ((p, dt_p), (s, dt_s)))
     between = 0.0 if exact or an_entry and "ramp" not in (p.kind, s.kind) else .99 * dt
     if s.lo - p.hi >= between and not tie:
         return "before", ""
