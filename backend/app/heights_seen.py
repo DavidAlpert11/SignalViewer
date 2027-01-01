@@ -8,7 +8,7 @@ import numpy as np
 from app import basemap
 from app.heightprofile import zeros_before_fix
 from app.scene_geometry import R_EARTH, one_vehicle
-from svcore import aloft
+from svcore import aloft, under as under_
 from svcore.decimate import path_thin
 
 MOST = 4                 # crossings named on one picture; the rest are counted
@@ -42,6 +42,33 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
     flown.sort(key=lambda o: o["id"] != reference)
     crossed, left = _crossings(flown, air, plain)
     return {"aloft": air, "peak": peak, "crossings": crossed, "left": left}
+
+
+def under(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, ref: str = "msl", fetch: bool = True) -> Optional[Dict[str, Any]]:
+    """Does this track (its heights as they are drawn, above the sea) go under the ground that is known there, by more than both can be wrong by
+    (svcore/under.py)? None: no, or not known: no ground known, the sea (its bed is not in the data), heights so far apart that a valley is not in
+    them, and a height that was measured from the ground itself."""
+    t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
+    if ref == "agl" or len(t) < 3:
+        return None
+    g, step = (np.asarray(v, dtype=np.float64) for v in basemap.ground_and_step(lat, lon, fetch=fetch))
+    ok = np.flatnonzero(np.isfinite(t) & np.isfinite(alt) & np.isfinite(g) & (g != 0) & (step <= basemap.COARSE_M))
+    if len(ok) < 3:
+        return None
+    start = 0.0                                                      # a height above the start rests on the ground there: that one's doubt is in all of it
+    if ref == "home":
+        known = np.flatnonzero(np.isfinite(alt) & np.isfinite(g))[:1]
+        start = math.sqrt(max(0.0, float(basemap.ground_doubt(lat[known], lon[known], fetch)[0]) ** 2 - basemap.SOURCE_M ** 2))      # (the source's own is the same at both)
+    la, lo = lat[ok], lon[ok]
+    east = (np.diff(lo) + 180) % 360 - 180
+    way = np.r_[0.0, np.cumsum(np.hypot(np.diff(la), east * np.cos(np.radians(la[1:]))))] * math.radians(1) * R_EARTH
+    got = under_.under(t[ok], way, alt[ok] - g[ok], step[ok], lambda k: np.sqrt(basemap.ground_doubt(la[k], lo[k], fetch) ** 2 + under_.HEIGHT ** 2 + start ** 2))
+    if got is None:
+        return None
+    i, rows = int(ok[got["i"]]), np.zeros(len(t), dtype=bool)
+    rows[ok] = got["under"]
+    return {"rows": rows, "i": i, "t": float(t[i]), "lat": float(lat[i]), "lon": float(lon[i]), "h": float(alt[i]), "by": float(g[i] - alt[i]),
+            "share": got["share"], "doubt": got["doubt"], "step": float(step[i])}
 
 
 def _east_of(lon: np.ndarray, lon0: float) -> np.ndarray:
