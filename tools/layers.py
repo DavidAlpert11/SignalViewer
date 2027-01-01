@@ -198,7 +198,7 @@ def said(junit):
 
 def _tests(ref) -> set:
     """The names of the tests at a commit (None: as the files are now)."""
-    got = subprocess.run(["git", "grep", "-hoE", "def test_[A-Za-z0-9_]+", *([ref] if ref else ["--untracked"]), "--", *SUITES.values()], cwd=ROOT, capture_output=True, text=True).stdout
+    got = subprocess.run(["git", "grep", "-hoE", *([] if ref else ["--untracked"]), "def test_[A-Za-z0-9_]+", *([ref] if ref else []), "--", *SUITES.values()], cwd=ROOT, capture_output=True, text=True).stdout
     return set(got.replace("def ", "").split())
 
 
