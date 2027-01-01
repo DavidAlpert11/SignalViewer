@@ -14,7 +14,6 @@ import json
 import math
 import struct
 import threading
-from collections import OrderedDict
 from dataclasses import dataclass, fields
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
@@ -22,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, natural
+from svcore.recent import Recent
 
 LEVEL = 15                       # the tiles of things: of the web-Mercator plane, 1.2 km at the equator
 SIZE, PAD = 256, 56              # pixels a tile's facts are read at (4.8 m of the plane each), and round it
@@ -34,7 +34,7 @@ FEW = 250                        # trees of a tile that are never made fewer
 STEEP = 0.25                     # no house on a steeper slope (metres up to one along)
 FLOOR_M = 3.1
 BEACH_M = 35.0                   # the sand at the sea or a lake is open
-KEPT_BYTES = 30e6               # of tiles kept in memory
+KEPT = 70                        # tiles kept in memory: some 35 MB of the densest wood; what stands round a place is 20 - 60 of them
 KINDS = ("house", "block", "tower", "tree", "palm", "conifer", "bridge")
 HOUSE, BLOCK, TOWER, TREE, PALM, CONIFER, BRIDGE = range(7)
 M_LAT, EARTH_M = 111_320.0, 6_371_000.0
@@ -476,20 +476,18 @@ def _runs(on: np.ndarray, i: np.ndarray) -> List[Tuple[int, int]]:
     return out + ([(a, len(on))] if a is not None else [])
 
 
-_kept: "OrderedDict[tuple, Things]" = OrderedDict()
-_lock, _pen = threading.Lock(), threading.Semaphore(2)
+_kept = Recent(KEPT)
+_pen = threading.Semaphore(2)    # tiles worked out at once: the ground's own are drawn beside them
 
 
 def forget() -> None:
-    with _lock:
-        _kept.clear()
+    _kept.clear()
     _ground_tile.cache_clear()
     _towns.cache_clear()
 
 
 def kept_bytes() -> int:
-    with _lock:
-        return sum(t.nbytes for t in _kept.values()) + _ground_tile.cache_info().currsize * 4 * basemap.TERRAIN_SIZE ** 2 + _towns.cache_info().currsize * 4 * TOWN_PX ** 2
+    return sum(t.nbytes for t in _kept.values()) + _ground_tile.cache_info().currsize * 4 * basemap.TERRAIN_SIZE ** 2 + _towns.cache_info().currsize * 4 * TOWN_PX ** 2
 
 
 def stand(x: int, y: int) -> Things:
@@ -497,21 +495,13 @@ def stand(x: int, y: int) -> Things:
     n = 2 ** LEVEL
     if not (0 <= x < n and 0 <= y < n) or not basemap.available():
         return NONE
-    key = (x, y, basemap.ground_version())
-    with _lock:
-        got = _kept.pop(key, None)
-        if got is not None:
-            _kept[key] = got
-            return got
-    with _pen:                                           # (two at a time: the ground's own tiles are drawn beside them)
-        basemap._load()
-        q = _Tile(x, y)
-        got = _join([_bridges(q), _houses(q), _trees(q)])
-    with _lock:
-        _kept[key] = got
-        while len(_kept) > 1 and sum(t.nbytes for t in _kept.values()) > KEPT_BYTES:
-            _kept.popitem(last=False)
-        return got
+
+    def make() -> Things:
+        with _pen:
+            basemap._load()
+            q = _Tile(x, y)
+            return _join([_bridges(q), _houses(q), _trees(q)])
+    return _kept.once((x, y, basemap.ground_version()), make)
 
 
 def tiles_round(lat: float, lon: float, r: float) -> List[Tuple[int, int]]:
