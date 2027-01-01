@@ -41,8 +41,11 @@ def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
     for k in np.flatnonzero(one > 20 * usual):
         if out[k]:
             continue
+        a = k - 1                                        # what stands on either side: none that is wild itself
+        while a >= 0 and out[a]:
+            a -= 1
         for run in range(1, FEW + 1):
-            a, b = k - 1, k + run                        # what stands on either side
+            b = k + run
             ends = (a, b) if a >= 0 and b < n else (b, b + 1) if a < 0 else (a - 1, a)
             if k + run > n or ends[0] < 0 or ends[1] >= n or t[ends[1]] - t[max(0, a)] > WINDOW:
                 continue
@@ -53,7 +56,7 @@ def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
             if len(rest) < 4:
                 continue
             around = off(rest[:-2], rest[1:-1], rest[2:])
-            if mine.min() > max(TIMES * float(around.max()) + 20 * usual, least):
+            if mine.min() > max(TIMES * float(around.max()) + 20 * usual, least, 0.05 * float(mine.max())):      # (not a good one beside it)
                 out[k:k + run] = mine
                 break
     return out
@@ -63,15 +66,21 @@ def _without(tr: Track, off: np.ndarray) -> Track:
     return [x[off == 0] for x in tr] if off.any() else tr
 
 
+def _new(tr: Track) -> np.ndarray:
+    """Which samples are new places: one held until the next (a slow receiver in a fast table) is one place (reference.fixes)."""
+    return np.r_[True, (np.diff(tr[1]) != 0) | (np.diff(tr[2]) != 0)]
+
+
 def _wild(tr: Track) -> np.ndarray:
-    return wild(tr[0], *_metres(tr), least=3 * rf.step_of(tr[1]))
+    new, xy = _new(tr), _metres(tr)
+    return wild(tr[0][new], *(v[new] for v in xy), least=3 * rf.step_of(tr[1]))[np.cumsum(new) - 1]
 
 
 def _stray(tr: Track, off: np.ndarray) -> List[Dict[str, Any]]:
     """Its wild samples, those side by side as one: {d: how far off its own track, t, n: how many}"""
-    k = np.flatnonzero(off)
+    k, new = np.flatnonzero(off), _new(tr)
     runs = np.split(k, np.flatnonzero(np.diff(k) > 1) + 1) if len(k) else []
-    return [{"d": float(off[r].max()), "t": float(tr[0][r[np.argmax(off[r])]]), "n": len(r)} for r in runs]
+    return [{"d": float(off[r].max()), "t": float(tr[0][r[np.argmax(off[r])]]), "n": int(new[r].sum())} for r in runs]
 
 
 def _metres(tr: Track) -> Tuple[np.ndarray, np.ndarray]:

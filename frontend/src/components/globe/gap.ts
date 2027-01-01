@@ -56,7 +56,7 @@ export function gapSaid(g: TrackGap, nameOf: (id: string) => string, t: TFn, lan
 export function gapLine(gaps: TrackGap[], objects: MapObject[], t: TFn, lang: Lang): { g: TrackGap; text: string }[] {
   const nameOf = (id: string) => objects.find((o) => o.id === id)?.name ?? id, [a, b] = gaps;
   if (!a) return [];
-  const out = [{ g: a, text: gapSaid(a, nameOf, t, lang) + (gaps.length > 2 ? ` ${t("gapMore", { n: String(gaps.length - 1) })}` : "") }];
+  const out = [{ g: a, text: gapSaid(a, nameOf, t, lang) + (gaps.length > 2 ? `${t("gapMore", { n: String(gaps.length - 1) })}` : "") }];
   if (gaps.length === 2) out.push({ g: b, text: t("gapAlso", { name: nameOf(b.id), d: gapSize(b.d, lang), t: momentFull(b.t, lang) }) });
   return out;
 }
