@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app import basemap
 from app.common import b64, fail
+from svcore import units
 from svcore.decimate import path_thin
 from svcore.holes import holes, inside, rows_marked
 from svcore.objcompare import angle_units
@@ -73,6 +74,16 @@ def motion_attitude(t, lat, lon, alt, i0, i1, min_speed: float = 1.0):
             pitch = held(np.degrees(np.arctan2(climb, gs)))
     return yaw, pitch
 
+def altitude(store, sid: str):
+    """(t, the altitude in metres, is its unit known). In the unit its name or its file gives (units.py); with none, metres as always. One that is
+    no length is given as it is written, and nothing is said of its height."""
+    t, v = store.signal(sid)
+    name = sid.split("/", 1)[1]
+    shown = getattr(store, "unit_shown", None)
+    unit = (shown(sid) if shown else None) or units.unit_of(name)
+    k = units.conversion(unit, "m") if unit else (1.0, 0.0)
+    return (t, np.asarray(v, dtype=np.float64) * k[0] + k[1], True) if k and k != (1.0, 0.0) else (t, v, k is not None)
+
 def no_position_as_gap(lat: np.ndarray, lon: np.ndarray):
     """P2: latitude / longitude with every sample that is not a position (0, 0 together, out of range,
     not finite) set to NaN in both (see track_of)."""
@@ -132,7 +143,7 @@ def track_of(store, req: ObjectTrackRequest):
         alt_full = None
         if req.alt:
             try:
-                alt_full = onto(*store.signal(req.alt))
+                alt_full = onto(*altitude(store, req.alt)[:2])
             except KeyError:
                 pass
         idx = path_thin([lat, lon_a] + ([alt_full] if alt_full is not None else []), max(100, req.points))
@@ -165,7 +176,12 @@ def track_of(store, req: ObjectTrackRequest):
         if not sid:
             continue
         try:
-            raw[role] = (sid, *store.signal(sid))
+            if role == "alt":
+                ts, vs, known = altitude(store, sid)
+                raw[role] = (sid, ts, vs)
+                out["altKnown"] = known
+            else:
+                raw[role] = (sid, *store.signal(sid))
         except KeyError:
             continue
     # angle units: the name, else the object's angles together (angle_units, 26.A5: with why)

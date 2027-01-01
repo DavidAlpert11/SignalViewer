@@ -40,6 +40,11 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
     return {"aloft": air, "peak": peak, "crossings": crossed, "left": left}
 
 
+def _east_of(lon: np.ndarray, lon0: float) -> np.ndarray:
+    """Degrees east of `lon0`, the short way round: a track over the 180th meridian goes on, it does not go back round the world."""
+    return (np.asarray(lon, dtype=np.float64) - lon0 + 180.0) % 360.0 - 180.0
+
+
 def _there(o: Dict[str, Any]) -> Dict[str, Any]:
     """Only the samples it has a place at."""
     ok = np.isfinite(o["lat"]) & np.isfinite(o["lon"])
@@ -60,7 +65,7 @@ def _crossings(flown: List[Dict[str, Any]], air: Dict[str, bool], plain: bool) -
     flown = alone
     if len(flown) < 2:
         return [], 0
-    la0, lo0 = (float(np.nanmean(np.concatenate([o[k] for o in flown]))) for k in ("lat", "lon"))
+    la0, lo0 = float(np.nanmean(np.concatenate([o["lat"] for o in flown]))), float(next(v for v in flown[0]["lon"] if np.isfinite(v)))
     east, north = math.radians(1) * R_EARTH * math.cos(math.radians(la0)), math.radians(1) * R_EARTH
     lines = []
     for o in flown:
@@ -68,7 +73,7 @@ def _crossings(flown: List[Dict[str, Any]], air: Dict[str, bool], plain: bool) -
         if len(k) > POINTS:
             gone = np.flatnonzero(~np.isfinite(o["lat"]) | ~np.isfinite(o["lon"]))       # (its holes stay holes)
             k = np.union1d(path_thin([o["lat"], o["lon"], o["alt"]], POINTS), gone)
-        lines.append(((o["lon"][k] - lo0) * east, (o["lat"][k] - la0) * north, np.asarray(o["alt"], dtype=np.float64)[k]))
+        lines.append((_east_of(o["lon"][k], lo0) * east, (o["lat"][k] - la0) * north, np.asarray(o["alt"], dtype=np.float64)[k]))
     found: List[Any] = []
     whose: Dict[Any, Any] = {}
     for i, a in enumerate(flown):
@@ -83,7 +88,7 @@ def _crossings(flown: List[Dict[str, Any]], air: Dict[str, bool], plain: bool) -
     shown, left = aloft.apart(found, size, MOST)
     out = []
     for c in shown:
-        la, lo = la0 + c[1] / north, lo0 + c[0] / east
+        la, lo = la0 + c[1] / north, float(_east_of(np.array([lo0 + c[0] / east]), 0.0)[0])
         g, step = (np.zeros(1), np.full(1, np.nan)) if plain else basemap.ground_and_step(np.array([la]), np.array([lo]))
         both = sorted(zip(whose[c], (c[2], c[3])), key=lambda q: -q[1])                    # the upper one first, as it stands
         out.append({"lat": la, "lon": lo, "of": [{"id": i, "h": h, "over": float(h - g[0]) if math.isfinite(float(g[0])) else None} for i, h in both], "step": _step(step[0])})

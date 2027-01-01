@@ -89,11 +89,12 @@ def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
     """What this object's heights are read as above (app/heightprofile.heights_read), as every scene of the recording draws them:
     a person's choice on the map first."""
     from app.heightprofile import heights_read
+    from app.objecttrack import altitude
     if not all(picks.get(k) for k in ("lat", "lon", "alt")):
         return {"ref": "msl", "under": 0.0, "base": 0.0}
     read = lambda k: store.signal(picks[k]["id"])                                           # noqa: E731
     try:
-        (t, la), lo, al = read("lat"), read("lon"), read("alt")
+        (t, la), lo, al = read("lat"), read("lon"), altitude(store, picks["alt"]["id"])[:2]
         import numpy as np
         ok = np.isfinite(np.asarray(la, dtype=np.float64))
         on = lambda q: np.interp(np.asarray(t)[ok], np.asarray(q[0])[np.isfinite(q[1])], np.asarray(q[1])[np.isfinite(q[1])])      # noqa: E731
@@ -102,6 +103,36 @@ def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
         return {"ref": "msl", "under": 0.0, "base": 0.0}
     own = next((o.get("altRef") for o in getattr(store, "drawn", None) or [] if o.get("run") == rid and o.get("lat") == picks["lat"]["id"]), None)
     return {**got, "ref": own, "chosen": True} if own in ("home", "agl") and own != got["ref"] else got
+
+
+def heights_each(store, rid: str, objs: List[Dict[str, Any]], run_ref: str) -> Dict[str, str]:
+    """What each object of a recording (by its latitude) has its heights above, where the recording's are read as `run_ref`: a receiver writes them above
+    the sea beside a truth counted from its start. One whose heights say nothing either way - a waypoint - goes with the recording."""
+    import numpy as np
+    from app.basemap import ground_at
+    from app.heightprofile import under_as_home
+    from app.objecttrack import altitude
+    out: Dict[str, str] = {}
+    for o in objs:
+        pk = o.get("picks") or {}
+        if o.get("pos") != "lla" or o.get("local") or not all(pk.get(k) for k in ("lat", "lon", "alt")):
+            continue
+        ref, lat = run_ref, pk["lat"]["id"]
+        if run_ref in ("home", "msl"):
+            own = heights_drawn(store, rid, pk)["ref"]
+            if own == "home":
+                ref = own
+            elif run_ref == "home":
+                try:
+                    (t, la), (tl, lo), (ta, al, _k) = store.signal(lat), store.signal(pk["lon"]["id"]), altitude(store, pk["alt"]["id"])
+                    k = np.unique(np.linspace(0, len(t) - 1, 200).astype(int)) if len(t) else np.zeros(0, int)
+                    lo_, al_ = np.interp(t[k], tl, lo), np.interp(t[k], np.asarray(ta)[np.isfinite(al)], np.asarray(al)[np.isfinite(al)])
+                    if under_as_home(al_, np.asarray(ground_at(np.asarray(la)[k], lo_, fetch=False), dtype=np.float64)):
+                        ref = "msl"
+                except (KeyError, ValueError, IndexError):
+                    pass
+        out[lat] = ref
+    return out
 
 
 def solids_of(store, rid: str) -> List[Dict[str, Any]]:

@@ -96,6 +96,7 @@ export const en = {
   globeLightHint: "This computer draws 3D without a graphics card (e.g. a virtual machine or remote desktop): the 3D view uses lighter settings and may still be slow.",
   mapKeysCard: "Colours",
   globeAgl: "AGL",
+  hGuess: "read as above the start", hGuessHint: "A guess: the heights begin at 0 where the ground is far under the sea. Press to choose what they are above (the object's window, *Altitude is*)", hGuessNote: "Heights read as above the start (a guess)",
   hOver_msl: "above the sea", hOver_home: "above the start", hOver_agl: "above the ground", hOverPlain: "above level 0",
   peakOver: "Highest: {h} above the ground", peakPlain: "Highest: {h} above level 0", crossMore: "+{n} more crossings",
   objAltRef: "Altitude is",

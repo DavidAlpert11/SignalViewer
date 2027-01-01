@@ -9,6 +9,7 @@ import numpy as np
 FLIES = ("drone", "uav", "missile")
 DRIVES = ("vehicle", "ship")
 RISES, RISES_UNNAMED = 5.0, 30.0      # m over the lowest it was: one that flies leaves the ground at 5 (as story.py's takeoff); the ground known every 139 m is a dozen metres off, both ways
+OVER_UNNAMED = 15.0                   # m over the ground itself, besides: at the mouth of a tunnel the known ground is a dozen metres off
 UP, UP_UNNAMED = 50.0, 150.0          # m over the ground all the way, never lower: past a receiver's own zero (the geoid is up to 107 m from the ellipsoid)
 HOLD = 3.0                            # s, or a tenth of the recording: not one wild sample
 
@@ -31,7 +32,7 @@ def aloft(t: np.ndarray, h: np.ndarray, ground: np.ndarray, kind: str = "", ref:
     if kind in DRIVES:
         return False
     t, h, ground = (np.asarray(v, dtype=np.float64) for v in (t, h, ground))
-    wide = np.zeros(len(t)) if spread is None else np.nan_to_num(np.asarray(spread, dtype=np.float64))
+    wide = np.zeros(len(t)) if spread is None or ref == "agl" else np.nan_to_num(np.asarray(spread, dtype=np.float64))
     ok = np.isfinite(t) & np.isfinite(h) & np.isfinite(ground)
     if ok.sum() < 2:
         return False
@@ -40,19 +41,36 @@ def aloft(t: np.ndarray, h: np.ndarray, ground: np.ndarray, kind: str = "", ref:
     known = kind in FLIES
     zero = 0.0 if ref in ("home", "agl") else float((over + wide[ok]).min())      # (the ground may be wrong there too)
     up = (sure >= zero + (RISES if known else RISES_UNNAMED)) | (sure >= (UP if known else UP_UNNAMED))
+    up &= over >= (RISES if known else OVER_UNNAMED)               # (out of a tunnel, or up from under the water: a rise, and not over the ground)
     edge = np.flatnonzero(np.diff(np.r_[0, up.astype(int), 0]))
     a, b = edge[::2], edge[1::2] - 1
     need = min(HOLD, 0.1 * float(t[-1] - t[0]))
     return bool(((b > a) & (t[b] - t[a] >= need)).any())
 
 
+def _wild(h: np.ndarray) -> np.ndarray:
+    """Single samples that stand out of both their neighbours by far more than the track changes from one sample to the next."""
+    ok = np.flatnonzero(np.isfinite(h))
+    out = np.zeros(len(h), dtype=bool)
+    v = h[ok]
+    if len(v) < 4:
+        return out
+    step = np.abs(np.diff(v))
+    usual = float(np.median(step[step > 0])) if (step > 0).any() else 0.0
+    beside = np.maximum(np.r_[-np.inf, v[:-1]], np.r_[v[1:], -np.inf])
+    out[ok] = v - beside > 10 * usual + 5
+    return out
+
+
 def peak(h: np.ndarray, ground: np.ndarray) -> Optional[Tuple[int, float]]:
-    """(which sample is the highest, its height over the ground there); None: no height, or no ground known under it."""
+    """(which sample is the highest, its height over the ground there); None: no height, no ground known under it, or it is
+    not over the ground there. One wild sample is not the highest."""
     h, ground = np.asarray(h, dtype=np.float64), np.asarray(ground, dtype=np.float64)
+    h = np.where(_wild(h), np.nan, h) if len(h) else h
     if not np.isfinite(h).any():
         return None
     i = int(np.nanargmax(h))
-    return (i, float(h[i] - ground[i])) if np.isfinite(ground[i]) else None
+    return (i, float(h[i] - ground[i])) if h[i] - ground[i] > 0 else None
 
 
 def crossings(a: Line, b: Line) -> List[Crossing]:

@@ -57,6 +57,12 @@ def test_a_flight_over_hills_whose_ground_is_known_every_few_kilometres():
     assert al.aloft(t, g + hop(800)[1] * 10, g, "", "msl", spread)            # 400 m up: past what the ground may be wrong by
 
 
+def test_heights_recorded_over_the_ground_need_no_known_ground():
+    t, up = hop(top=100)
+    g = hills(len(t))
+    assert al.aloft(t, g + up, g, "drone", "agl", np.full(len(t), 900.0)) and not al.aloft(t, g + up, g, "drone", "msl", np.full(len(t), 900.0))
+
+
 # ---- off the ground: no
 @pytest.mark.parametrize("kind", ["vehicle", "ship"])
 def test_a_ground_vehicle_and_a_boat_never(kind):
@@ -112,7 +118,33 @@ def test_what_the_rule_does_not_know():
     assert not al.aloft(t, g + 120, g, "")
 
 
+def test_what_never_rose_over_the_ground_itself_is_not_off_it():
+    """A tunnel under a mountain and back out, a vehicle under the water that comes up: they rose, and not over the ground."""
+    t = np.arange(0, 600, 1.0)
+    g = np.full(600, 30.0)
+    for kind in ("", "uav", "drone"):
+        assert not al.aloft(t, g - np.where((t > 200) & (t < 300), 200, 0), g, kind), kind
+        assert not al.aloft(t, -50 + 45 * np.sin(t / 200), np.zeros(600), kind), kind
+
+
 # ---- the highest point
+def test_a_highest_point_on_the_ground_or_under_it_is_no_height():
+    assert al.peak(np.array([1.0, 5.0, 3.0]), np.full(3, 5.0)) is None and al.peak(np.array([-9.0, -5.0, -7.0]), np.zeros(3)) is None
+
+
+def test_one_wild_sample_is_not_the_highest_point():
+    t, up = hop(top=60.0)
+    h = 210 + up
+    h[300] += 5000
+    i, over = al.peak(h, np.full(len(h), 210.0))
+    assert i != 300 and over == pytest.approx(60, abs=0.5)
+    for k in (0, len(h) - 1):                                  # at either end too
+        h = 210 + up
+        h[k] += 5000
+        assert al.peak(h, np.full(len(h), 210.0))[1] == pytest.approx(60, abs=0.5)
+    assert al.peak(np.array([0, 30, 60, 30, 0.0]), np.full(5, -1.0)) == (2, 61.0)      # the top of five samples is a top
+
+
 def test_the_highest_point_and_its_height_over_the_ground_there():
     h = np.array([10, 50, 90, 120, 118, 30.0])
     g = np.array([10, 10, 60, 100, 10, 10.0])

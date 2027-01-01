@@ -67,6 +67,8 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     pg.evaluate("window.__sv.setState((s) => ({ cursor: { ...s.cursor, on: false } }))")      # (the whole recording: how it ended is said)
     until(pg, 30000, how_it_ended=f"{OVER}.words.some((x) => x.includes('ends here'))", apart=f"{OVER}.bad.length === 0")
 
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/track_heights") else None)
     # from above: no curtain (it is seen end on), and who is the higher where the two cross - not the boat
     pg.locator(".g3-cam-above").click()
     until(pg, 60000, no_curtain=f"{RELIEF}.length === 0 && {CLOTH} === 0", crossing=f"{SAID}.length === 2", apart=f"{OVER}.bad.length === 0")
@@ -78,6 +80,7 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     # taken off, it is off in every view; put back, it is on
     pg.locator(".g3-cam-free").click()
     until(pg, 60000, back=f"{RELIEF}.length > 30 && {CLOTH} === 1")
+    assert asked == []                                                            # (the same tracks: a press on a view asks nothing again)
     tools(pg, ".map-curtain")
     until(pg, 20000, off=f"{RELIEF}.length === 0 && {CLOTH} === 0")
     assert S(pg, f"{PLOT}.curtain") is False

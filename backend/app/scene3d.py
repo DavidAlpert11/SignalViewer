@@ -222,6 +222,7 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
+    strange = {o["name"] for o in raw if not o.get("altKnown", True)}      # its height is in a unit that is no length: nothing is said of it
     refs = {o.get("name"): o.get("altRef") for o in want if o.get("alt")}
     grounded = {o.get("name") for o in want if o.get("aim") == "impact" and not o.get("alt")}      # IMP-1: where something comes down is on the ground
     measured = {o.get("name") for o in want if o.get("cls") in ("truth", "navigation", "receiver")}
@@ -328,7 +329,7 @@ def scene_data(store, spec: Dict) -> Dict:
     # `relief`: a run the app opened itself - the picture framed from the track's side
     # M1: ... and in the free view of a vehicle that was off the ground (`auto`); never by itself of one that drives (globe/heights.ts curtainByItself)
     curtain, along = sc.get("curtain"), bool(sc.get("attitudeTrack"))
-    said = heights_seen.seen([with_holes(o, by_name.get(o["name"]) or {}) for o in objs if not o["hidden"]], seen["name"], grid)
+    said = heights_seen.seen([with_holes(o, {} if o["name"] in strange else by_name.get(o["name"]) or {}) for o in objs if not o["hidden"]], seen["name"], grid)
     auto = curtain is None and bool(said["aloft"].get(seen["name"])) and seen["kind"] not in aloft.DRIVES
     relief = relief_of(seen) if curtain or auto or along or sc.get("relief") else None
     if relief:
@@ -346,7 +347,7 @@ def scene_data(store, spec: Dict) -> Dict:
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base, "paper": paper,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "said": [] if sc.get("clean") else heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "guess": any(o.get("altGuess") and o.get("altRef") == "home" and not o.get("aim") and not o.get("hidden") for o in want), "said": [] if sc.get("clean") else heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -819,7 +820,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     if sd.get("squares"):
         fig.text(0.995, 0.006, _bidi(_nowhere_words(sd, sd.get("lang") or "en")), ha="right", va="bottom", fontsize=7.5 * scale, color=ink, bbox=behind)
     W = STRINGS.get(sd.get("lang") or "en", STRINGS["en"])
-    said = " · ".join(str(W[k]) for k, on in (("drawnGround", sd["base"].startswith("land")), ("notToScale", larger)) if on)
+    said = " · ".join(str(W[k]) for k, on in (("guess", sd.get("guess")), ("drawnGround", sd["base"].startswith("land")), ("notToScale", larger)) if on)
     if said:                                             # on the picture itself: it is copied without what is written round it
         fig.text(0.5, 0.055, _bidi(said), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
@@ -1106,7 +1107,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
         "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step"), lang), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
-        "drawn": sd["base"].startswith("land"), "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
+        "drawn": sd["base"].startswith("land"), "guess": bool(sd.get("guess")), "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],

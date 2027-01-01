@@ -117,7 +117,8 @@ function useNote({ objects, tracks }: GlobeView, look: ReturnType<typeof useGrou
     return got ? t("nearTown", { town: lang === "he" && got.place.h ? got.place.h : got.place.n, d: fmtAway(got.m, lang) }) : "";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracks, unnamed, mapPlaces, lang, plain]);
-  return [near, drawnGround ? t("drawnGround") : "", notToScale ? t("notToScale") : ""].filter(Boolean).join(" · ");
+  const guessed = objects.some((o) => o.altGuess && !o.aim);
+  return [near, guessed ? t("hGuessNote") : "", drawnGround ? t("drawnGround") : "", notToScale ? t("notToScale") : ""].filter(Boolean).join(" · ");
 }
 
 /** N7: an object made the primary (or the secondary) - shared with the tab's map. */

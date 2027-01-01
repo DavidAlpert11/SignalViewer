@@ -340,6 +340,7 @@ class HeightProfile(BaseModel):
 @router.post("/api/profile", response_model=HeightProfile)
 async def height_profile(req: ProfileBody):
     from app.heightprofile import profile
+    from app.objecttrack import altitude
     from app.store import store
     from svcore.analysis import align_to
     try:
@@ -347,7 +348,7 @@ async def height_profile(req: ProfileBody):
         _, lo = store.signal(req.lon)
         alt = None
         if req.alt:
-            ta, aa = store.signal(req.alt)
+            ta, aa, _known = altitude(store, req.alt)
             alt = align_to(np.asarray(t, dtype=np.float64), np.asarray(ta, dtype=np.float64), aa, "linear")
     except KeyError as e:
         fail(404, f"Signal not found: {e.args[0] if e.args else ''} (its file was closed?)")
@@ -382,6 +383,7 @@ class TrackVectors(BaseModel):
 async def vectors(req: VectorsBody):
     """F6: two signals (north, east) as arrows along an object's track, on the track's own times."""
     from app.heightprofile import vectors_along
+    from app.objecttrack import altitude
     from app.store import store
     from svcore.analysis import align_to
     try:
@@ -392,7 +394,10 @@ async def vectors(req: VectorsBody):
             ts, ys = store.signal(sid)
             return align_to(t, np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64), "linear")
         vn, ve = on(req.vn), on(req.ve)
-        alt = on(req.alt) if req.alt else None
+        alt = None
+        if req.alt:
+            ta, aa, _known = altitude(store, req.alt)
+            alt = align_to(t, np.asarray(ta, dtype=np.float64), np.asarray(aa, dtype=np.float64), "linear")
     except KeyError as e:
         fail(404, f"Signal not found: {e.args[0] if e.args else ''} (its file was closed?)")
     try:

@@ -77,7 +77,7 @@ if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
 if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
 if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no credits of one
 // on the picture itself, so that it stays when the page is photographed: what is drawn there and is not so
-const said = (larger) => { const x = [D.nowhere, D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
+const said = (larger) => { const x = [D.nowhere, D.guess ? S.guess : "", D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
   if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
 said(false);
 // one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as the app: globe/tracks.ts oneVehicle)

@@ -490,8 +490,9 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     st = p.store
     ordered = sorted(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3))[:5]
     scene, used = [], set()
-    from app.sites import heights_drawn
-    high = heights_drawn(st, rid, ref["picks"]) if str(ref.get("runId") or rid) == rid else {"ref": "msl", "base": 0.0}      # one reading for all that is in it
+    from app.sites import heights_drawn, heights_each
+    high = heights_drawn(st, rid, ref["picks"]) if str(ref.get("runId") or rid) == rid else {"ref": "msl", "base": 0.0}
+    each = heights_each(st, rid, ordered, high["ref"])
     for c in ordered:
         pk = c["picks"]
         col = _CLS_COLOR.get(c.get("cls", "other"), _CLS_COLOR["other"])
@@ -507,8 +508,10 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
                 ob[a] = pk[a]["id"]
         if high["ref"] == "ground":
             ob["alt"] = None                             # it drives: on the ground, wherever its heights begin
-        elif high["ref"] != "msl":
-            ob["altRef"] = high["ref"]
+        elif each.get(pk["lat"]["id"], high["ref"]) != "msl":
+            ob["altRef"] = each.get(pk["lat"]["id"], high["ref"])
+            if high.get("guess") and ob["altRef"] == "home":
+                ob["altGuess"] = True
         scene.append(ob)
     states, sname = [], ""
     cands = state_signals(st, [rid])

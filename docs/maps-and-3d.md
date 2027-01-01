@@ -258,7 +258,9 @@ report's page and picture read the same).
 - *Where two that left the ground cross*, seen from above, each with its height, the upper first; at most four, those that pass nearest in height, and the last says how many more there are. One vehicle by several sources is there once.
   Where one of the two is under the ground known there, both are said above the sea.
 - *Alt* is the recording's own number, with what it is above (`altRef`: the sea, the start, the ground). Two side by side that are not above the same start are both said above the sea.
-- Heights that begin at zero where the ground is far below the sea (the Kinneret, the Dead Sea) are read as above the start.
+- Heights that begin at zero where the ground is far below the sea (the Kinneret, the Dead Sea) and rise from there are read as above the start, unless that puts the track under the ground.
+  It is a guess, and the map says so: *read as above the start* in the data box opens the object's window, where *Altitude is* changes it. Each object of a recording is read by itself: a receiver above the sea beside a truth counted from its start.
+- An altitude in feet (or any length the unit says) is turned into metres; of one in a unit that is no length nothing is said.
 
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.

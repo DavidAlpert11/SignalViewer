@@ -100,6 +100,51 @@ def test_above_the_start_and_above_the_sea_are_one_height():
     client.delete(f"/api/runs/{rid}")
 
 
+def test_each_object_of_a_recording_has_its_own_zero(tmp_path):
+    """A truth counted from its start beside a receiver above the sea: each is read by itself - and a waypoint, which says nothing, with the reference."""
+    from app.basemap import ground_at
+    t = np.arange(0, 600, 1.0)
+    lat, lon = 31.5 + t * 1e-5, np.full(600, 35.48)
+    g, up = np.asarray(ground_at(lat, lon, fetch=False), dtype=float), np.clip(np.minimum(t / 3, (600 - t) / 3), 0, 100)
+    cols = {"Time": t, "truth.lat": lat, "truth.lon": lon, "truth.alt": up, "gnss.lat": lat + 1e-6, "gnss.lon": lon, "gnss.alt": g + up, "ins.lat": lat, "ins.lon": lon, "ins.alt": up + 0.5}
+    p = tmp_path / "both.csv"
+    p.write_text(",".join(cols) + "\n" + "\n".join(",".join(f"{v:.8f}" for v in r) for r in zip(*cols.values())), encoding="utf-8")
+    rid = client.post("/api/files/open", json={"paths": [str(p)]}).json()["opened"][0]["id"]
+    h = client.post("/api/chain", json={"runId": rid, "lang": "en"}).json()["answer"]["heights"]
+    of = {k.split("/")[1].split(".")[0]: v for k, v in h["of"].items()}
+    assert h["ref"] == "home" and h["guess"] and (of["truth"], of["ins"], of["gnss"]) == ("home", "home", "msl")
+
+
+def test_two_tracks_over_the_180th_meridian(tmp_path):
+    """A goes from 179.99 over the line to -179.97; B stands across it at -179.98, D at 179.97, which A never reaches: one crossing, where it is."""
+    k = np.linspace(0, 1, 200)
+    lon = (179.99 + 0.04 * k + 180) % 360 - 180
+    cols = [k * 100, 10 + 0 * k, lon, 1300 + 0 * k, 9.99 + 0.02 * k, -179.98 + 0 * k, 1500 + 0 * k, 9.99 + 0.02 * k, 179.97 + 0 * k, 1500 + 0 * k]
+    rid = _open(_csv(tmp_path / "line.csv", ["Time"] + [f"{n}.{c}" for n in "ABD" for c in ("lat", "lon", "alt")], cols))
+    a = _ask([_obj(rid, n, kind="uav") for n in "ABD"])
+    (c,) = a["crossings"]
+    assert (c["lat"], c["lon"]) == pytest.approx((10, -179.98), abs=1e-3) and a["left"] == 0 and {q["id"] for q in c["of"]} == {"A", "B"}
+    client.delete(f"/api/runs/{rid}")
+
+
+def test_feet_are_feet_and_a_unit_nobody_knows_says_nothing(tmp_path):
+    """A flight 100 m over the ground in feet, its unit in the name; the same column called [bananas], and [bar]: no height of a length is said."""
+    t = np.arange(0, 600, 1.0)
+    up, lat, lon = np.clip(np.minimum(t / 3, (600 - t) / 3), 0, 100), 32.79 + t * 1e-6, np.full(600, 35.60)
+    for unit, factor, says in (("ft", 1 / 0.3048, True), ("m", 1.0, True), ("km", 1e-3, True), ("bananas", 1.0, False), ("bar", 1.0, False)):
+        rid = _open(_csv(tmp_path / f"{unit}.csv", ["Time", "u.lat [deg]", "u.lon [deg]", f"u.alt [{unit}]"], [t, lat, lon, (up - 210) * factor]))
+        ids = [s["id"] for r in client.get("/api/runs").json() if r["id"] == rid for s in r["signals"]]
+        o = {"id": "u", "lat": ids[0], "lon": ids[1], "alt": ids[2], "kind": "uav"}
+        a = _ask([o])
+        assert (a["peak"] is not None) == says, (unit, a)
+        if says:
+            assert a["peak"]["over"] == pytest.approx(100, abs=6), (unit, a)
+            p = client.post("/api/profile", json={"lat": ids[0], "lon": ids[1], "alt": ids[2]}).json()
+            assert max(v for v in p["agl"] if v is not None) == pytest.approx(100, abs=6)
+        assert bool(_scene([{**o, "name": "u"}])["said"]) == says
+        client.delete(f"/api/runs/{rid}")
+
+
 # ---- the report's 3D view says the same
 def _scene(objects, **sc):
     from app import scene3d

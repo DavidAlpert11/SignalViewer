@@ -359,7 +359,8 @@ export interface RunAnswer extends Compared {
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
   /** what the heights are read as above (backend/app/heightprofile.py): the sea, the place it began, or on the ground */
-  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number } | null;
+  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number;
+    /** "home" for no more than that they begin at zero where the ground is far under the sea */ guess?: boolean; /** each object by itself, by its latitude */ of?: Record<string, "msl" | "home" | "agl" | "ground"> } | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
   front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string;

@@ -133,6 +133,7 @@ export interface MapObject {
   alt?: string | null; yaw?: string | null; pitch?: string | null; roll?: string | null;
   qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null;   // or the attitude as a quaternion (w, x, y, z)
   angleUnit?: "auto" | "deg" | "rad";
+  /** its `altRef` is a guess of the app's (heights that begin at zero far under the sea): said on the map; gone once a person chooses */ altGuess?: true;
   altRef?: "msl" | "home" | "agl";
   vecN?: string | null; vecE?: string | null;   // F6: two signals (north, east) drawn as arrows along the track             // the altitude signal: above sea level (default), above the take-off point, above the ground
   size?: number;                               // icon size, px (default 26)

@@ -82,13 +82,33 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
 
 
 AT_ZERO = 5.0                                            # m: heights that begin within this begin at zero
+NO_CLIMB = 100.0                                         # m/s: a height that changes faster from one sample to the next was not climbed
 UNDER = 15.0                                             # m: the offline ground is coarse; nearer than this says nothing
+
+
+def _from_zero(t: np.ndarray, alt: np.ndarray, a: np.ndarray, g: np.ndarray) -> bool:
+    """Heights that begin at zero where the ground is far under the sea (the Kinneret, the Dead Sea) and rise from there: such a flight did not begin
+    that high over it. Nothing in them says so, it is a guess (`guess`), and only where nothing speaks against it: read so, the track may not go under
+    the ground, and zeros that end in a jump are a receiver's before its first fix. `a`, `g`: places along the way, `alt`: every sample."""
+    if not (float(g[0]) < -UNDER and abs(float(alt[0])) <= AT_ZERO):
+        return False
+    k = int(np.argmax(alt != 0)) if alt[0] == 0 and (alt != 0).any() else 0
+    if k and abs(alt[k]) > UNDER and abs(alt[k]) > NO_CLIMB * max(float(t[k] - t[k - 1]), 1e-9):
+        return False
+    return float(a.max()) >= UNDER and float(np.mean(g[0] + a - g < -AT_ZERO)) <= 0.02
+
+
+def under_as_home(alt: np.ndarray, ground: np.ndarray) -> bool:
+    """Would these heights, read as above where they began, put the track under the ground?"""
+    ok = np.isfinite(alt) & np.isfinite(ground)
+    return bool(ok.any()) and float(np.median((ground[ok][0] + alt - ground)[ok])) < -UNDER
 
 
 def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, kind: str = "") -> Dict:
     """What a recording's heights are heights above, where nothing says (GEN 7: a track is never drawn under the ground): above
     the sea - unless that puts most of its way under the ground; then above the place it began ("home"), and a vehicle that
-    drives is on the ground ("ground"). So too where they begin at zero and the ground there is far under the sea. {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
+    drives is on the ground ("ground"). So too, as a guess (`guess`), where they begin at
+    zero and the ground there is far under the sea (_from_zero). {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
     began, m), step (m: how far apart the heights it was read from are)}. The heights kept on this computer only: nothing is fetched for a guess."""
     out: Dict = {"ref": "msl", "under": 0.0, "base": 0.0}
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
@@ -104,9 +124,8 @@ def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarra
         return out
     out["step"] = float(np.nanmax(steps))
     over = (a - g)[see]
-    # (one that begins at zero where the ground is far under the sea - the Kinneret, the Dead Sea - did not begin that high over it)
-    if float(g[see][0]) < -UNDER and abs(float(a[see][0])) <= AT_ZERO:
-        return {"ref": "ground" if kind == "vehicle" else "home", "under": 0.0, "base": float(g[see][0]), "step": out["step"]}
+    if _from_zero(t[ok], alt[ok], a[see], g[see]):
+        return {"ref": "ground" if kind == "vehicle" else "home", "under": 0.0, "base": float(g[see][0]), "step": out["step"], "guess": True}
     if float(np.median(over)) > -UNDER or float(np.mean(over < 0)) < 0.5:
         return out
     return {"ref": "ground" if kind == "vehicle" else "home", "under": float(-np.median(over)), "base": float(g[see][0]), "step": out["step"]}

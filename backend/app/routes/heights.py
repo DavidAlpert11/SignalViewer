@@ -71,7 +71,7 @@ def _of_map(objects: List[Dict[str, Any]], reference: Optional[str], plain: bool
         except (HTTPException, KeyError):
             continue
         objs.append({**{k: np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt")}, "id": str(w["id"]), "kind": w.get("kind"), "ref": w.get("altRef"), "aim": w.get("aim"),
-                     "paper": paper, "one_of": w.get("cls") in ("truth", "navigation", "receiver"), **({} if w.get("alt") else {"alt": None})})
+                     "paper": paper, "one_of": w.get("cls") in ("truth", "navigation", "receiver"), **({} if w.get("alt") and o["altKnown"] else {"alt": None})})
     return heights_seen.seen(objs, reference, plain)
 
 

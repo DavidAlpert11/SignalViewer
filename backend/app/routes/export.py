@@ -691,7 +691,7 @@ def acmi_objects(objects: List[dict], st=None, points: int = 10_000_000) -> list
             ang = {k: (v if v is not None else np.zeros(len(t))) for k, v in ang.items()}   # roll unknown: level
         out.append({"name": o.get("name") or "Object", "kind": kind, "color": o.get("color", ""), "t": t, "lat": lat,
                     "lon": lon, "alt": alt, "roll": ang["roll"], "pitch": ang["pitch"], "yaw": ang["yaw"],
-                    "group": o.get("cls") or "", "note": note, "placeless": placeless})
+                    "group": o.get("cls") or "", "altKnown": tr.get("altKnown", True), "note": note, "placeless": placeless})
     return out
 
 

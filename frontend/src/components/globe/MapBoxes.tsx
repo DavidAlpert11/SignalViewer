@@ -19,7 +19,9 @@ export function DataBox({ view: { plot, objects, allObjs, live }, readout, secon
       <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
       <span>{plot.ground === "grid" ? (() => { const p = plainXY(readout.primary.lat, readout.primary.lon); return <bdi dir="ltr" className="num" title={t("flatXY")}>→ {fmtDistance(p.x, lang)} &nbsp; ↑ {fmtDistance(p.y, lang)}</bdi>; })()
         : <bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi>}</span>
-      {(plot.ground !== "grid" || primaryObj?.alt) && <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(said.v, "height", lang)}</bdi>{plot.ground !== "grid" && <span className="mi-k"> {t(`hOver_${said.ref}`)}</span>}
+      {(plot.ground !== "grid" || primaryObj?.alt) && <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(said.v, "height", lang)}</bdi>{plot.ground !== "grid" && (primaryObj?.altGuess
+          ? <button type="button" className="linklike alt-guess" title={t("hGuessHint")} onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: primaryObj.id } })}>{t("hGuess")}</button>
+          : <span className="mi-k"> {t(`hOver_${said.ref}`)}</span>)}
         {readout.primary.agl !== null && said.ref !== "agl" && <> · {readout.primary.coarse === null ? <span className="mi-k">{t("globeAgl")}</span> : "≈"} <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi>
           {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse, lang) })}</span></>}</>}</span>}
       {/* with no angles of its own the heading and the pitch are the way's, not measured: said where they are read */}
