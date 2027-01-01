@@ -12,19 +12,19 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - **מה בולט:** המשפט שמעל הקלטה מוצא כמעט כל תקלה ששתלנו, סופר כמה פעמים היא חזרה, ופותח בשינוי רמה שנשאר במקום "שום דבר לא בולט".
 - **הדקה הראשונה:** לפתוח קובץ, להקליד נתיב ו-Enter; "להראות את התוצאה" בדוגמה פותח את הדוח עצמו, והעריכה בלחיצה אחת.
 - **המפה במבט ראשון:** לפתוח הקלטה עם מסלול (למשל הדוגמה של הרחפן, לשונית 3D): הגובה נראה מיד, הרקע רגוע, והנוף בלחיצה על Map.
-- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה, ומה אי אפשר לדעת. המסך עוד ארוך; הקצר בבנייה.
+- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה, ומה אי אפשר לדעת. משפט אחד, עד שלושה מועמדים, והשאר מקופל.
 
 ## State
 Session **2 of at most 12**. Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit wholly green: b568f3555** (its branch: run 53099631323, 21 of 21), with the map at the first glance, two requests at once, the first minute. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
+**The last commit wholly green: 41a9db47a** (its branch: run 53125896807, 21 of 21), with why-here and its short screen. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
 1. **Land the branches in work** (all on GitHub; each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read).
 
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
-| `agent/why-short` | its screen: one sentence, three candidates, the rest folded | Shaked | being built (why-here itself is on main, 0f22d9b97) |
+| `agent/steady-6` | two map tests red once each since the new map: a closed map's contexts stay (3, limit 2; run 53124119079), and the arrow after 0 (53120419975) | Tal (a fresh one) | looking for the cause |
 | `agent/map-rules` | **before map-stands:** a world by rules, wholly offline, anywhere: bridges, towns, trees, ground (`MAP_2_0.md`, M7) | Tal (a fresh one) | being built; starts from map-stands' drawing code |
 | `agent/map-stands` | real buildings and woods on the offline map (`MAP_2_0.md`, M6, *The trial*) | nobody now; a fresh Tal | the trial is done and good to look at; missed: the side view in a city. **The owner: general, for any place in the world, not Israel**: an area's file by one press, nothing of one country in the package. Go on by the five conditions written there. 00f04938d |
 
@@ -32,7 +32,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
 4. **The map, M3 - M5** (`MAP_2_0.md`): a track that hides says so; the largest gap from far; labels off the panels.
 5. **Or's opinion** at the end of round 1; then **stage 3**, the personas (`sv-personas` is written from the first real run), then round 2 (`sv-round`).
-On the manager's list: the offline map's fine heights and roads are in the package for Israel only: give any area the same by the same press as the buildings (`MAP_2_0.md`, M6); the sentence over a recording says nothing when its answer failed (`LookLine` in RunAnswerBar.tsx swallows it); a signal changed on the screen is still measured against the good runs by its file: the screen should say so; a heading over north in a requirement that *follows* says "strays by 358 deg" (a mend was taken out: it let a fail pass; perhaps the checks file says that a signal is a heading); a new measure of the tests (`gh workflow run measure`; some 190 are not measured).
+On the manager's list: why-here for a SET of signals (the owner asked for a signal or a set); `accuracy.py --quick --rows 16` fails by one miss of 15: say *too few to judge*, the real run's limits stay; an event log with repeated entries (WHY_HERE.md); the offline map's fine heights and roads are in the package for Israel only: give any area the same by the same press as the buildings (`MAP_2_0.md`, M6); the sentence over a recording says nothing when its answer failed (`LookLine` in RunAnswerBar.tsx swallows it); a signal changed on the screen is still measured against the good runs by its file: the screen should say so; a heading over north in a requirement that *follows* says "strays by 358 deg" (a mend was taken out: it let a fail pass; perhaps the checks file says that a signal is a heading); a new measure of the tests (`gh workflow run measure`; some 190 are not measured).
 First thing in a new session: skill `sv-company`; `nproc`.
 
 ## The other branches
