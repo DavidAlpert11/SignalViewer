@@ -474,8 +474,8 @@ SHAPES = (lambda x, _s: (x > 0).astype(float), lambda x, _s: x, lambda x, _s: x 
           *((lambda x, s, c=c: _soft(np.minimum(c * x / s, 1))) for c in (.3, .45, .7, 1, 1.6)))
 COURSE = 12.0           # times the noise a steadier course must leave before another is believed
 NEAR_BASE = 24          # samples before it that say what it did by itself
-SURE_BEGIN = 16.0       # a beginning is ruled out when it fits worse by this
-KEPT = 2.5              # bands so many times the narrowest have a say
+SURE_BEGIN = 11.0       # a beginning is ruled out when it fits worse by this
+KEPT = 1.5              # bands so many times the narrowest have a say
 PAIRS = ((1, 2), (2, 3))
 NEED = 4.5              # standard errors off its level: by now it surely has begun
 
@@ -835,8 +835,8 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
             asked = True
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             lo, hi = lo - like, hi + like
-            # (told to the sample: by the last one that is not after it; and one that is a hair before a sample is that sample)
-            hi = max(hi - like, float(x[max(0, int(np.searchsorted(x, hi + .01 * f.dt, "right")) - 1)]))
+            # (told to the nearest sample; and one that is a hair before a sample is that sample)
+            hi = max(hi - like, float(x[max(0, int(np.searchsorted(x, hi + .4 * f.dt, "right")) - 1)]))
             k_ = min(len(x) - 1, int(np.searchsorted(x, lo)))
             lo = float(x[k_]) if 0 < x[k_] - lo < .1 * f.dt else lo
             if not formed and .001 * abs(size) < rough:
