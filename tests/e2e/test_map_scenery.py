@@ -404,7 +404,7 @@ class _Live:
             elif self.pg.evaluate(f"({SEEN})?.settled && {READY}"):
                 return
             else:
-                self.pg.wait_for_timeout(20)
+                _frames(self.pg, 1)
         raise AssertionError("it never came to rest")
 
     def drawn(self):
