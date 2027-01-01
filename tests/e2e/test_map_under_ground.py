@@ -100,3 +100,21 @@ def test_the_saved_picture_says_it_and_a_cesium_without_the_field_draws_as_befor
     until(pg, 30000, none=f"{HIDDEN}.length === 0", whole="""(() => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
       if (p instanceof C.PolylineCollection) for (let k = 0; k < p.length; k++) if (p.get(k).material.type === 'SvTrack' && p.get(k).show && p.get(k).positions.length > 50) return true; } return false; })()""")
     assert pg.locator(".ground-under").count() == 1                                  # it is still said
+
+
+def test_in_a_live_recording_what_was_said_of_other_heights_is_forgotten(demo):
+    pg, line = demo, demo.locator(".ground-under")
+    line.wait_for(timeout=60000)
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/track_heights") else None)
+    pg.evaluate("window.__sv.setState({ streaming: true })")
+    pg.evaluate("window.__sv.setState((s) => { const ws = structuredClone(s.ws); ws.tabs[0].plots[0].objects[0].altRef = 'agl'; return { ws }; })")
+    line.wait_for(state="detached", timeout=10000)                                # at once: not after the answer, which waits for the recording to rest
+    with pg.expect_response(lambda r: r.url.endswith("/api/track_heights"), timeout=10000):
+        pass
+    until(pg, 20000, no_dash=f"{DASHED}.length === 0")
+    assert line.count() == 0
+    n = len(asked)
+    with pg.expect_response(lambda r: r.url.endswith("/api/track_heights"), timeout=10000):
+        pg.evaluate("window.__sv.setState({ streaming: false })")
+    assert len(asked) == n + 1 and line.count() == 0                              # once more when it has ended

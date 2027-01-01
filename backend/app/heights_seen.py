@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from app import basemap
-from app.ground_doubt import SOURCE_M, ground_doubt
+from app.ground_doubt import SOURCE_M, ground_doubt, on_lake
 from app.heightprofile import zeros_before_fix
 from app.scene_geometry import R_EARTH, one_vehicle
 from svcore import aloft, under as under_
@@ -28,18 +28,17 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
         if o.get("alt") is None or o.get("aim") or len(o["t"]) < 2:
             air[o["id"]] = False
             continue
-        k = zeros_before_fix(o["t"], o["alt"]) if (o.get("ref") or "msl") == "msl" else 0
-        if k:                                                        # no heights: beside the Kinneret they stand 213 m over the ground
-            o = {**o, "alt": np.r_[np.full(k, np.nan), o["alt"][k:]]}
+        o = _fixed(o)
         zero = np.zeros(len(o["t"]))
         g, step = (zero, np.full(len(zero), np.nan)) if plain else basemap.ground_and_step(o["lat"], o["lon"])
         g = np.asarray(g, dtype=np.float64)
         air[o["id"]] = aloft.aloft(o["t"], o["alt"], g, o.get("kind") or "", o.get("ref") or "msl", None if plain else basemap.ground_spread(o["lat"], o["lon"]))
         flown.append(o)
-        u = None if plain else under(o["t"], o["lat"], o["lon"], o["alt"], o.get("ref") or "msl")
+        w = _fixed({**o, **o["whole"]}) if "whole" in o else o       # (the report draws fewer points than the app asks with: one number for both)
+        u = None if plain else under(w["t"], w["lat"], w["lon"], w["alt"], o.get("ref") or "msl")
         if u:
             edge = np.flatnonzero(np.diff(np.r_[0, u.pop("rows").astype(int), 0]))
-            low[o["id"]] = {**u, "spans": [[float(o["t"][a]), float(o["t"][b - 1])] for a, b in zip(edge[::2], edge[1::2])]}
+            low[o["id"]] = {**u, "spans": [sorted((float(w["t"][a]), float(w["t"][b - 1]))) for a, b in zip(edge[::2], edge[1::2])]}
         if o["id"] == reference and air[o["id"]]:
             top = aloft.peak(np.where(np.isfinite(o["lat"]) & np.isfinite(o["lon"]), o["alt"], np.nan), g)
             if top:
@@ -50,15 +49,35 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
     return {"aloft": air, "under": low, "peak": peak, "crossings": crossed, "left": left}
 
 
+def _fixed(o: Dict[str, Any]) -> Dict[str, Any]:
+    """An object with no height where its receiver wrote zeros before its first fix: beside the Kinneret they stand 213 m over the ground."""
+    k = zeros_before_fix(o["t"], o["alt"]) if (o.get("ref") or "msl") == "msl" else 0
+    return {**o, "alt": np.r_[np.full(k, np.nan), o["alt"][k:]]} if k else o
+
+
+WHOLE = 20_000           # of a track's points, as many as are asked about its heights
+
+
+def whole(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray) -> Dict[str, np.ndarray]:
+    """A recording's own rows as the app's map asks with them (its extremes and its empty rows kept)."""
+    if len(t) > WHOLE:
+        there = np.flatnonzero(np.isfinite(lat) & np.isfinite(lon))
+        k = np.union1d(there[path_thin([lat[there], lon[there], alt[there]], WHOLE)], np.setdiff1d(np.arange(len(t)), there))
+        t, lat, lon, alt = t[k], lat[k], lon[k], alt[k]
+    return {"t": t, "lat": lat, "lon": lon, "alt": alt}
+
+
 def under(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, ref: str = "msl", fetch: bool = True) -> Optional[Dict[str, Any]]:
     """Does this track (its heights as they are drawn, above the sea) go under the ground that is known there, by more than both can be wrong by
-    (svcore/under.py)? None: no, or not known: no ground known, the sea (its bed is not in the data), heights so far apart that a valley is not in
+    (svcore/under.py)? None: no, or not known: no ground known, the sea (its bed is not in the data), a lake (its level is not
+    what it was), heights so far apart that a valley is not in
     them, and a height that was measured from the ground itself."""
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
     if ref == "agl" or len(t) < 3:
         return None
     g, step = (np.asarray(v, dtype=np.float64) for v in basemap.ground_and_step(lat, lon, fetch=fetch))
     ok = np.flatnonzero(np.isfinite(t) & np.isfinite(alt) & np.isfinite(g) & (g != 0) & (step <= basemap.COARSE_M))
+    ok = ok[~on_lake(lat[ok], lon[ok])]
     if len(ok) < 3:
         return None
     start = 0.0                                                      # a height above the start rests on the ground there: that one's doubt is in all of it
@@ -68,13 +87,13 @@ def under(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, ref:
     la, lo = lat[ok], lon[ok]
     east = (np.diff(lo) + 180) % 360 - 180
     way = np.r_[0.0, np.cumsum(np.hypot(np.diff(la), east * np.cos(np.radians(la[1:]))))] * math.radians(1) * R_EARTH
-    got = under_.under(t[ok], way, alt[ok] - g[ok], step[ok], lambda k: np.sqrt(ground_doubt(la[k], lo[k], fetch) ** 2 + under_.HEIGHT ** 2 + start ** 2))
+    got = under_.under(under_.going_on(t[ok]), way, alt[ok] - g[ok], step[ok], lambda k: np.sqrt(ground_doubt(la[k], lo[k], fetch) ** 2 + under_.HEIGHT ** 2 + start ** 2))
     if got is None:
         return None
     i, rows = int(ok[got["i"]]), np.zeros(len(t), dtype=bool)
     rows[ok] = got["under"]
     return {"rows": rows, "i": i, "t": float(t[i]), "lat": float(lat[i]), "lon": float(lon[i]), "h": float(alt[i]), "by": float(g[i] - alt[i]),
-            "share": got["share"], "doubt": got["doubt"], "step": float(step[i])}
+            "share": under_.share(t, rows, np.isfinite(lat) & np.isfinite(lon)), "doubt": got["doubt"], "step": float(step[i])}
 
 
 def _east_of(lon: np.ndarray, lon0: float) -> np.ndarray:

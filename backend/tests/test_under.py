@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from app import basemap, heights_seen, scene3d
-from app.ground_doubt import SOURCE_M, ground_doubt
+from app.ground_doubt import SOURCE_M, ground_doubt, on_lake
 from svcore import under as U
 
 STEP = 139.0
@@ -14,7 +14,8 @@ def _said(over, t=None, way=None, doubt=15.0, step=STEP):
     over = np.asarray(over, dtype=float)
     t = np.arange(len(over), dtype=float) if t is None else np.asarray(t, dtype=float)
     way = np.linspace(0, 40 * STEP, len(over)) if way is None else np.asarray(way, dtype=float)
-    return U.under(t, way, over, np.full(len(over), step), lambda k: np.full(len(k), doubt))
+    u = U.under(t, way, over, np.full(len(over), step), lambda k: np.full(len(k), doubt))
+    return u and {**u, "share": U.share(t, u["under"], np.ones(len(t), dtype=bool))}
 
 
 def _dive(n, depth, a=0.4, b=0.6, rest=5.0):
@@ -112,6 +113,91 @@ def test_holes_and_heights_from_the_start():
     i = int(np.argmin(g[:300]))                                                  # a level flight 20 m above its start, through the hills after it
     home = np.full(600 - i, g[i] + 20)
     assert (heights_seen.under(T[i:], LAT[i:], LON[i:], home, "home") is not None) == ((g[i:] - home).max() > 100)
+
+
+def _sea(there_and_back):
+    """Five minutes 100 m under the coast's ground, then over the sea at 500 m (and back the same way)."""
+    lon = np.r_[np.linspace(34.95, 34.90, 300), np.linspace(34.80, 33.5, 2700)]
+    lon = np.r_[lon, lon[::-1]] if there_and_back else np.r_[lon, np.linspace(33.5, 32.5, 3000)]
+    lat = np.full(6000, 32.3)
+    g = np.asarray(basemap.ground_at(lat, lon, fetch=False), dtype=float)
+    return np.arange(6000.0), lat, lon, np.where(g != 0, g - 100, 500)
+
+
+def test_the_share_is_of_the_whole_track_also_of_what_nothing_is_known_of():
+    assert heights_seen.under(*_sea(False))["share"] == pytest.approx(0.05, abs=0.002)
+    u = heights_seen.under(*_sea(True))                                          # (out and back: the two ends are not one stretch)
+    assert u["share"] == pytest.approx(0.10, abs=0.004) and not u["rows"][300:5700].any()
+    n = 2000                                                                     # the height is lost after a tenth of the time
+    t, la, lo = np.arange(n, dtype=float), np.linspace(32.30, 32.50, n), np.full(n, 35.10)
+    g = np.asarray(basemap.ground_at(la, lo, fetch=False), dtype=float)
+    assert heights_seen.under(t, la, lo, np.where(t < 200, g - 80, np.nan))["share"] == pytest.approx(0.1, abs=0.002)
+    la = np.linspace(33.0, 40.0, n)                                              # on to where heights are 3.7 km apart
+    g = np.asarray(basemap.ground_at(la, np.full(n, 35.4), fetch=False), dtype=float)
+    assert heights_seen.under(t, la, np.full(n, 35.4), np.where(t < 50, g - 150, g + 3000))["share"] == pytest.approx(0.025, abs=0.002)
+
+
+def test_times_that_go_back_or_stand_still():
+    h = _ground() + 60
+    h[200:400] -= 210
+    one = heights_seen.under(T, LAT, LON, h)["share"]
+    for t in (np.zeros(600), T[::-1], np.full(600, 5.0)):                          # no time at all: by its rows
+        u = heights_seen.under(t, LAT, LON, h)
+        assert u["share"] == pytest.approx(one, abs=0.01), t[:3]
+    back = np.r_[T[:300], T[300:] - 250]                                          # one step back in the dive
+    assert heights_seen.under(back, LAT, LON, h)["share"] == pytest.approx(one, abs=0.01)
+
+
+def test_over_a_lake_nothing_is_said():
+    for la, lo in ((32.80, 35.59), (31.50, 35.48), (46.45, 6.55)):                  # the Kinneret, the Dead Sea, Lake Geneva
+        assert on_lake(np.array([la]), np.array([lo]))[0]
+    assert not on_lake(np.array([32.3, np.nan, 31.5, 32.8]), np.array([35.1, 35.1, 35.2, 35.9])).any()
+    la, lo = np.linspace(31.40, 31.60, 600), np.full(600, 35.48)                    # a boat on the Dead Sea at today's level, the data's is higher
+    assert np.asarray(basemap.ground_at(la, lo, fetch=False)).min() > -439
+    assert heights_seen.under(T, la, lo, np.full(600, -439.5)) is None and heights_seen.under(T, la, lo, np.full(600, -700.0)) is None
+
+
+def _store(tmp_path, t, la, lo, h):
+    from app.store import Store
+    f = tmp_path / "f.csv"
+    f.write_text("t,f.lat,f.lon,f.alt\n" + "\n".join(f"{a:.3f},{b:.7f},{c:.7f},{d:.2f}" for a, b, c, d in zip(t, la, lo, h)))
+    st = Store()
+    rid = st.open_file(str(f)).id
+    return st, {k: f"{rid}/f.{k}" for k in ("lat", "lon", "alt")}
+
+
+def _both(st, sig, ref=None):
+    """(what the app's map is told, what the report's scene is) of one track"""
+    from app.routes.export import acmi_objects
+    o = acmi_objects([{**sig, "altRef": ref}], st, points=heights_seen.WHOLE)[0]
+    app = heights_seen.seen([{**{k: np.asarray(o[k], dtype=float) for k in ("t", "lat", "lon", "alt")}, "id": "F", "kind": "uav", "ref": ref}], "F")["under"]
+    sd = scene3d.scene_data(st, {"scene": {"objects": [{"name": "F", "kind": "uav", "color": "#1F6FC5", **sig}]}, "geo": {}})
+    return app.get("F"), sd
+
+
+def test_a_hole_in_the_recording_is_not_under_the_ground(tmp_path):
+    h = _ground() + 60
+    h[200:400] -= 210
+    t = np.r_[T[:300], T[300:] + 10_000]
+    app, _sd = _both(*_store(tmp_path, t, LAT, LON, h))
+    assert app["share"] == pytest.approx(1 / 3, abs=0.01)                           # (of the time there is a track)
+    assert heights_seen.under(t, LAT, LON, h)["share"] == pytest.approx(1 / 3, abs=0.01)
+    la = np.linspace(32.30, 32.42, 1200)[np.r_[:300, 900:1200]]                     # one that went on meanwhile: an empty row there, and two stretches
+    g = np.asarray(basemap.ground_at(la, LON, fetch=False), dtype=float)
+    (tmp_path / "on").mkdir()
+    app, _sd = _both(*_store(tmp_path / "on", t, la, LON, np.where((T >= 200) & (T < 400), g - 150, g + 60)))
+    assert app["share"] == pytest.approx(1 / 3, abs=0.01)
+    assert len(app["spans"]) == 2 and app["spans"][0][1] < 301 and app["spans"][1][0] > 10_000
+
+
+def test_the_report_has_the_apps_number(tmp_path):
+    n = 9000                                                                       # (more than the report draws)
+    la, lo, t = np.interp(np.linspace(0, 599, n), np.arange(600), LAT), np.full(n, 35.10), np.arange(n) / 10
+    g = np.asarray(basemap.ground_at(la, lo, fetch=False), dtype=float)
+    h = g + 60
+    h[3000:4700] -= 210
+    app, sd = _both(*_store(tmp_path, t, la, lo, h))
+    assert app["share"] == pytest.approx(0.189, abs=0.005) and sd["under"].startswith(f"{round(100 * app['share'])} % of F ")
 
 
 def test_the_reports_scene_says_it_and_marks_where(tmp_path):

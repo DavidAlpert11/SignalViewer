@@ -21,6 +21,27 @@ def ground_doubt(lat: np.ndarray, lon: np.ndarray, fetch: bool = True) -> np.nda
     return np.where(np.isfinite(step), out, np.nan)
 
 
+def on_lake(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """Is each place inside one of the lakes the offline map knows? A lake's level changes over the years (some fell by tens of metres since the heights
+    were measured), so its height in the data is not the water's today."""
+    lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
+    out, ok = np.zeros(len(lat), dtype=bool), np.isfinite(lat) & np.isfinite(lon)
+    if not ok.any() or not basemap.available():
+        return out
+    basemap._load()
+    for xy, _k, _r in basemap._visible("ne_lakes", (lat[ok].min(), lon[ok].min(), lat[ok].max(), lon[ok].max()), 0.0):
+        x0, y0 = xy.min(axis=0)
+        x1, y1 = xy.max(axis=0)
+        k = np.flatnonzero(ok & ~out & (lon >= x0) & (lon <= x1) & (lat >= y0) & (lat <= y1))
+        inside = np.zeros(len(k), dtype=bool)
+        for (ax, ay), (bx, by) in zip(xy, np.roll(xy, -1, axis=0)):          # (a line to the east crosses its shore an odd number of times)
+            if ay != by:
+                over = (ay > lat[k]) != (by > lat[k])
+                inside ^= over & (lon[k] < ax + (lat[k] - ay) * (bx - ax) / (by - ay))
+        out[k] = inside
+    return out
+
+
 def _bends(step: np.ndarray) -> np.ndarray:
     """The factor of the grid each spacing is of."""
     return np.select([step < 300, step < basemap.COARSE_M], [BENDS["israel"], BENDS["region"]], BENDS["world_fine"])

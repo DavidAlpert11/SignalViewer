@@ -10,6 +10,8 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
+from svcore.holes import longest_step
+
 HEIGHT = 10.0                         # m: a track's own height, 1 in 20 further off (a receiver without corrections)
 PARTS = 4                             # the way is looked at by quarters of a spacing
 LONGEST = 20                          # and a stand by twentieths of the recording
@@ -46,7 +48,7 @@ def least(places: float) -> float:
 def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, doubt_at) -> Optional[Dict]:
     """`way` (m along the ground), `over` (m over the ground that is known; negative: under it), `step` (m: how far apart the ground's heights are
     there), `doubt_at` (rows -> what is not known there, m: of the ground and of the track's height together). Every row has all of them.
-    {"under" (by row: in a stretch that does not fit), "i" (the deepest row), "doubt" (m, there), "share" (of the time)}; None: nothing to say."""
+    {"under" (by row: in a stretch that does not fit), "i" (the deepest row), "doubt" (m, there)}; None: nothing to say."""
     t, way, over, step = (np.asarray(v, dtype=np.float64) for v in (t, way, over, step))
     if len(t) < 3 or not (over < 0).any():
         return None
@@ -70,6 +72,23 @@ def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, do
     worst = int(np.argmin(np.where(sure, low, np.inf)))
     inside = np.arange(int(a[worst]), int(b[worst]))
     deepest = int(inside[np.argmin(np.abs(over[inside] - low[worst]))])              # (the middle of its piece: not one wild sample)
-    long = np.diff(t)                                                      # (of the time: where a receiver stands its noise makes a way of its own)
-    share = float((long * (rows[1:] & rows[:-1])).sum() / max(long.sum(), 1e-9))
-    return {"under": rows, "i": deepest, "doubt": float(doubt[worst]), "share": share}
+    return {"under": rows, "i": deepest, "doubt": float(doubt[worst])}
+
+
+def going_on(t: np.ndarray) -> np.ndarray:
+    """The time as it goes on (s from the first row): a step back takes none, and where it never goes on each row is as long as any other."""
+    step = np.maximum(np.diff(np.asarray(t, dtype=np.float64), prepend=t[0]), 0.0)
+    return np.cumsum(step) if step.any() else np.arange(len(step), dtype=np.float64)
+
+
+def share(t: np.ndarray, rows: np.ndarray, there: np.ndarray) -> float:
+    """How much of the track's time it is under the ground: `rows` of all its rows, `there`: where it has a place. Of the whole track, also of what nothing
+    is known of (no height, the sea): what is said of it stays true. A hole in the recording is no track, neither under nor over; the time, not the
+    way: where a receiver stands its noise makes a way of its own."""
+    ok = np.isfinite(t) & there
+    long = np.zeros(len(t))
+    long[ok] = going_on(np.asarray(t, dtype=np.float64)[ok])
+    dt = np.diff(long)                                                       # (from each row to the next of the recording itself)
+    on = ok[1:] & ok[:-1] & (dt <= longest_step(long[ok]))
+    whole = float(dt[on].sum())
+    return float(dt[on & rows[1:] & rows[:-1]].sum()) / whole if whole > 0 else 0.0

@@ -164,6 +164,7 @@ export function useGlobeWidget({ hostRef, creditRef, widgetRef, scene3, live, on
       if (handler && !handler.isDestroyed()) handler.destroy();   // its listeners on the document
       const g = window as unknown as { __svGlobe?: { widget: unknown } };
       if (g.__svGlobe?.widget === w) g.__svGlobe = undefined;
+      scene3.current.under?.destroy();                  // (of no scene: nobody else does)
       scene3.current = noParts();
       live.linkMats.clear();
       const Cz = cesiumLoaded();

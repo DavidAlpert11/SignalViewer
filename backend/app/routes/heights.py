@@ -81,7 +81,7 @@ def _of_map(objects: List[Dict[str, Any]], reference: Optional[str], plain: bool
     objs: List[Dict[str, Any]] = []
     for w in objects:
         try:
-            o = acmi_objects([w], store, points=20_000)[0]
+            o = acmi_objects([w], store, points=heights_seen.WHOLE)[0]
         except (HTTPException, KeyError):
             continue
         objs.append({**{k: np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt")}, "id": str(w["id"]), "kind": w.get("kind"), "ref": w.get("altRef"), "aim": w.get("aim"),

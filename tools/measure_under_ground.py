@@ -243,7 +243,7 @@ def _smooth(v: np.ndarray, k: int) -> np.ndarray:
 
 def make(row: str, p: Dict, rng) -> Optional[Dict]:
     """One track of a row at a place: {t, lat, lon, alt (as it is drawn), ref, T, err}; None: this place has none of it."""
-    base = p.get("base", row)
+    base = p.get("base", "A" if row == "J" else row)
     la, lo = (np.array(v) for v in p["way"])
     e, step = p["e"], p["step"]
     k = lambda v, q: np.interp(q, np.arange(len(v)), v)   # noqa: E731
@@ -290,6 +290,8 @@ def make(row: str, p: Dict, rng) -> Optional[Dict]:
         a = rng.uniform(.1 * s[-1], .9 * s[-1] - long)
         r = _ramp(s, a, a + long, step / 2)
         h = h * (1 - r) + (T - 3 * err) * r
+    if row == "J":
+        ref = "home"
     h = h + _drift(rng, n, ref == "home")
     if row == "I":
         h[int(rng.integers(2, n - 2))] -= 500
@@ -326,12 +328,16 @@ def tracks(which: str, per: int, rounds: int, row: str, step: int):
 
 def made(which: str, per: int, rounds: int) -> Dict:
     out = {}
-    for row in "ABCDEFGHI":
+    for row in "ABCDEFGHIJ":
         for step in SPACINGS:
             yes = whole = strict = strict_yes = 0
+            steep: Dict[str, List[int]] = {}
             for o in tracks(which, per, rounds, row, step):
                 whole += 1
                 u = said_of(o)
+                high = np.ptp(o["T"])
+                q = steep.setdefault("flat" if high < 60 else "hilly" if high < 300 else "steep", [0, 0])
+                q[0], q[1] = q[0] + (u is not None), q[1] + 1
                 there = u is not None and o["h"][u["i"]] < o["T"][u["i"]]
                 if row not in "FG":
                     yes += u is not None
@@ -342,13 +348,15 @@ def made(which: str, per: int, rounds: int) -> Dict:
                     strict += 1
                     strict_yes += bool(there)
             out[row, step] = (yes, whole, strict_yes, strict)
+            if row in "ABCDEJ" and step < 1000:
+                print(row, step, {k: f"{a} of {b} = {100 * a / b:.1f} %" for k, (a, b) in sorted(steep.items())}, flush=True)
     return out
 
 
 def table(got: Dict) -> None:
     print("| row | " + " | ".join(f"{s} m" for s in SPACINGS) + " | all |")
     print("|---|" + "---|" * (len(SPACINGS) + 1))
-    for row in "ABCDEFGHI":
+    for row in "ABCDEFGHIJ":
         c = [got[row, s] for s in SPACINGS]
         t = [sum(x[k] for x in c) for k in range(4)]
         f = lambda x: f"{x[0]} of {x[1]} ({100 * x[0] / max(1, x[1]):.1f} %)" + (f"; deep for a spacing: {x[2]} of {x[3]} ({100 * x[2] / max(1, x[3]):.0f} %)" if row == "G" else "")   # noqa: E731

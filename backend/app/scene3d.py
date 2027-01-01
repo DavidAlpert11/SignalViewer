@@ -249,7 +249,7 @@ def scene_data(store, spec: Dict) -> Dict:
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
-                     "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
+                     "whole": heights_seen.whole(t, lat, lon, alt), "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
                      "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "paper": paper, "one_of": o["name"] in measured,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
