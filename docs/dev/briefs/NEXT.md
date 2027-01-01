@@ -12,7 +12,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - **מה בולט:** המשפט שמעל הקלטה מוצא כמעט כל תקלה ששתלנו, סופר כמה פעמים היא חזרה, ופותח בשינוי רמה שנשאר במקום "שום דבר לא בולט".
 - **הדקה הראשונה:** לפתוח קובץ, להקליד נתיב ו-Enter; "להראות את התוצאה" בדוגמה פותח את הדוח עצמו, והעריכה בלחיצה אחת.
 - **המפה במבט ראשון:** לפתוח הקלטה עם מסלול (למשל הדוגמה של הרחפן, לשונית 3D): הגובה נראה מיד, הרקע רגוע, והנוף בלחיצה על Map.
-- עוד לא ב-main: "למה הסיגנל הזה קפץ כאן?".
+- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה, ומה אי אפשר לדעת. המסך עוד ארוך; הקצר בבנייה.
 
 ## State
 Session **2 of at most 12**. Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
@@ -24,8 +24,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
-| `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Adi: *merge* | whole check 53120419975: one map test red once (below), that part runs again. Green: `tools/land.py` |
-| `agent/why-short` | its screen: one sentence, three candidates, the rest folded | Shaked | being built, from why-here |
+| `agent/why-short` | its screen: one sentence, three candidates, the rest folded | Shaked | being built (why-here itself is on main, 0f22d9b97) |
 | `agent/map-rules` | **before map-stands:** a world by rules, wholly offline, anywhere: bridges, towns, trees, ground (`MAP_2_0.md`, M7) | Tal (a fresh one) | being built; starts from map-stands' drawing code |
 | `agent/map-stands` | real buildings and woods on the offline map (`MAP_2_0.md`, M6, *The trial*) | nobody now; a fresh Tal | the trial is done and good to look at; missed: the side view in a city. **The owner: general, for any place in the world, not Israel**: an area's file by one press, nothing of one country in the package. Go on by the five conditions written there. 00f04938d |
 
