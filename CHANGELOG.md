@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The answer is drawn on the signal.** A requirement kept with a recording (a limit, overshoot, settling, following a command) is drawn on its signal: the limit, the part beyond it, how far and for how long, or by how much it was met. *It overshoots by 20.2 %, and settles 0.23 s too late.*
+  Press a requirement in *Checks*; a file that opens with one that failed says it over the empty plot, one press from the picture. The report shows the same picture, on the page, in PDF and in Word.
 - **A file opens empty and light, with suggestions.** No plots are drawn by themselves any more: the signals are in the list, and the empty plot offers one row - for a run its *Map and full check*, the views that fit, a quick look, the automatic report. Several files opened together are offered *Compare* first.
   Nothing heavy is worked out before you ask for it: the check of the navigation and control, what stands out, the timeline of a big file. To open files with a view as before: *Always open files with a view* under the row, or *Settings ▸ Work ▸ When a file opens*, which has a third choice, *Only a view that fits*. A choice you saved stays.
   Your own checks file and limits are still judged at once; a file too big for that is marked *Not checked yet*. After opening, the app is busy for about 0.2 s of work in place of 3 - 5 s for the example flights, and about 1 s in place of 17 s for 2 million rows of 6 signals.
