@@ -17,6 +17,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 
+from app.run_line import changed
 from app.reportparts_base import Part, table
 from svcore import verdicts as vd
 
@@ -449,8 +450,6 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             k = "state_runs_fail" if s["state"] == vd.FAIL else "state_runs_pass"
             head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
                                                                   m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
-    from app.departures import iso as alone_
-    from app.run_line import changed
     out = {r: doc_departures(p, r) for r in rids}
     if "method" in p.doc_parts:                  # small, over everything: a machine wrote this and nobody read it yet; what it is about
         p.say((ANSWER if p.foldable else "") + _identity(p, rids, j, "what") if p.among else "%s · %s" % (w["id_stamp"], _identity(p, rids, j, "what")))
@@ -458,7 +457,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         some = any(d["items"] for d in out.values())
         # a level that changed and stayed: said, never "nothing" over it (as the line over the recording)
         moved = [] if some else [(p.store.get(r).name, x) for r in rids for x in [changed(p.store, r, p.lang)] if x]
-        said_ = " ".join((alone_(f) + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
+        said_ = " ".join(("\u2068%s\u2069" % f + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
         head = "%s - %s" % (w["state"]["findings_only"], w["state_obs"] if some else said_ or w["state_obs_none"])
     p.say(head)
     if s["state"] != "findings_only":
@@ -595,7 +594,6 @@ def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict
     what, where - with its section a press away. Nothing is counted or compared across them."""
     from app.departures import iso, short_of, text_of, unchecked
     from app.reportparts import heading_id
-    from app.run_line import changed
     w = _w(p)
     if "method" in p.doc_parts:
         p.say("%s · %s" % (w["id_stamp"], w["each_files"].format(n=len(rids))))

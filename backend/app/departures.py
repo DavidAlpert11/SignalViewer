@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app import basemap, thresholds
+from app import basemap, run_line, thresholds
 from app.beside import found
 from app.names import names_of
 from app.tiers import BROKE
@@ -1222,9 +1222,8 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     every = run_gaps(store, rid, lang)
     tied = every if first and leads_with(every, first) else {"head": None}
     none = W.get(lang, W["en"])["none"]
-    if not d["items"]:
-        from app.run_line import changed                 # a level that changed and stayed: said, never "nothing" over it
-        none = changed(store, rid, lang) or none
+    if not d["items"]:                                   # a level that changed and stayed: said, never "nothing" over it
+        none = run_line.changed(store, rid, lang) or none
     if tied["head"]:                                     # WA-10: the first of them keeps following another, or another it, three times or more
         lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
         lines = [x.strip() for x in lines]
