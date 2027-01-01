@@ -494,10 +494,14 @@ def least_step(y: np.ndarray) -> float:
     return q
 
 
+def _rough(y: np.ndarray, else_: float = 0.0) -> float:
+    """The noise of each of these samples beside its neighbours: a course, however fast, is none."""
+    return float(np.median(np.abs(np.diff(y, 2)))) * 1.4826 / np.sqrt(6) if len(y) > FEW else else_
+
+
 def _shakes(f: Jumps, i: int, j: int, high: float) -> bool:
     """A move that is lost in what goes on just beside it: a burst, in which the noise itself is many times what it is elsewhere. Which of its samples passed a line first says nothing."""
-    beside = [v for v in (f.y[max(0, i - 24):i], f.y[j:j + 24]) if len(v) > FEW]
-    r = max((float(np.median(np.abs(np.diff(v, 2)))) * 1.4826 / np.sqrt(6) for v in beside), default=0.0)
+    r = max(_rough(f.y[max(0, i - 24):i]), _rough(f.y[j:j + 24]))
     return r > 2.5 * f.noise and abs(high) < K * r
 
 
@@ -903,9 +907,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     line, moving, own_ = end - start, False, None
     # (what it was still doing after the jump before is its own course too: a smooth one is seen moving up to this very jump)
     before_it = min(left, int(f.peak[k - 1]) + 1) if left and not f.up_for[k - 1] else left
-    # the noise of each sample beside its neighbours, before it: a course, however fast, is none
-    calm = y[max(before_it, i - far):i]
-    rough = float(np.median(np.abs(np.diff(calm, 2)))) * 1.4826 / np.sqrt(6) if len(calm) > FEW else f.noise
+    rough = _rough(y[max(before_it, i - far):i], f.noise)
     r = _Rise(k, left, right, before_it, far, s0, lines.t0, x, j, line, end, size, own, wander, rough)
     was = _still(t, y, max(left, s0 - far), max(i, min(j, n - 1)), size, f.noise)
     if was:
@@ -921,7 +923,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     spread = np.sqrt(e / max(1, s1 - s0 - 2))
     if len(after_) and spread > 0 and abs(size) < 5 * spread * np.sqrt(1 / max(1, len(before)) + 1 / len(after_)):
         return None
-    if abs(size) < 1.5 * spread:
+    if abs(size) < 1.5 * spread or _is_none(f, i, j, size):
         return None
     lo, hi = lo + lines.t0, hi + lines.t0
     at = min(max(float(t[i]), lo), hi) if not ramp else hi if hi - lo <= 1.5 * f.dt else min(max(start + lines.t0, lo), hi)
@@ -929,8 +931,6 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     why = "gap" if own_step > 5 * f.dt and hi - lo <= 2 * own_step else "sample" if hi - lo <= 2.5 * max(f.dt, own_step) else "noise"
     rise = end + lines.t0 - at if ramp else 0.0
     climb = float(np.polyfit(t[i:j + 1] - t[i], y[i:j + 1], 1)[0]) if ramp and line > 1.5 * f.widest and j - i > 2 else 0.0
-    if _is_none(f, i, j, size):
-        return None
     return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i), fitted=not was,
                 slow=bool(ramp and not was and line > 1.5 * f.widest and abs(climb) * f.widest < 4 * f.noise))
 
