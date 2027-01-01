@@ -45,6 +45,11 @@ ASKED = [
     (PLANT, "controller/output_kW", 598, 604, (599, 600), {"controller/setpoint_C": {W}, "plant/heater_kW": {W, N}}),
     (PLANT, "plant/heater_kW", 598, 604, (599.9, 600), {"controller/setpoint_C": {W, N}, "controller/output_kW": {W, N}}),
     (PLANT, "controller/output_kW", 1497, 1508, (1500, 1501), {"plant/inflow_lps": {B}, "controller/setpoint_C": {NONE}}),
+    # the command of the pitch falls from 66.50 on; its slope, worked out over the sample before and after, is seen one sample earlier; the pitch still sinks by 0.005 in 0.1 s from
+    # its last move (15.005, 15.004, 15.000 at 66.52) and then falls by 29: never before its command
+    ("sim_vs_flight/sim_attitude_doublets.mat", "ATT.DesPitch", 66.3, 66.9, (66.49, 66.5), {"RATE.PDes": {W}, "ATT.Pitch": {W, A, N}}),
+    # the slope of the elevator's pitch: still settling from the move before (from 5 s), it leaves with the command at 6.00 or one sample later, not at 5.88
+    ("nav_fault/ref.csv", "nav.q [deg/s]", 5.7, 6.1, (5.98, 6.02), {"ctrl.pitch_cmd [deg]": {W}}),
     # a gear change: the speed of the engine falls in the sample in which the gear changes
     (R13, "RPM", 7, 8, (7.27, 7.28), {"Gear": {W}, "DriveMode": {NONE}, "EngineTemp [°C]": {NONE}}),
     (R13, "RPM", 9.5, 10.5, (10.06, 10.07), {"Gear": {W}, "DriveMode": {NONE}}),

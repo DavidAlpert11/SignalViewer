@@ -96,15 +96,6 @@ def test_a_signal_that_still_settles_leaves_in_the_sample_it_leaves():
     assert not W.outside_its_own(T, y, 59, 61)
 
 
-def test_a_soft_start_out_of_a_slow_drift_the_same_way_is_not_the_drift():
-    """(ATT.Pitch: it still sank by 0.07 of the 29 it was to move, and was said to have left 0.15 s before its own command did)"""
-    t = np.arange(4000) * .01
-    y = 15 + .07 * np.cos(2 * np.pi * (t - 19) / 2.5) - 29 * W.soft(t, 20, 2, .8)
-    f = J.find(t, y)
-    x = f.fit(max(range(len(f)), key=lambda q: abs(f.fit(q).size) if f.fit(q) else 0))
-    assert x.lo <= 20 and 20.1 <= x.hi, (x.lo, x.hi)
-
-
 def test_a_slow_error_is_not_the_beginning():
     """(ins.vel.d is 6dof.vel.d with an error that wanders: 8.1 .. 11.0, and truly 12.9)"""
     x = 10 * W.soft(T, 60, 0, 1.5)
