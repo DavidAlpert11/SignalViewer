@@ -29,6 +29,23 @@ TILE_S, CACHE_MB = 2.0, 40                         # one tile, the first time (a
 M = 111_320.0
 
 
+@pytest.fixture(scope="module", autouse=True)
+def every_tile_once():
+    """A tile is worked out once for all of these tests (the app keeps the last KEPT of them; what that takes is checked with that many)."""
+    kept, deep = scenery._kept, scenery._deep
+    assert kept.most == scenery.KEPT
+    scenery._kept, scenery._deep = type(kept)(5000), type(deep)(5000)
+    yield
+    scenery._kept, scenery._deep = kept, deep
+
+
+@pytest.fixture
+def nothing_kept(monkeypatch):
+    """A memory of its own: the tiles are worked out here, and the others' are not lost."""
+    monkeypatch.setattr(scenery, "_kept", type(scenery._kept)(scenery.KEPT))
+    monkeypatch.setattr(scenery, "_deep", type(scenery._deep)(4 * scenery.KEPT))
+
+
 def _xy(lat, lon):
     n = 2 ** scenery.LEVEL
     return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
@@ -51,10 +68,10 @@ def _local(ll, o):
     return (np.asarray(ll, dtype=float) - (o[1], o[0])) * (math.cos(math.radians(o[0])) * M, M)
 
 
-def _to_segments(p, a, b):
-    """Metres from each point to the nearest of the segments a - b (those further off than 5 km from all of them are not looked at)."""
+def _to_segments(p, a, b, far=5000):
+    """Metres from each point to the nearest of the segments a - b (those further off than `far` from all of them are not looked at)."""
     out = np.full(len(p), np.inf)
-    near = ((np.maximum(a, b) >= p.min(0) - 5000) & (np.minimum(a, b) <= p.max(0) + 5000)).all(1)
+    near = ((np.maximum(a, b) >= p.min(0) - far) & (np.minimum(a, b) <= p.max(0) + far)).all(1)
     a, b = a[near], b[near]
     if not len(a):
         return out
@@ -92,9 +109,11 @@ ASK = "import sys, json; sys.path.insert(0, {root!r}); from app import scenery; 
 def test_the_same_place_gives_the_same_things_in_two_processes_and_in_any_order():
     some = [_xy(*PLACES[k]) for k in ("dense city", "wet forest", "farm land")]
     here = [scenery.stand(*t).mark() for t in some]
-    for seed, order in (("1", some), ("2", some[::-1])):
-        got = json.loads(subprocess.run([sys.executable, "-c", ASK.format(root=ROOT, tiles=order)], capture_output=True, text=True, check=True, env={**os.environ, "PYTHONHASHSEED": seed}).stdout)
-        assert dict(zip(order, got)) == dict(zip(some, here))
+    asked = [(order, subprocess.Popen([sys.executable, "-c", ASK.format(root=ROOT, tiles=order)], stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONHASHSEED": seed}))
+             for seed, order in (("1", some), ("2", some[::-1]))]
+    said = [(order, p.communicate()[0], p.returncode) for order, p in asked]
+    for order, got, code in said:
+        assert code == 0 and dict(zip(order, json.loads(got))) == dict(zip(some, here))
     assert len(set(here)) == 3                       # (and not the same everywhere)
 
 
@@ -143,7 +162,7 @@ def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
         for cls in {k for _p, k in roads}:
             a = np.vstack([_local(p, at)[:-1] for p, k in roads if k == cls])
             e = np.vstack([_local(p, at)[1:] for p, k in roads if k == cls])
-            assert _to_segments(flat, a, e).min() >= basemap._WIDE[cls] / 2, cls
+            assert _to_segments(flat, a, e, 100).min() >= basemap._WIDE[cls] / 2, cls
         if towns:                                    # (where only the known small streets say a town is, there is no outline)
             odd = np.zeros(len(flat), bool)
             for ring in towns:
@@ -165,25 +184,32 @@ def test_no_house_on_a_road_in_water_outside_a_town_or_on_a_slope(at):
     assert some > 100
 
 
-def test_no_tree_above_its_line_in_a_desert_on_ice_or_on_a_road():
+def test_no_tree_in_a_desert_or_on_ice():
     for name in ("desert", "snow", "sea"):
         assert sum(len(t) for t in _all(name)) == 0, name
+
+
+def test_no_tree_above_its_line():
     # the Alps and the Himalaya: 850 m under the lasting snow (natural.SNOW) no tree, give or take the line's own raggedness (360 m)
     from app.natural import SNOW
     seen = 0
-    for at in ((45.97, 7.65), (46.05, 7.75), (27.9, 86.8), (27.7, 86.72), (-43.6, 170.14)):
-        for t in _all(at, 2):
+    for at, r in (((45.97, 7.65), 1), ((46.05, 7.75), 2), ((27.9, 86.8), 1), ((27.7, 86.72), 2), ((-43.6, 170.14), 1)):           # (bare rock and ice: 9 tiles; with trees: 25)
+        for t in _all(at, r):
             k = _of(t, "tree", "palm", "conifer")
             seen += k.sum()
             assert (t.floor[k] < np.interp(abs(at[0]), *SNOW) - 850 + 360).all(), at
     assert seen > 200                                # (and under it they grow)
-    for at in (PLACES["farm land"], (48.9, 8.2), (-25.5, -49.2)):
-        roads = [(_local(p, at), k) for name in ("osm_roads", "ne_roads") for p, k, _r in _lines(name, *at)]
-        for t in _all(at, 2):
-            k = _of(t, "tree", "palm", "conifer")
-            p = _local(t.at[k], at)
-            for r, cls in roads:
-                assert not len(p) or _to_segments(p, r[:-1], r[1:]).min() >= basemap._WIDE[cls] / 2
+
+
+@pytest.mark.parametrize("at", [PLACES["farm land"], (48.9, 8.2), (-25.5, -49.2)])
+def test_no_tree_on_a_road(at):
+    roads = [(_local(p, at), k) for name in ("osm_roads", "ne_roads") for p, k, _r in _lines(name, *at)]
+    for t in _all(at, 2):
+        k = _of(t, "tree", "palm", "conifer")
+        p = _local(t.at[k], at)
+        for cls in {c for _r, c in roads}:
+            a, b = (np.vstack([r[i] for r, c in roads if c == cls]) for i in (slice(None, -1), slice(1, None)))
+            assert not len(p) or _to_segments(p, a, b, 100).min() >= basemap._WIDE[cls] / 2
 
 
 def test_what_grows_follows_the_place():
@@ -255,7 +281,7 @@ def test_a_bridge_wherever_a_known_road_crosses_a_known_river_and_nowhere_else()
     found = 0
     for at in ((48.86, 2.35), (38.84, -97.61), (30.05, 31.23), (13.75, 100.5), (-23.55, -46.63), (47.5, 19.05), (51.5, -0.1), (38.63, -90.2), (45.5, -73.55), (52.23, 21.01), (22.57, 88.35), (-34.6, -58.4)):
         for la, lo in _crossings(*at, 0.06)[:12]:
-            t = [scenery.stand(*q) for q in _round(la, lo)]
+            t = [scenery.stand(*q) for q in scenery.tiles_round(la, lo, 25)]        # (every tile such a piece may be in)
             p = np.vstack([q.at[_of(q, "bridge")] for q in t])
             assert len(p) and np.hypot(*_local(p, (la, lo)).T).min() < 25, (la, lo)
             found += 1
@@ -369,7 +395,10 @@ def _brute(t, lat, lon, alt, at):
     tree = cKDTree(_local(p, at))
     rim = _round_it(_local(scenery.corners(t).reshape(-1, 2), at).reshape(-1, 4, 2), 8)
     d = tree.query(rim.reshape(-1, 2))[0].reshape(len(t), -1).min(1)
-    low = np.array([min((agl[k] for q in r for k in tree.query_ball_point(q, AROUND)), default=np.inf) for r in rim[:, ::4]])
+    low = np.full(len(t), np.inf)                    # (of one that is farther, no place of the track is within AROUND)
+    for i in np.flatnonzero(d <= AROUND):
+        k = np.concatenate([np.asarray(q, dtype=int) for q in tree.query_ball_point(rim[i, ::4], AROUND)])
+        low[i] = agl[k].min() if len(k) else np.inf
     return d, low
 
 
@@ -458,18 +487,14 @@ def test_the_180th_meridian_and_the_poles():
         assert len(scenery.stand(*bad)) == 0
 
 
-def test_a_place_with_no_cover_data(monkeypatch):
+def test_a_place_with_no_cover_data(monkeypatch, nothing_kept):
     zero = lambda lat, lon, px, X, Y: {}              # noqa: E731
     monkeypatch.setattr(basemap, "cover_at", zero)
-    scenery.forget()
-    try:
-        for name in PLACES:
-            scenery.stand(*_xy(*PLACES[name]))
-    finally:
-        scenery.forget()
+    for name in PLACES:
+        scenery.stand(*_xy(*PLACES[name]))
 
 
-def test_it_asks_nothing_of_the_network(monkeypatch):
+def test_it_asks_nothing_of_the_network(monkeypatch, nothing_kept):
     import socket
     def no(*_a, **_k):
         raise AssertionError("asked the network")
@@ -477,7 +502,6 @@ def test_it_asks_nothing_of_the_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", no)
     basemap.set_ground_online(True)                   # (even with an online layer chosen before)
     try:
-        scenery.forget()
         for name in ("dense city", "coast"):
             at = PLACES[name]
             scenery.glb(scenery.around(*_xy(*at), [at[0]], [at[1]], [1000.0]), False)
@@ -513,7 +537,7 @@ def test_what_stands_round_a_place_is_within_the_budget(name):
     assert size < MAX_MB * 1e6, size
 
 
-def test_a_tile_is_quick_and_little_is_kept():
+def test_a_tile_is_quick_and_little_is_kept(monkeypatch):
     import time
     scenery.stand(*_xy(10.0, 10.0))                   # (the data read)
     for name in PLACES:
@@ -521,8 +545,16 @@ def test_a_tile_is_quick_and_little_is_kept():
         t0 = time.process_time()
         scenery.stand(x + 7, y + 7)
         assert time.process_time() - t0 < TILE_S, name
-    for xy in _round(*PLACES["dense city"], 5) + _round(*PLACES["wet forest"], 5):
-        scenery.stand(*xy)
+    # as many as are kept, each as heavy as the heaviest tile of the densest places, and the other two memories full
+    worst = max((scenery.stand(*xy) for name in ("dense city", "wet forest") for xy in _round(*PLACES[name], 2)), key=lambda t: t.nbytes)
+    monkeypatch.setattr(scenery, "_kept", type(scenery._kept)(scenery.KEPT))
+    for i in range(2 * scenery.KEPT):
+        scenery._kept.put(i, (worst, scenery.NONE))
+    for i in range(200):
+        scenery._ground_tile(i, 9000, ("test",))
+    for i in range(12):
+        scenery._towns(200 + i, 200)
+    assert len(scenery._kept) == scenery.KEPT and scenery._ground_tile.cache_info().currsize == 96 and scenery._towns.cache_info().currsize == 6
     assert scenery.kept_bytes() < CACHE_MB * 1e6
 
 
