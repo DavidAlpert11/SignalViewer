@@ -45,3 +45,23 @@ The ground itself stays calm; the landscape by choice has its textures already (
 **What it gives an engineer, and the reason to do it:** *closest to a building: 12 m, at 94 s*, with a press that goes there. Said only where the data is, with how well heights are known.
 **The trial that can stop it:** one square of 5 x 5 km with the copter's track: pictures before and after, memory, pictures a second with and without a graphics card. If the flight is no longer the first thing one sees, or the budget breaks: only row 2 stays.
 
+### The trial (2027-01-01, `agent/map-stands` 00f04938d, not merged)
+Two squares, Ein Gev and central Tel Aviv, from Overture (ODbL). Software drawing; no graphics card was measured.
+
+| Limit, written before | Measured | |
+|---|---|---|
+| 60 MB in the page, 20,000 things | +16 MB, 15,558 (Tel Aviv); +4 MB, 587 (Ein Gev) | holds |
+| the first picture not later | no later beyond noise; the whole one up to 1 s later | holds |
+| the flight is the first thing one sees | free and above: yes; **from the side in Tel Aviv the towers compete with the track** | **missed in one view** |
+| 15 MB more in the package for Israel | about 22 MB (2.2 M buildings, 10 bytes each) | **missed** |
+| *closest to a building: 12 m* | **a height is known for 1.1 % of 3.45 M buildings**, none at Ein Gev; of 19,824 power towers, for 1 | **cannot be said** |
+
+Pictures a second: 5.1 -> 3.3 full, 13.6 -> 11.7 light (Tel Aviv).
+
+**Decided by the manager:** the limits stay, so it does not land as it is. It goes on, because the place is recognised at once and that is what the owner asked for; it lands only when all of these hold:
+1. The side view: the flight first also in Tel Aviv (what stands between the eye and the track, or behind it above the horizon, goes quieter or lower).
+2. The package: 15 MB or less for Israel (coarser corners, sheds left out, a tighter code); else Israel's towns only, and the rest as a pack (`make_basemap.py --pack`).
+3. An off switch, kept with the other choices of the map; the line says how many heights are not known.
+4. **No clearance to a building, in numbers or in words.** A site file with heights can already give one. Row 2 (masts, lines) waits for a source with heights: a mast drawn at a guessed height is the invented thing this plan refuses.
+5. A check with a graphics card (the owner's computer), and the whole suite.
+

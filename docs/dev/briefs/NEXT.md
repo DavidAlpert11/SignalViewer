@@ -25,7 +25,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
 | `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal (a fresh one); Adi: *fix two, then merge* | whole check green (53100712950); row 16 holds on Adi's own seeds, without margin. Being mended: a mode change in the jump's own sample was said to come after it; *why did the mode change* was refused; bursts of changes 1.7 - 2.5 % false. Then a whole check, merge |
-| `agent/map-stands` | what really stands there: buildings, masts, bridges, woods from real data (`MAP_2_0.md`, M6) | Tal (a fresh one) | the trial; it reports before it goes on |
+| `agent/map-stands` | real buildings and woods on the offline map (`MAP_2_0.md`, M6, *The trial*) | nobody now; a fresh Tal | the trial is done and good to look at; two limits missed (the side view in a city; 22 MB for Israel). Go on by the five conditions written there. 00f04938d |
 
 2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
