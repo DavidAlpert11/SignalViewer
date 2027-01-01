@@ -32,13 +32,12 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 - How we work (the owner left it to the manager, 2026-12-31): three lanes by what a mistake costs, flat, the reading before the whole check, the manager builds nothing big (sv-agents). Undo: revert that commit. Two short skills are still to be written: `sv-personas` at the start of stage 3, `sv-round` before round 2.
 
 ## What was tried and failed
-- `test_sweeps_reach [he]`, *Settings registers Escape too late*: tried with a layout effect and Escape pressed in the very task that draws the dialog: it passes without the change too, also when its code comes late. The cause is another one.
 - scipy.signal imported in the background after the start: red tests of areas nobody touched with it. Basemap in advance: 231 MB for everybody.
 - The layers measured on GitHub: its core budget is 225 fixed seconds; make it about 7 % of the run's own, then `gh workflow run measure`.
 - One cause behind the unstable tests: measured, there is none in the server.
 
 ## Unstable tests, not solved
-test_remote_runs a_manager_that_wakes_up: solved. test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, once on GitHub, cause unknown); test_own_model: solved (the library's own pick landed after the saved template). test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing, 3x on GitHub: its two waits are 90 s since 2026-12-31; red again = look for another cause); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
+test_remote_runs a_manager_that_wakes_up: solved. test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, once on GitHub, cause unknown); test_own_model: solved (the library's own pick landed after the saved template). test_sweeps_reach `[he]` and test_sweeps_strip's reason: causes found and mended (`agent/steady-4`, 2027-01-01: a guide line took the focus from an open dialog; the headline named another one while it waited); watch GitHub; test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing, 3x on GitHub: its two waits are 90 s since 2026-12-31; red again = look for another cause); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
 
 ## Measures
 - mission_run.csv: 1.65.1 empty plot 10 s, all tabs 18.6 s; now, once asked, the map's tab 0.9 s, all 10 s. After an empty opening the server works 0.2 s (was 3 - 5), 2 M x 6 CSV about 1 s (was 17).

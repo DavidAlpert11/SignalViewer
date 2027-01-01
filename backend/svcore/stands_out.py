@@ -103,17 +103,18 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float, noise: Opti
     return any(a * b > 0 and min(abs(a), abs(b)) > max(least, share * max(abs(a), abs(b)) - slack) for a, b in zip(*ways))
 
 
-_LEVEL: Dict[int, Optional[List[Tuple[int, int, float]]]] = {}
+_LEVEL: Dict[int, Tuple[np.ndarray, Optional[List[Tuple[int, int, float]]]]] = {}
 
 
 def _level_parts(w: np.ndarray) -> Optional[List[Tuple[int, int, float]]]:
     """[(from, to, weight)] of weights that are level in a few stretches (flat sides, the usual choice on noise); None: they are not.
-    Kept by the weights themselves, which `_edge` and `_box` make once."""
+    Kept by the weights themselves, which `_edge` and `_box` make once - and with them: two requests at a time make the same weights twice, the
+    second pair is let go, and other weights at its place in memory took its stretches (an error, or a wrong answer, while two screens asked)."""
     if id(w) not in _LEVEL:
         turns = np.flatnonzero(np.abs(np.diff(w)) > 1e-9 * np.abs(w).max()) + 1
         edges = np.r_[0, turns, len(w)].tolist()
-        _LEVEL[id(w)] = [(a, b, float(w[a:b].mean())) for a, b in zip(edges[:-1], edges[1:])] if len(turns) <= 6 else None
-    return _LEVEL[id(w)]
+        _LEVEL[id(w)] = w, [(a, b, float(w[a:b].mean())) for a, b in zip(edges[:-1], edges[1:])] if len(turns) <= 6 else None
+    return _LEVEL[id(w)][1]
 
 
 def _apply(y: np.ndarray, w: np.ndarray, sums: Optional[np.ndarray] = None) -> np.ndarray:
