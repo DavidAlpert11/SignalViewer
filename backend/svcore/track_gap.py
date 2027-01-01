@@ -10,82 +10,14 @@ import numpy as np
 
 from svcore import reference as rf
 from svcore.holes import longest_step
-from svcore.nav_judge import WINDOW
+from svcore.wild import cleaned, metres_of, wild
 
 Track = List[np.ndarray]                                 # [t, lat, lon]
 Heights = Tuple[np.ndarray, np.ndarray]                  # (t, m)
-FEW = 2                     # a place in so many samples only is wild, longer it is a gap - and where they are seconds apart too (nav_judge.WINDOW: a glitch)
-TIMES = 5.0                 # ... this many times what its neighbours do
 STILL = 3.0                 # a height that stands all along: this many times its scatter
 LEFT = 1 / 3                # a shift in time is worth saying when it leaves no more of the gap than this
 SHIFTS = 30.0               # s either way
 SHARED = 0.9                # under it, how much of the time the two share is said
-
-
-def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
-    """By sample: 0, or how far (m) it stands off its own track, where it is a wild one. Those stand off their place alone (at most FEW in a row) while those around them go on as before: by how far each is from
-    the line between its neighbours, against how far its neighbours are from theirs. `least`: nothing under it is one (m; the step the place is written with)."""
-    n = len(t)
-    out = np.zeros(n)
-    if n < 12:
-        return out
-    y = np.vstack([np.asarray(c, dtype=np.float64) for c in cols])
-
-    def off(a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
-        """How far the sample i is from the line through a and b."""
-        f = (t[i] - t[a]) / np.where(t[b] != t[a], t[b] - t[a], 1.0)
-        return np.sqrt(np.sum((y[:, i] - (y[:, a] + (y[:, b] - y[:, a]) * f)) ** 2, axis=0))
-    i = np.arange(n)
-    one = off(np.where(i == 0, 1, np.where(i == n - 1, n - 2, i - 1)), i, np.where(i == 0, 2, np.where(i == n - 1, n - 3, i + 1)))
-    usual = float(np.median(one))
-    for k in map(int, np.flatnonzero(one > 20 * usual)):
-        if out[k]:
-            continue
-        a = k - 1                                        # what stands on either side: none that is wild itself
-        while a >= 0 and out[a]:
-            a -= 1
-        for run in range(1, FEW + 1):
-            b = k + run
-            ends = (a, b) if a >= 0 and b < n else (b, b + 1) if a < 0 else (a - 1, a)
-            if k + run > n or ends[0] < 0 or ends[1] >= n or t[ends[1]] - t[max(0, a)] > WINDOW:
-                continue
-            mine = off(np.full(run, ends[0]), np.arange(k, k + run), np.full(run, ends[1]))
-            # the samples around it, without it
-            rest = np.r_[np.arange(max(0, k - 6), k), np.arange(b, min(n, b + 6))]
-            rest = rest[out[rest] == 0]
-            if len(rest) < 4:
-                continue
-            around = off(rest[:-2], rest[1:-1], rest[2:])
-            if mine.min() > max(TIMES * float(around.max()) + 20 * usual, least, 0.05 * float(mine.max())):      # (not a good one beside it)
-                out[k:k + run] = mine
-                break
-    return out
-
-
-def _without(tr: Track, off: np.ndarray) -> Track:
-    return [x[off == 0] for x in tr] if off.any() else tr
-
-
-def _new(tr: Track) -> np.ndarray:
-    """Which samples are new places: one held until the next (a slow receiver in a fast table) is one place (reference.fixes)."""
-    return np.r_[True, (np.diff(tr[1]) != 0) | (np.diff(tr[2]) != 0)]
-
-
-def _wild(tr: Track) -> np.ndarray:
-    new, xy = _new(tr), _metres(tr)
-    return wild(tr[0][new], *(v[new] for v in xy), least=3 * rf.step_of(tr[1]))[np.cumsum(new) - 1]
-
-
-def _stray(tr: Track, off: np.ndarray) -> List[Dict[str, Any]]:
-    """Its wild samples, those side by side as one: {d: how far off its own track, t, n: how many}"""
-    k, new = np.flatnonzero(off), _new(tr)
-    runs = np.split(k, np.flatnonzero(np.diff(k) > 1) + 1) if len(k) else []
-    return [{"d": float(off[r].max()), "t": float(tr[0][r[np.argmax(off[r])]]), "n": int(new[r].sum())} for r in runs]
-
-
-def _metres(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
-    from svcore.chain import _local
-    return _local(float(np.median(tr[1])), float(np.median(tr[2])), tr[1], tr[2])
 
 
 def _shift(a: Track, tr: Track, lag: float) -> Optional[Dict[str, float]]:
@@ -93,7 +25,7 @@ def _shift(a: Track, tr: Track, lag: float) -> Optional[Dict[str, float]]:
     None: there is none, or a place that is off by the same all along would do as well - on a straight way nobody can tell the two."""
     span = min(SHIFTS, 0.25 * float(min(a[0][-1] - a[0][0], tr[0][-1] - tr[0][0])))
     some = [x[:: max(1, len(tr[0]) // 800)] for x in tr]             # (looked for on these; what is said of it is read on all)
-    n, e = _metres([np.r_[x, y] for x, y in zip(a, some)])
+    n, e = metres_of([np.r_[x, y] for x, y in zip(a, some)])
     k = len(a[0])
 
     def most(s: float) -> float:
@@ -171,15 +103,12 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
     a = ref["track"]
     if a is None:
         return []
-    off = _wild(a)
-    clean = _without(a, off)
-    solved = {o["name"]: (tr, _wild(tr)) for o, tr in navs}
-    got = rf.compare({**ref, "track": clean}, [(o, _without(*solved[o["name"]])) for o, _tr in navs])
+    clean, stray = cleaned(a)
+    solved = {o["name"]: cleaned(tr) for o, tr in navs}
+    got = rf.compare({**ref, "track": a}, navs, found={ref["obj"]["name"]: (clean, stray), **solved})
     out = []
     for n in got["nav"]:
-        tr, gone = solved[n["name"]]
-        mine, lag = _without(tr, gone), float(n.get("lag") or 0.0)
-        far = [{"of": who, **q} for who, q in [*((n["name"], q) for q in _stray(tr, gone)), *((ref["obj"]["name"], q) for q in _stray(a, off))] if q["d"] > n["max"]]
+        mine, lag = solved[n["name"]][0], float(n.get("lag") or 0.0)
         h, seen = None, False
         names = (ref["obj"]["name"], n["name"])
         if heights and all(x in heights for x in names):
@@ -187,6 +116,6 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
             seen = h is not None
             h = h if h and abs(h["max"]) > n["max"] else None
         part = _shared(clean, mine)
-        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": sorted(far, key=lambda q: -q["d"]),
+        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"],
                     "shift": _shift(clean, mine, lag), "shared": part if part < SHARED else None, "upright": seen, "height": h})
     return sorted(out, key=lambda q: -q["d"])

@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional
 W: Dict[str, Dict[str, Any]] = {
     "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally{less}, at {t}.",
            "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)", "scatter": " (about ±{n} m of it is {ref} itself)",
+           "alone": "one sample of {of} stands alone, {d} m off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} m off, at {t}",
+           "truths": "Compared each with the true path of its own vehicle ({ref}).", "ones": "Compared each with the GNSS of its own vehicle ({ref}) - not the truth: it has an error of its own.",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
            "is": "The gap of {name}: {as_}.", "s": "as far as it flies in {s} s", "gnss": "{k} times what {ref} itself is usually off by", "gnss_in": "no more than {ref} itself is usually off by", "usual": "{k} × what is usual between them ({n} m)",
@@ -29,6 +31,8 @@ W: Dict[str, Dict[str, Any]] = {
            "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
     "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}{less}, ב{t}.",
            "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)", "scatter": " (בערך ±{n} מ׳ מזה הם של {ref} עצמו)",
+           "alone": "דגימה אחת של {of} עומדת לבדה, {d} מ׳ משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} מ׳ משם, ב{t}",
+           "truths": "כל אחד בהשוואה למסלול האמיתי של הכלי שלו ({ref}).", "ones": "כל אחד בהשוואה ל־GNSS של הכלי שלו ({ref}) - לא האמת: יש לו שגיאה משלו.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
            "is": "הפער של {name}: {as_}.", "s": "המרחק שהוא טס ב־{s} שניות", "gnss": "פי {k} ממה ש־{ref} עצמו סוטה בדרך כלל", "gnss_in": "לא יותר ממה ש־{ref} עצמו סוטה בדרך כלל", "usual": "פי {k} ממה שרגיל ביניהם ({n} מ׳)",
@@ -77,8 +81,30 @@ def less(n: Dict[str, Any], lang: str, a: Dict[str, Any]) -> str:
     scatter (and delay) of the receiver it is measured from, where that is a real share of it (a tenth and more)."""
     from app.departures import num
     if n.get("scatter") and n["scatter"] >= 0.1 * n["max"]:
-        return W[lang]["scatter"].format(ref=_iso(a["ref"]), n=num(n["scatter"]))
+        return W[lang]["scatter"].format(ref=_iso(own_of(n, a)["ref"]), n=num(n["scatter"]))
     return W[lang]["less"].format(s=num(n["lag"])) if n.get("lag") else ""
+
+
+def own_of(n: Dict[str, Any], a: Dict[str, Any]) -> Dict[str, Any]:
+    """What a solution was compared with and judged by: the answer's {ref, gnss, noise}, or its own where it is of another vehicle."""
+    return {"ref": n["of"], "gnss": n["gnss"], "noise": n["noise"]} if n.get("of") else {k: a.get(k) for k in ("ref", "gnss", "noise")}
+
+
+def alone(far: Any, lang: str) -> List[str]:
+    """The samples that stand off their track by themselves (svcore/wild.py), a clause for each track that has them: the map, the line over it and the report
+    say them so (the page's own words: gap.ts)."""
+    w = W.get(lang, W["en"])
+    out = []
+    for who in dict.fromkeys(q["of"] for q in far or []):
+        mine = [q for q in far if q["of"] == who]
+        n = sum(q["n"] for q in mine)
+        out.append(w["alone" if n == 1 else "alone_n"].format(n=n, of=_iso(who), d=_m(mine[0]["d"]), t=_at(mine[0]["t"], lang)))
+    return out
+
+
+def alone_said(far: Any, lang: str) -> str:
+    """The same as sentences."""
+    return " ".join(x[0].upper() + x[1:] + "." for x in alone(far, lang))
 
 
 def leads(a: Dict[str, Any]) -> bool:
@@ -118,11 +144,14 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         if j:
             lead.append(w["jump"].format(name=_iso(j["name"]), d=_m(j["m"]), t=_at(j["t"], lang)))
         short = head[0].rstrip(".") if head and leads(a) else ""
+        if g and g.get("far"):
+            head.append(alone_said(g["far"], lang))
         head.append(w["each" if g else "none"])
         return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["each_why" if g else "none_why"], "leads": leads(a), "checked": False, "each": bool(g)}
     n = a["nav"][0]
+    its = own_of(n, a)
     if a["kind"] == "truth" or n["stands"]:
-        head.append(w["from" if a["kind"] != "truth" else "off" if n["beyond"] else "kept"].format(less=less(n, lang, a), name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
+        head.append(w["from" if a["kind"] != "truth" else "off" if n["beyond"] else "kept"].format(less=less(n, lang, a), name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=_iso(its["ref"])))
         as_ = [w["s"].format(s="%.2g" % n["seconds"])] if n["seconds"] is not None and n["seconds"] >= 0.05 else []
         by = (n.get("judge") or {}).get("by")
         if by == "own":
@@ -130,7 +159,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         elif by == "sigma":
             as_.append(w["sigma"].format(k=_k(n["judge"]["k"])))
         elif n["times"] is not None:
-            as_.append(w["gnss" if n["times"] >= 1.5 else "gnss_in"].format(k=_k(n["times"]), ref=_iso(a["gnss"]["name"])) if a["gnss"] else w["usual"].format(k=_k(n["times"]), n=_m(a["noise"])))
+            as_.append(w["gnss" if n["times"] >= 1.5 else "gnss_in"].format(k=_k(n["times"]), ref=_iso(its["gnss"]["name"])) if its["gnss"] else w["usual"].format(k=_k(n["times"]), n=_m(its["noise"])))
         if as_:
             lead.append(w["is"].format(name=_iso(n["name"]), as_=", ".join(as_)))
         if (n.get("judge") or {}).get("lost"):
@@ -138,15 +167,22 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         rest = a["nav"][1:]
         if rest:
             lead.append(w["other" if len(rest) == 1 else "others"].format(list=", ".join(w["upto"].format(name=_iso(x["name"]), d=_m(x["max"])) for x in rest[:4]) + (" …" if len(rest) > 4 else "")))
+            lead += [alone_said(x["far"], lang) for x in rest if x.get("far")]
     else:
         head.append(w["stayed"].format(ref=ref, n=_m(a["noise"])))
         lead.append(w["small"].format(ref=ref))
+    short = head[0].rstrip(".") if leads(a) else ""
+    if n.get("far"):
+        head.append(alone_said(n["far"], lang))
+    refs = list(dict.fromkeys([a["ref"], *[x["of"] for x in a["nav"] if x.get("of")]]))
     kind = a["kind"]
-    if kind == "precise":
+    if len(refs) > 1:                                    # (two vehicles in one recording)
+        against = w["truths" if kind == "truth" else "ones"].format(ref=names([_iso(x) for x in refs]))
+    elif kind == "precise":
         against = w["precise"].format(ref=ref, why=w["why_" + a["refWhy"]]) if a["refWhy"] and sum(c["cls"] == "receiver" for c in a["choices"]) > 1 else w["precise1"].format(ref=ref)
     else:
         against = w[{"truth": "truth", "gnss": "one"}.get(kind, "chosen")].format(ref=ref)
-    return {"head": " ".join(head), "lead": " ".join(lead), "against": against, "leads": leads(a), "short": head[0].rstrip(".") if leads(a) else "", "checked": True}
+    return {"head": " ".join(head), "lead": " ".join(lead), "against": against, "leads": leads(a), "short": short, "checked": True}
 
 
 def lost_said(lost: List[Dict[str, Any]], lang: str = "en") -> str:
@@ -254,7 +290,7 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
     read = lambda i: made[i](i) if i in made else store.signal(i)                                   # noqa: E731
     by = lambda c: [o for o in objs if o.get("cls") == c]                                           # noqa: E731
     ids = [f"{rid}/{n}" for n in store.get(rid).run.signals]
-    a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),
+    a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "truths": by("truth"), "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),
                                  "labels": store.labels, "own": own_limit(store, rid)}, read, ids)
     said = words(a, lang)
     if said:
