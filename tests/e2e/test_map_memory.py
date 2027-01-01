@@ -18,12 +18,20 @@ from test_features import env, open_example  # noqa: E402,F401
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 from measure_maps import HARDWARE_GL, PROBE  # noqa: E402
 
+# what is asked of the server and not answered yet (its long poll aside); `__svLate`: the answers an opening goes on from come so many ms later
+ASKED = """(() => { const f = window.fetch; window.__svAsked = 0; window.__svAskedAt = 0; window.__svLate = 0;
+  window.fetch = async (...a) => { const u = new URL(a[0] instanceof Request ? a[0].url : a[0], location.href).pathname; if (u === '/api/push/events') return f(...a);
+    window.__svAsked++;
+    try { if (window.__svLate && /^\\/api\\/(terrain\\/online|objects\\/drawn|sparks|data|outcomes|track_heights|runs\\/.+\\/(overview|line|moving))$/.test(u)) await new Promise((r) => setTimeout(r, window.__svLate)); return await f(...a); }
+    finally { window.__svAsked--; window.__svAskedAt = performance.now(); } }; })();"""
+
 DRAW_BUDGET_S = 90          # software WebGL on a busy CI machine; ~2-5 s here, 1-2 s with a graphics card
 
 
 def _page(env, gl_browser, full):
     ctx = gl_browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
     ctx.add_init_script(PROBE)
+    ctx.add_init_script(ASKED)
     if full:
         ctx.add_init_script(HARDWARE_GL)
     for f in ("autosave.json", "ui_settings.json"):
@@ -56,6 +64,12 @@ def _open_map(pg, ex):
     return time.time() - t0
 
 
+def _whole(pg):
+    """The opening came to its end: everything it asked for is answered and nothing more was asked for a second (one answer asks the next)."""
+    pg.wait_for_function("""() => { const s = window.__sv.state(); return s.busy === 0 && !s.starting && !document.querySelector('.job')
+      && window.__svAsked === 0 && performance.now() - window.__svAskedAt > 1000 && window.__svGlobe.widget.scene.globe.tilesLoaded; }""", timeout=DRAW_BUDGET_S * 1000, polling=200)
+
+
 def _heap_mb(cdp):
     cdp.send("HeapProfiler.collectGarbage")
     return next(m["value"] for m in cdp.send("Performance.getMetrics")["metrics"] if m["name"] == "JSHeapUsedSize") / 2**20
@@ -71,6 +85,10 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
     heaps = []
     # EX: two examples that open on a map - the CAN bus' drive (Help -> Examples) and the flight log's card
     for i, ex in enumerate(["canBus", "ardupilot", "canBus", "ardupilot", "canBus", "ardupilot"]):
+        # what the others are measured against is an example opened to its end: the ground alone stood first on a slow machine, the map was
+        # closed before the rest was ever drawn, and that rest (its programs' text, compiled code) came in a later opening as a rise of 9 MB.
+        # Forced here - the first two are answered late - and the rest are closed as soon as their ground stands
+        pg.evaluate("(ms) => { window.__svLate = ms; }", 6000 if i < 2 else 0)
         took = _open_map(pg, ex)
         assert took < DRAW_BUDGET_S
         on = pg.evaluate("window.__svProbe()")
@@ -79,6 +97,8 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         assert on["widgets"] == 1 and on["post"] <= (6 if full else 5), on
         if full and i == 0:
             assert pg.evaluate("window.__svGlobe.widget.scene.globe.enableLighting")   # the full mode really ran
+        if i < 2:
+            _whole(pg)
         _close_files(pg)
         heaps.append(_heap_mb(cdp))
         after = pg.evaluate("window.__svProbe()")

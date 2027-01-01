@@ -244,10 +244,13 @@ const TRACK = "SvTrack", tracked = new WeakSet<object>();
 export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash?: [number, number], over = false): import("cesium").Material {
   const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: dash ? 0 : HALO, thin: over ? 0 : 0.9,
     dash: new cz.Cartesian2(...(dash ?? [1, 0])) };
-  // (one type by name: without one Cesium keeps a new type for every line there ever was)
-  if (tracked.has(cz)) return cz.Material.fromType(TRACK, uniforms);
-  tracked.add(cz);
-  return new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
+  // (one type by name: without one Cesium keeps a new type for every line there ever was. It keeps the first material of a type for ever,
+  // and one that was drawn holds its map's whole context: the first is never drawn)
+  if (!tracked.has(cz)) { tracked.add(cz); nameTrack(cz, uniforms); }
+  return cz.Material.fromType(TRACK, uniforms);
+}
+function nameTrack(cz: C, uniforms: object) {
+  new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
     source: `
 in float v_polylineAngle;
 in float v_width;
