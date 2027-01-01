@@ -248,7 +248,7 @@ def test_the_automatic_report_of_a_general_recording(pg):
     text = S(pg, "s.ws.report.doc.text")      # RP-1: the verdict, the results, the observations, the states, the statistics, then the method
     assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[states | times]]") < text.index("[[overview | table]]") < text.index("[[method]]") and "[[chain" not in text
     assert text.rstrip().endswith("[[method]]")
-    preview_has(pg, "Failed:", "Pressure below 16 bar", "Evidence: ",
+    preview_has(pg, "Failed:", "Pressure below 16 bar", "goes up to 21 bar, above the limit of 16 bar",
                 "STEADY", "jumping")
     h = S(pg, "s.reportPreviewHtml")
     # RP-1: the evidence, where each requirement failed, the phase - not a plot per signal (the statistics are a table;

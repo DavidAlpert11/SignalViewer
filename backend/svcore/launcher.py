@@ -70,10 +70,9 @@ This file is the door: the code is in ``svcore/launch/``, in three parts that le
 """
 from __future__ import annotations
 
-import sys
-from types import FunctionType, ModuleType
-from typing import TYPE_CHECKING, Any, Dict, List
+from typing import TYPE_CHECKING
 
+from svcore.door import set_up
 from svcore.launch import aside, basics, calls, collected, matching, places, processes, reading, results, sending, trial
 
 if TYPE_CHECKING:
@@ -98,35 +97,4 @@ if TYPE_CHECKING:
     from svcore.launch.results import _round_lock  # noqa: F401
 
 
-def _own(part: ModuleType) -> Dict[str, ModuleType]:
-    """The names a part has of its own (not what it imports)."""
-    return {k: part for k, v in vars(part).items() if not k.startswith("__") and not isinstance(v, ModuleType) and k != "annotations"
-            and not (isinstance(v, (FunctionType, type)) and v.__module__ != part.__name__) and getattr(v, "__module__", None) != "typing"}
-
-
-_HOME = {k: p for part in (basics, places, calls, processes, reading, matching, aside, collected, results, trial, sending) for k, p in _own(part).items()}
-_WAS: Dict[str, List[Any]] = {}              # what a part had before something else was put there through the door
-
-
-class _Door(ModuleType):
-    def __getattr__(self, name: str) -> Any:
-        if name not in _HOME:
-            raise AttributeError(f"module {self.__name__!r} has no attribute {name!r}")
-        return getattr(_HOME[name], name)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name not in _HOME and not name.startswith("__"):
-            raise AttributeError(f"no part of the launcher has {name!r}: put here, it would change nothing")
-        if name not in _HOME:
-            return super().__setattr__(name, value)
-        _WAS.setdefault(name, []).append(getattr(_HOME[name], name))
-        setattr(_HOME[name], name, value)
-
-    def __delattr__(self, name: str) -> None:
-        """What was put here is taken back: the part has what it had before (pytest 9.2 undoes a patch this way, as the name is not in this module's own dict)."""
-        if not _WAS.get(name):
-            raise AttributeError(f"nothing was put at {name!r} here")
-        setattr(_HOME[name], name, _WAS[name].pop())
-
-
-sys.modules[__name__].__class__ = _Door
+set_up(__name__, (basics, places, calls, processes, reading, matching, aside, collected, results, trial, sending))

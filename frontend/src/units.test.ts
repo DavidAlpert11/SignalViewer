@@ -1,6 +1,6 @@
 // FI 12: a plot's scale / offset change the unit drawn on its axis - a known conversion gives its unit
 import { expect, test } from "vitest";
-import { canonUnit, conversionsFrom, nameShown, plotSignalUnit, scaledUnit } from "./units";
+import { canonUnit, conversionsFrom, nameDrawn, nameShown, plotSignalUnit, scaledUnit } from "./units";
 
 test("a scaled signal is drawn in its new unit", () => {
   expect(scaledUnit("kn", 1.852, 0)).toBe("km/h");
@@ -16,6 +16,9 @@ test("a label with its own unit is taken as it is", () => {
   const runs = [{ id: "a", signals: [{ id: "a/GPS.Spd [kn]", name: "GPS.Spd [kn]" }] }];
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1.852 })).toBe("km/h");
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1.852, label: "Speed [km/h]" })).toBe("km/h");
+  expect(nameDrawn(runs, { sig: "a/GPS.Spd [kn]", scale: 1.852 }, "GPS.Spd [kn]")).toBe("GPS.Spd [km/h]");
+  expect(nameDrawn(runs, { sig: "a/GPS.Spd [kn]", scale: 1 }, "GPS.Spd [kn]")).toBe("GPS.Spd [kn]");
+  expect(nameDrawn(runs, { sig: "a/GPS.Spd [kn]", scale: 3 }, "GPS.Spd [kn]")).toBe("GPS.Spd [kn]");
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1 })).toBe("kn");
 });
 

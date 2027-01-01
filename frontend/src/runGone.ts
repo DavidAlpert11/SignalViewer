@@ -22,7 +22,7 @@ export function forgetRuns(gone: string[]) {
   const of = (x: string | null | undefined) => !!x && ids.has(x.split("/")[0]);
   useApp.setState({
     quality: without(s.quality, ids), logs: without(s.logs, ids), findingMarks: without(s.findingMarks, ids),
-    chainOf: without(s.chainOf, ids), runModes: without(s.runModes, ids),
+    chainOf: without(s.chainOf, ids), checksOf: without(s.checksOf, ids), runModes: without(s.runModes, ids),
     newerOnDisk: without(s.newerOnDisk, ids), activity: without(s.activity, ids),
     condResults: Object.fromEntries(Object.entries(s.condResults).map(([c, r]) => [c, without(r, ids)])),
     stripSel: s.stripSel && ids.has(s.stripSel.rid) ? null : s.stripSel,
@@ -51,5 +51,5 @@ export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
   useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, whereElse: null, condEdit: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {},
     changeMarks: null, statsSplit: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
-    msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, chainOf: {}, runModes: {}, decimation: {}, hiddenRecs: [] });
+    msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, chainOf: {}, checksOf: {}, runModes: {}, decimation: {}, hiddenRecs: [] });
 }

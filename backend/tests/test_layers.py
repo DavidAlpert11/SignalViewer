@@ -250,6 +250,14 @@ def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
     assert "tests/test_units_one_table.py" in arch.touched("BASE")[0]
 
 
+def test_a_part_of_a_file_brings_what_the_file_s_name_brings():
+    """the tests say loop.X, whichever file of svcore/rounds/ has X"""
+    part, door = "backend/svcore/rounds/loop_goal.py", "backend/svcore/loop.py"
+    assert all(os.path.isfile(os.path.join(ROOT, d)) and os.path.isdir(os.path.join(ROOT, parts)) for parts, d in arch.DOORS.items())
+    assert arch.by_name(part) >= arch.by_name(door)
+    assert arch.nearness(["tests/test_loop.py", "tests/test_layers.py"], [part]) == {"tests/test_loop.py": 0, "tests/test_layers.py": 1}
+
+
 def test_a_file_of_the_screen_brings_the_backend_tests_that_read_it():
     assert "tests/test_units_one_table.py" in arch.naming(["frontend/src/units.ts"])
     assert arch.nearness(["tests/test_units_one_table.py"], ["frontend/src/units.ts"]) == {"tests/test_units_one_table.py": 0}
@@ -304,3 +312,32 @@ def test_a_changed_constant_brings_the_tests_of_what_reads_it(tmp_path, monkeypa
         assert of("LIMIT") is None, read_as_it_loads
     (tmp_path / "backend/svcore/a.py").write_text(files["backend/svcore/a.py"] + "\ndef new():\n    return LIMIT\n")
     assert of("LIMIT") is None                                                    # a reader no measured run knows
+
+
+def test_the_count_of_fixed_sleeps_only_falls(tmp_path, monkeypatch, capsys):
+    (tmp_path / "tests" / "e2e").mkdir(parents=True)
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (tmp_path / "tests" / "e2e" / "test_a.py").write_text(
+        "def test_a(pg):\n    pg.wait_for_timeout(500); time.sleep(.2)\n    pg.wait_for_timeout(wait)\n    time.sleep(2)\n")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(layers, "ROOT", str(tmp_path))
+    monkeypatch.setattr(layers, "load", lambda: {"backend": {}, "e2e": {}})
+    assert layers.sleeps() == 3                                                   # a wait of a length worked out is not one
+    monkeypatch.setattr(layers, "SLEEPS", 2)
+    assert layers.check() == 1 and "MORE FIXED SLEEPS  3" in capsys.readouterr().out
+    monkeypatch.setattr(layers, "SLEEPS", 4)
+    assert layers.check() == 0 and "set SLEEPS" in capsys.readouterr().out
+
+
+def test_a_part_behind_a_door_is_read_through_the_door_too(tmp_path, monkeypatch):
+    """loop.X in the app is the X of a part (svcore/door.py): its readers are followed, and what the door imports for mypy alone stops nothing"""
+    files = {"backend/svcore/rounds/loop_goal.py": "LOOK = 3\n\ndef near(x):\n    return x\n",
+             "backend/svcore/loop.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from svcore.rounds.loop_goal import *\n",
+             "backend/app/c.py": "from svcore import loop\n\ndef shown():\n    return loop.LOOK\n", "backend/tests/test_x.py": "def test_it():\n    pass\n"}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(arch, "ROOT", str(tmp_path))
+    tm = {"tests": ["test_shown.py"], "files": {"app/c.py": {"shown": [0]}}}
+    assert arch.readers("backend/svcore/rounds/loop_goal.py", {"LOOK"}, tm) == {"tests/test_shown.py"}

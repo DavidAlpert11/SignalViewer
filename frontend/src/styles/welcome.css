@@ -77,6 +77,9 @@
    .plot-empty lets the mouse through to the plot) */
 .plot-empty.plot-empty-start { pointer-events: auto; align-content: center; gap: var(--sp-2); }
 .plot-empty-start p { margin: 0; max-width: 34em; color: var(--muted); font-size: var(--fs-m); }
+/* LEAP C: what the recording's own requirements found, before anything else is offered */
+.empty-answer { display: grid; justify-items: center; gap: var(--sp-2); margin-bottom: var(--sp-6, 28px); }
+.plot-empty-start .empty-answer-said { max-width: 26em; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); text-wrap: balance; }
 .plot-empty-start .tpl-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1_5); }
 .plot-empty-start .tpl-chips-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-1_5); }
 .plot-empty-start .tpl-suggested { border-color: var(--ink-strong); color: var(--ink-strong); font-weight: 600; }

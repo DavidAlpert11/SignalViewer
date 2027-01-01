@@ -343,8 +343,10 @@ def test_the_verdicts_picture_is_of_the_steps_own_window_and_a_pass_has_no_red_m
         heads = page.split("<summary>")[1:]
         assert any('class="sec-st"><span class="stw"><span class="st st-error"' in h.split("</summary>")[0] for h in heads) is not passed
         if not passed:
-            final = next(v for k, v in extra.items() if "final value" in k)
-            assert final[1][0] == pytest.approx(10, abs=0.1) and (final[0][0], final[0][-1]) == (1.0, pytest.approx(3.99))
+            # (LEAP C: the picture is the one Checks draws - its own target and window, on the signal)
+            plot = next(x["plots"][0] for x in it if x.get("kind") == "plots" and x["plots"][0].get("answer"))
+            level, _over, peak = plot["answer"]["marks"][0]["parts"]
+            assert peak["from"] == pytest.approx(10, abs=0.1) and level["spans"][0][0] >= 1.0 and level["spans"][0][1] == pytest.approx(3.99) and plot["range"][1] <= 3.99
 
 
 def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):

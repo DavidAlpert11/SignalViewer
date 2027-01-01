@@ -51,6 +51,8 @@ export interface Plot {
   specN?: number;                  // spectrogram window (samples)
   specFmax?: number | null;        // spectrogram: highest frequency shown (null: all)
   caption?: string;                // shown under the plot in reports
+  /** LEAP C: the requirements that were not met, drawn on this plot's signal (their keys in the checks file's answers) */
+  answer?: string[];
   excludeFromReport?: boolean;
   xlim?: [number, number] | null;  // manual axis limits (V-07)
   ylim?: [number, number] | null;

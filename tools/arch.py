@@ -21,6 +21,7 @@ BASE = os.path.join(ROOT, "tools", "arch_baseline.json")
 TESTMAP = os.path.join(ROOT, "tools", "test_map.json")                  # made by tools/make_test_map.py
 MOST = 12                                                                # as make_test_map.py: at most so many test files a function
 LONG = 100                                                              # lines of a Python function
+DOORS = {"backend/svcore/rounds/": "backend/svcore/loop.py", "backend/svcore/launch/": "backend/svcore/launcher.py"}            # parts of a file that the tests know by the name of its door (loop.X)
 TS_IMPORT = re.compile(r'''^\s*(import|export)\s+(type\s+)?([^;"']*?\bfrom\s+)?["'](\.[^"']+)["']''', re.M)
 TS_LAZY = re.compile(r'''import\(\s*["'](\.[^"']+)["']\s*\)''')
 
@@ -232,6 +233,10 @@ def stem_of(f):
     return os.path.basename(os.path.dirname(f)) if f.endswith("__init__.py") else os.path.splitext(os.path.basename(f))[0]
 
 
+def door_of(f):
+    return next((door for parts, door in DOORS.items() if f.startswith(parts)), None)
+
+
 def test_files():
     return [t for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n")
             if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t))]
@@ -243,7 +248,7 @@ def named_after(t, stem):
 
 def nearness(tests, changed):
     """{test file: how close it is to the changed files} - 0: named after one of them or imports it, 1: says its name, 2: only passes through it"""
-    stems = {re.escape(stem_of(f)): stem_of(f) for f in changed if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
+    stems = {re.escape(stem_of(f)): stem_of(f) for f in [*changed, *filter(None, map(door_of, changed))] if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
     screen = [re.escape(os.path.basename(f)) for f in changed if f.startswith("frontend/src/")]
     out = dict.fromkeys(tests, 2)
     for t in tests:
@@ -319,20 +324,23 @@ def readers(f, names, tm):
             continue
         done.add((home, name))
         said.add(name)
-        stem = stem_of(home)
+        stems = {stem_of(x) for x in (home, door_of(home)) if x}                 # launcher.X is the X of a part of it
         for g, (source, tree) in mods.items():
-            if g != home and stem not in source:
+            if g != home and not any(x in source for x in stems):
                 continue
             local, aliases = {name} if g == home else set(), set()                # what g calls the name, and the module
+            typing = {m for n in tree.body if isinstance(n, ast.If) and "TYPE_CHECKING" in ast.dump(n.test) for x in n.body for m in ast.walk(x)}
             for n in ast.walk(tree):
+                if n in typing:                                                      # (what mypy alone reads runs nowhere)
+                    continue
                 if isinstance(n, ast.ImportFrom):
-                    if (n.module or "").split(".")[-1] == stem:
+                    if (n.module or "").split(".")[-1] in stems:
                         if any(a.name == "*" for a in n.names):
                             return None
                         local |= {a.asname or a.name for a in n.names if a.name == name}
-                    aliases |= {a.asname or a.name for a in n.names if a.name == stem}
+                    aliases |= {a.asname or a.name for a in n.names if a.name in stems}
                 elif isinstance(n, ast.Import):
-                    aliases |= {a.asname or a.name.split(".")[-1] for a in n.names if a.name.split(".")[-1] == stem}
+                    aliases |= {a.asname or a.name.split(".")[-1] for a in n.names if a.name.split(".")[-1] in stems}
             if any(isinstance(n, ast.Constant) and n.value == name for n in ast.walk(tree)) and (g == home or aliases):
                 return None                                                          # getattr(module, "NAME"), globals()["NAME"]
 
@@ -349,7 +357,7 @@ def readers(f, names, tm):
                     out |= set(known)
                     read_by_any = True
                     if len(known) >= MOST:                                           # the map kept the closest only: others run it too
-                        cut.add(stem_of(g))
+                        cut.add(stem_of(door_of(g) or g))                            # (no test says a part's name: they say loop.X)
             loading = list(tree.body)                                                # what runs as the file loads: the module's and the classes' own lines
             while loading:
                 n = loading.pop()
@@ -371,7 +379,7 @@ def readers(f, names, tm):
         word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in words) or "$^")
         return {t[8:] for t in test_files() if word.search(read(t)) or any(named_after(t, x) for x in named)}
     # for a list that was cut, the tests that say the reader's module - of those the file's own name would have brought, never more
-    return {f"tests/{tm['tests'][t]}" for t in out} | saying(said, {stem_of(f)}) | (saying(cut, cut) & by_name(f) if cut else set())
+    return {f"tests/{tm['tests'][t]}" for t in out} | saying(said, {stem_of(x) for x in (f, door_of(f)) if x}) | (saying(cut, cut) & by_name(f) if cut else set())
 
 
 def by_name(f):
@@ -383,7 +391,7 @@ def by_name(f):
     tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
     near = {g for g in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n") if g.endswith(".py") and "/tests/" not in g and g != f
             and os.path.exists(os.path.join(ROOT, g)) and re.search(rf"^\s*(from|import)\b.*\b{re.escape(stem)}\b", read(g), re.M)}
-    return out | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
+    return out | (by_name(door_of(f)) if door_of(f) else set()) | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
 
 
 def naming(changed):

@@ -17,7 +17,9 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 
+from app.run_line import changed
 from app.reportparts_base import Part, table
+from app.on_the_line import DRAWN
 from svcore import verdicts as vd
 
 W: Dict[str, Dict[str, Any]] = {
@@ -453,7 +455,11 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     if "method" in p.doc_parts:                  # small, over everything: a machine wrote this and nobody read it yet; what it is about
         p.say((ANSWER if p.foldable else "") + _identity(p, rids, j, "what") if p.among else "%s · %s" % (w["id_stamp"], _identity(p, rids, j, "what")))
     if s["state"] == "findings_only":
-        head = "%s - %s" % (w["state"]["findings_only"], w["state_obs" if any(d["items"] for d in out.values()) else "state_obs_none"])
+        some = any(d["items"] for d in out.values())
+        # a level that changed and stayed: said, never "nothing" over it (as the line over the recording)
+        moved = [] if some else [(p.store.get(r).name, x) for r in rids for x in [changed(p.store, r, p.lang)] if x]
+        said_ = " ".join(("\u2068%s\u2069" % f + ": " if len(rids) > 1 else "") + x for f, x in moved[:3]) + (" …" if len(moved) > 3 else "")
+        head = "%s - %s" % (w["state"]["findings_only"], w["state_obs"] if some else said_ or w["state_obs_none"])
     p.say(head)
     if s["state"] != "findings_only":
         p.say(_counts(w, s) + (w["cells"] if per_run else ""))
@@ -610,7 +616,7 @@ def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict
                 first = sorted(d["items"][:3], key=lambda x: (x["t0"] is None, x["t0"] or 0.0))
                 said.append(w["each_dep"].format(n=n, list="; ".join(short_of({**x, "with": []}, p.lang) for x in first) + (" …" if n > 3 else "")))
         elif not mine:
-            said.append(w["each_none"])
+            said.append(changed(p.store, r, p.lang) or w["each_none"])
         nav = nav_line(p, d) or (unchecked("", d["navSaid"], p.lang) + "." if d["navSaid"] and not d["navSaid"]["checked"] else "")
         mark = "✖" if bad else "⚠" if n else "✔" if not mine or all(x["verdict"] == vd.PASS for x in mine) else "◐"
         go = " [%s](#%s)" % (p.S["sum_go"], heading_id(name)) if p.foldable else ""
@@ -760,7 +766,7 @@ _LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself
 def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
     """B6: one evidence plot on page 1 - the worst failed criterion at its moment with its limit drawn; with no criterion
     failed, the worst observation outside (the first event's); the same size and style in every report and language."""
-    from app.reportparts import _label, _sig, sig_line
+    from app.reportparts import _label, _on_the_line, _sig, _verdicts, sig_line
     w = _w(p)
     rid_of = {p.store.get(r).name: r for r in rids}
     cands = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL and r["signal"] and r["at"] is not None]
@@ -774,6 +780,12 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
         sig = r["signal"].split(",")[0]
         if not rid or sig not in p.store.get(rid).run.signals:
             continue
+        if r["basis"] == "requirement" and r["kind"] in DRAWN:      # LEAP C: drawn as Checks draws it, the same headline
+            of = [(rid, x) for _rid, res in _verdicts(p.store, [rid], p.lang)[1] for x in res]
+            one = next((x for _, x in of if x.get("_picture") and x.get("signal") == sig and str(x["name"]).replace("m/s/s", "m/s²") == r["name"]), None)
+            if one:
+                _on_the_line(p, rid, one["_picture"], [q for q in of if q[1].get("_picture") is one["_picture"]], len(rids) > 1)
+                return
         sid = "%s/%s" % (rid, sig)
         t, _y = _sig(p.store, sid)
         if not len(t):

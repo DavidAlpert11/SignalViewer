@@ -216,7 +216,7 @@ export interface RunOverview { phaseSignal: string | null; phases: { a: number; 
   flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min";
     /** it lasts to the recording's end; the samples of a pattern that repeats; the event it is part of (several signals at one moment) */ end?: boolean; period?: number; event?: number }[];
   /** NC-3: what it holds that is no fault: a level that changed and stayed, one quantity in two units */
-  notes?: { kind: "level" | "units"; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
+  notes?: { kind: "level" | "units" | "between"; /** a change that took its time: when it was there */ until?: number; /** ... and its beginning is not known to the second */ about?: boolean; /** between: how often it changed */ times?: number; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;
@@ -1268,12 +1268,26 @@ export interface ThresholdsInfo {
 export interface ChecksFileResult { name: string; status: "pass" | "fail" | "error" | "skipped" | "waived"; lo?: number | null; hi?: number | null;
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;
   /** CC11: a requirement of another kind (settle, overshoot, rise, sserror, rate, track, order) - its measured value */
-  kind?: string; value?: number | null; limit?: number }
+  kind?: string; value?: number | null; limit?: number;
+  /** what was measured and what was asked, in a few words of the app's language ("": the file's name for it says it all) */
+  said?: string }
 /** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
 export type BesideKind = "checks" | "site" | "model";
 export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
 export interface BesidePut { file?: string; files?: string[]; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
-export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
+/** A mark's parts, in the check's own values (backend app/on_the_line.py says what each is) */
+export type AnswerPart =
+  | { type: "level"; y: number; spans: [number, number][]; text: string }
+  | { type: "over"; y: number; side: number; spans: [number, number][] }
+  | { type: "corridor"; abs: number; pct: number; tol: number; lo: number; hi: number; a: number; b: number; text: string }
+  | { type: "apart"; spans: [number, number][] }
+  | { type: "peak"; t: number; y: number; from: number; text: string }
+  | { type: "band"; lo: number; hi: number; a: number; b: number; text: string }
+  | { type: "span"; a: number; b: number; tick: number; text: string; tickText: string };
+/** A checks file's results as they are drawn on their signals, what was not met first: at most two marks each (`checks`: their places in `results`) */
+export interface AnswerPage { keys: string[]; checks: number[]; met: boolean; signal: string; ref: string | null; scale: number; offset: number; /** the one it was judged in, where it is not the signal's own */ unit?: string | null; view: [number, number];
+  head: string; sub: string; marks: { key: string; kind: string; ok: boolean; parts: AnswerPart[] }[] }
+export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[]; answers?: AnswerPage[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
 /** A1: how a spectrum's samples were put on an even time grid (gaps and NaN are bridged in time). */

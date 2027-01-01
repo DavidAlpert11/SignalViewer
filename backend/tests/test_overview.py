@@ -61,8 +61,26 @@ def test_demo_runs():
     light = st.open_file(os.path.join(DEMO, "light_payload.csv")).id
     h, li = st.overview(heavy), st.overview(light)
     assert [p["label"] for p in h["phases"]] == ["TAKEOFF", "AUTO", "LOITER", "LAND"]
-    assert [(f["kind"], f["signal"]) for f in h["flags"]] == [("saturated", "Motor3")] * 3
-    assert li["flags"] == []
+    assert [(f["signal"]) for f in h["flags"] if f["kind"] == "saturated"] == ["Motor3"] * 3
+    # the three disturbances the demo has, in the motors, the roll, the vibration and the battery too - and nothing else
+    for f in h["flags"] + li["flags"]:
+        assert f["kind"] in ("saturated", "dip") and any(a - 0.5 <= f["a"] and f["b"] <= a + 1.5 for a in (38.3, 63.3, 91.3)), f
+    assert not any(f["kind"] == "saturated" for f in li["flags"])
+    # each of the three, in every signal that shook, and said as three - not only that nothing else is there
+    for got, names in ((h, ["Motor1", "Motor3", "Roll", "Vibe_Z", "Wind"]), (li, ["Motor1", "Motor3", "Vibe_Z"])):
+        for at in (38.3, 63.3, 91.3):
+            here = [f for f in got["flags"] if f["kind"] == "dip" and abs(f["a"] - at) < 0.5]
+            assert {f["signal"] for f in here} >= set(names) and all(f["times"] == 3 for f in here), (at, here)
+
+
+def test_no_signal_takes_the_room_of_the_others():
+    """A command that pulses many ways filled the thirty flags; the sensors' own were not among them."""
+    r, t = np.random.default_rng(4), np.arange(0, 600, 0.05)
+    y = 0.01 * r.standard_normal(len(t))
+    for k in range(14):                                 # each of a size of its own: fourteen things, not one that came fourteen times
+        y[600 + 800 * k:600 + 800 * k + 2] += 1.8 ** k
+    fl = scan("cmd", t, y, False)
+    assert len(fl) == 5 and max(abs(f["value"]) for f in fl) > 1.8 ** 12
 
 
 def test_rows_of_state_signals():

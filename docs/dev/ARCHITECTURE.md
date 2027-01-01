@@ -30,6 +30,27 @@ frontend/src/sweeps/, components/sweeps/   the Sweeps area, with a store of its 
 An arrow goes down only. `svcore` never imports `app` (measured: 0). What takes a decision is in `svcore` once, and the screen, the report,
 the CLI and the agents read that one answer - a number that two of them work out is a contradiction waiting for a reader.
 
+### A large file behind its old name
+
+Two files of the study engine are doors (`svcore/door.py`): `launcher.X` is X of a file in `svcore/launch/`, `loop.X` of a file in `svcore/rounds/`, and the door's own text
+says which part has what. The caller and the tests go through the door; who changes it opens one part. Between the parts of `loop`, in this order, a part knows only those before it:
+
+```
+loop_state     who runs, the stop that was asked, the line in the list of what runs - the only home of what the rounds remember while they run
+loop_start     round 1, a round of given sets
+loop_goal      the goal, the best, the point of a round; does a round still run (`busy`, `settle`, `_hear_manager`: these three call each other)
+loop_propose   what runs next and why
+loop_watch     a round in another process or on another computer; refused, taken back
+loop_run       one round from the proposal to its results
+loop_points    has the best changed
+loop_shown     what the page asks for every second
+loop_until     round after round until something ends them; the manager process
+loop_table     the next round as a table; one run tried, runs sent again
+```
+
+A part writes `loop_state._STOP` and never `from svcore.rounds.loop_state import _STOP`: a copied name does not hear what was put at `loop._STOP` (`tests/test_door.py` holds to it).
+A new function goes into the part that calls it, or the lowest that needs it; one that the app or the command line calls also gets its name in the list in `loop.py` (mypy says so).
+
 ## Adding a thing: the shortest way
 
 - **An operation on signals:** one file in `svcore/operations/` with its `CARD`, and its test (below). Nothing else: Create, the menus, Ctrl+K, the CLI and *Make also for* find it.
@@ -91,5 +112,5 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 
 ## Where it is still heavy (the next cuts)
 
-`svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `api.ts` 1,390; 1,668 imports inside functions
+`svcore/chain.py` 3,250, `api.ts` 1,460; 1,660 imports inside functions
 (a few for the start-up time, most out of habit). Cut when a task passes there: the part that task needs, never a rewrite for its own sake.

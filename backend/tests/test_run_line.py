@@ -1,11 +1,13 @@
 """WA-8: the one line over any recording, made by itself - and it must not cry over noise."""
 import os
+import re
 import sys
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from app.departures import front  # noqa: E402
 from app.run_line import line  # noqa: E402
 from app.store import Store  # noqa: E402
 from svcore import overview as ov  # noqa: E402
@@ -57,6 +59,9 @@ def test_the_line_says_what_when_and_in_which_mode_and_what_was_looked_at(tmp_pa
     assert a["short"] == a["head"].split(", in ")[0] + ", in \u2068STEADY\u2069"          # one short line: the finding alone, no full stop
     assert (a["signal"], a["n"]) == ("p_out", 1) and a["t0"] == pytest.approx(70, abs=0.05)
     assert a["lead"].startswith("Looked at 2 of 2 signals") and "Not looked for" in a["lead"]
+    # what is skipped is said (finding 6 of the reading of 2026-12-31): the ends, a state, one that holds, one away too long
+    for lang, words in (("en", ("first or last 5 %", "a few whole numbers", "often repeats its value", "over a fifth")), ("he", ("5% הראשונים או האחרונים", "מספרים שלמים", "על אותו ערך", "מחמישית"))):
+        assert all(x in line(s, rid, lang)["looked"] for x in words)
     assert a["brief"] == "" and a["looked"] == a["lead"]              # the screen's line: what was looked at only when nothing else is said
     assert "עבר מ" in line(s, rid, "he")["head"]
 
@@ -73,6 +78,47 @@ def test_a_commands_own_pulse_is_what_was_asked_for(tmp_path):
     cmd = np.where((T > 50) & (T < 51.5), 10.0, 0.0) + r.normal(0, 0.01, T.size)
     s, rid = _write(tmp_path, {"time": T, "roll_cmd": cmd, "roll": cmd + r.normal(0, 0.05, T.size), "z": r.normal(0, 1, T.size)})
     assert line(s, rid)["signal"] != "roll_cmd"
+
+
+@pytest.mark.parametrize("took", [0, 60, 1500])
+def test_the_line_opens_with_a_change_of_level_never_with_nothing(tmp_path, took):
+    """A coolant that went from 8 to 3.1 and stayed: "Nothing stands out. It also holds: ..." - and a loss of 25 minutes was in no line."""
+    r, t = np.random.default_rng(4), np.arange(0, 30000, 5.0)
+    s, rid = _write(tmp_path, {"time": t, "coolant": 8 + r.normal(0, 0.05, t.size) - 4.9 * np.clip((t - 18600) / max(took, 1), 0, 1), "x": r.normal(0, 1, t.size)})
+    for lang, open_, stay, none in (("en", "coolant went from 8 to 3.", "stayed there.", "Nothing stands out"), ("he", "coolant עבר מ־8 ל־3.", "ונשאר שם.", "שום דבר לא בולט")):
+        a = {k: v.replace("\u2068", "").replace("\u2069", "") if isinstance(v, str) else v for k, v in line(s, rid, lang).items()}
+        assert a["head"].startswith(open_) and a["head"].endswith(stay) and none not in a["head"] + a["lead"] and a["short"] + "." == a["head"] and a["n"] == 0, a
+        assert 18000 <= a["t0"] <= 18750 and a["signal"] == "coolant"
+        assert front(s, rid, lang)["none"].replace("\u2068", "").startswith("coolant")
+    if took == 1500:
+        a, b = (float(x) for x in re.search(r"between (?:about )?(\d+) s and (\d+) s", line(s, rid)["head"]).groups())
+        assert abs(a - 18600) <= 150 and abs(b - 20100) <= 150         # a two-hundredth of the recording
+
+
+def test_the_loss_leads_and_what_heated_after_it_is_never_before_it(tmp_path):
+    from app.reportparts import expand_all
+    r, t = np.random.default_rng(6), np.arange(0, 30000, 5.0)
+    after = np.maximum(t - 18600, 0)
+    for delay, want in ((0, "and bearing with it"), (1500, "It also holds: bearing went from 62.")):
+        bearing = 62 + 3 * np.sin(2 * np.pi * t / 3600) + r.normal(0, 0.3, t.size) + 48 * (1 - np.exp(-np.maximum(after - delay, 0) / 1800))
+        s, rid = _write(tmp_path, {"time": t, "coolant": 8 + r.normal(0, 0.05, t.size) - 4.9 * (t >= 18600), "bearing": bearing, "x": r.normal(0, 1, t.size)}, "c%d.csv" % delay)
+        a = line(s, rid)
+        said = (a["head"] + " " + a["brief"]).replace("\u2068", "").replace("\u2069", "")
+        assert said.startswith("coolant went from 8 to 3.1 at 18600 s and stayed there") and want in said, said
+        if delay:
+            assert 20000 <= float(re.search(r"between about (\d+) s", said).group(1)) <= 20400, said
+        # the report opens as the line does
+        for lang, none in (("en", "nothing stands out"), ("he", "שום דבר לא בולט")):
+            md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "bottomline", "arg": "", "opts": [], "runs": [rid]}], lang)
+            assert none not in md.lower() and "coolant" in md[:300], md[:500]
+
+
+def test_a_machine_that_works_at_two_levels_is_a_note_not_what_stands_out(tmp_path):
+    r = np.random.default_rng(5)
+    y = 5 + r.normal(0, 0.1, T.size) + 4 * (((T > 25) & (T < 45)) | (T > 70))
+    s, rid = _write(tmp_path, {"time": T, "flow": y, "x": r.normal(0, 1, T.size)})
+    a = line(s, rid)
+    assert a["n"] == 0 and "goes between" in a["brief"] and "3 changes" in a["brief"], a["brief"]
 
 
 def test_a_persons_pump_file_is_read_whole(tmp_path):
@@ -93,7 +139,7 @@ def test_a_persons_pump_file_is_read_whole(tmp_path):
         cols[name] = [unit] + ["%.3f" % v for v in y]
     s, rid = _write(tmp_path, cols)
     a = {k: (v.replace("\u2068", "").replace("\u2069", "") if isinstance(v, str) else v) for k, v in line(s, rid).items()}
-    assert a["short"].startswith("Pressure went from 6.") and a["short"].endswith("for 6 s and came back, at 09:31:29, and Flow with it") and a["n"] == 2, a["short"]
+    assert a["short"].startswith("Pressure went from 6.") and a["short"].endswith("for 6 s and came back, at 09:31:29.5, and Flow with it") and a["n"] == 2, a["short"]
     assert "Also: Vibration held 0.821 g and never moved again, from 09:36:40 to the end of the recording (500 s)" in a["brief"], a["brief"]
     assert "Speed went from 1450 to 1750 rpm at 09:30:00 and stayed there" in a["brief"]
     assert "Temp in (C) and Temp out (F) are one quantity in two units" in a["brief"]

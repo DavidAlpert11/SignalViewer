@@ -89,8 +89,10 @@ def test_the_checks_file_beside_a_recording_gives_the_verdict(pg):
     sec = panel.locator("[data-checks-file='pump.checks.json']")
     assert sec.locator(".card.bad[data-check='Temp below 85']").count() == 1
     assert sec.locator(".card.ok[data-status=pass]").count() == 1
-    sec.locator(".card.bad .pchange.span").click()                                # to the worst moment
-    pg.wait_for_function("Math.abs(window.__sv.state().cursor.t1 - 559.74) < 0.5")
+    sec.locator(".card.bad .chk-show").click()                                    # to the worst moment, the limit and the part beyond it on the signal (LEAP C)
+    pg.wait_for_selector("canvas[data-answer]", state="attached")
+    a, b = S(pg, "s.ws.tabs.find((x) => x.id === s.ws.activeTab).plots[0].xlim")
+    assert a < 559.74 < b and "above the limit of 85" in pg.locator(".answer-bar h2").inner_text()
 
 
 def test_checks_as_a_page_and_back_beside_the_plots(pg):
@@ -204,11 +206,15 @@ def test_no_limits_line_opens_the_inspector_on_a_plotted_signal(pg, lang):
     signal of the file; there is no second limits control in Checks."""
     if lang == "he":
         set_language(pg, "he")
-    # the servo's recording opened as a file (EX: the example's own layout draws a limit - the line is for a file
-    # that has none), one of its signals plotted, Checks beside it
+    # the servo's recording opened as a file with no checks file beside it (with one, the line is not there: LEAP C), one of its signals
+    # plotted, Checks beside it
+    import shutil
     from test_features import goto_folder
+    alone = os.path.join(pg.env["data"], "servo_alone")
+    os.makedirs(alone, exist_ok=True)
+    shutil.copy(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "simulation", "servo_step.mat"), alone)
     pg.keyboard.press("Control+o")
-    goto_folder(pg, os.path.join(os.path.dirname(__file__), "..", "..", "examples", "simulation"))
+    goto_folder(pg, alone)
     pg.locator(".dialog .dialog-body .fs-row", has_text="servo_step.mat").first.click()
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__sv.state().runs.length === 1", timeout=30000)
