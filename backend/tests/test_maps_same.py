@@ -1,5 +1,6 @@
 """ARCH-2: the routes of the map's objects and of the map answer with declared types exactly what they answered without them
-(maps_recorder.py wrote it down from 1.64): the words, the numbers, whole numbers whole, what is absent absent."""
+(maps_recorder.py wrote it down from 1.64): the words, the numbers, whole numbers whole, what is absent absent.
+Written anew since, on purpose: the height profile of named.csv (2027-01-01) - its height is in centimetres (`gps.alt_cm`), and 100 m was read as 10 km."""
 import json
 import os
 import re

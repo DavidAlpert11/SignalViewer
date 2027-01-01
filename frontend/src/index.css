@@ -108,7 +108,6 @@
 :root {
   --fs-2xs: 0.847rem; --fs-xs: 0.847rem; --fs-s: 0.847rem; --fs-sm: 0.885rem; --fs-m: 0.923rem;
   --fs-ml: 0.962rem; --fs-base: 1rem; --fs-l: 1.077rem; --fs-xl: 1.154rem;
-  --err-lo: #2da44e; --err-mid: #f2a93b; --err-hi: #e5534b;   /* P9: the error surface's scale (both themes) */
   --r-xs: 2px; --r-s: 4px; --r-m: 6px; --r-l: 8px; --r-xl: 12px; --r-round: 999px;
   --sp-0_5: 2px; --sp-1: 4px; --sp-1_5: 6px; --sp-2: 8px; --sp-2_5: 10px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
   --fs-3xs: 0.847rem; --fs-2xl: 1.25rem; --fs-3xl: 1.385rem; --fs-4xl: 1.692rem;

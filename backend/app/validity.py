@@ -8,6 +8,8 @@ from typing import Dict, Optional
 
 import numpy as np
 
+from app.objecttrack import altitude
+
 _CACHE: "OrderedDict[tuple, Optional[Dict]]" = OrderedDict()
 
 
@@ -57,7 +59,7 @@ def _above_ground(store, rid: str) -> float:
         t, la = (np.asarray(v, float) for v in store.signal(p["lat"]["id"]))
         on = []
         for k_ in ("lon", "alt"):
-            x, y = (np.asarray(v, float) for v in store.signal(p[k_]["id"]))
+            x, y = (np.asarray(v, float) for v in (altitude(store, p[k_]["id"])[:2] if k_ == "alt" else store.signal(p[k_]["id"])))
             on.append(np.interp(t, x[np.isfinite(y)], y[np.isfinite(y)]) if np.isfinite(y).any() else np.full(len(t), np.nan))
         lo, al = on
         ok = np.isfinite(la) & np.isfinite(lo) & np.isfinite(al)
@@ -82,7 +84,7 @@ def _airborne(store, rid: str) -> Optional[Dict]:
         alt_id = (c.get("picks") or {}).get("alt", {}).get("id")
         if not alt_id or c.get("pos") != "lla":
             continue
-        t, alt = store.signal(alt_id)
+        t, alt, _known = altitude(store, alt_id)
         t, alt = np.asarray(t, float), np.asarray(alt, float)
         ok = np.isfinite(alt)
         if ok.sum() < 20:

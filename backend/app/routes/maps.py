@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from fastapi.responses import Response
 
 from app.common import ABSENT, fail
+from app.objecttrack import altitude
 
 router = APIRouter()
 
@@ -347,7 +348,7 @@ async def height_profile(req: ProfileBody):
         _, lo = store.signal(req.lon)
         alt = None
         if req.alt:
-            ta, aa = store.signal(req.alt)
+            ta, aa, _known = altitude(store, req.alt)
             alt = align_to(np.asarray(t, dtype=np.float64), np.asarray(ta, dtype=np.float64), aa, "linear")
     except KeyError as e:
         fail(404, f"Signal not found: {e.args[0] if e.args else ''} (its file was closed?)")
@@ -392,7 +393,10 @@ async def vectors(req: VectorsBody):
             ts, ys = store.signal(sid)
             return align_to(t, np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64), "linear")
         vn, ve = on(req.vn), on(req.ve)
-        alt = on(req.alt) if req.alt else None
+        alt = None
+        if req.alt:
+            ta, aa, _known = altitude(store, req.alt)
+            alt = align_to(t, np.asarray(ta, dtype=np.float64), np.asarray(aa, dtype=np.float64), "linear")
     except KeyError as e:
         fail(404, f"Signal not found: {e.args[0] if e.args else ''} (its file was closed?)")
     try:

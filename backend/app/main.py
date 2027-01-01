@@ -33,6 +33,7 @@ from app.routes import (
     export,
     files,
     fs,
+    heights,
     jobs,
     live,
     maps,
@@ -216,6 +217,7 @@ app.include_router(messages.router)      # MSG3
 app.include_router(compare.router)
 app.include_router(divergence.router)    # IV5
 app.include_router(export.router)
+app.include_router(heights.router)    # M1
 app.include_router(maps.router)
 app.include_router(mesh.router)
 app.include_router(pyops.router)

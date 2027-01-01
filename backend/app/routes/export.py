@@ -642,7 +642,7 @@ def said_title(title: str, objs: List[dict]) -> str:
     return f"{title or 'Recording'} - place not known, drawn from 0, 0" if any(o.get("placeless") for o in objs) else title
 
 
-def acmi_objects(objects: List[dict], st=None) -> list:
+def acmi_objects(objects: List[dict], st=None, points: int = 10_000_000) -> list:
     """N8: each map object's position and attitude, as the 3D view draws it: altitude above sea level
     by its reference (above the take-off point / the ground: plus the bundled elevation; none: on the
     ground), angles in degrees (the object's own unit if set, else the one found)."""
@@ -654,7 +654,7 @@ def acmi_objects(objects: List[dict], st=None) -> list:
     for o in objects:
         req = ObjectTrackRequest(lat=o["lat"], lon=o["lon"], alt=o.get("alt"), yaw=o.get("yaw"), pitch=o.get("pitch"),
                                  roll=o.get("roll"), qw=o.get("qw"), qx=o.get("qx"), qy=o.get("qy"), qz=o.get("qz"),
-                                 points=10_000_000, attitude=o.get("attitude"), minSpeed=float(o.get("minSpeed") or 1.0), angleUnit=o.get("angleUnit"))
+                                 points=points, attitude=o.get("attitude"), minSpeed=float(o.get("minSpeed") or 1.0), angleUnit=o.get("angleUnit"))
         tr = track_of(st if st is not None else store, req)
         t, lat, lon = _decode(tr["t"], np.float64), _decode(tr["lat"], np.float64), _decode(tr["lon"], np.float64)
         ground = _decode(tr.get("ground"), np.float32)
@@ -691,7 +691,7 @@ def acmi_objects(objects: List[dict], st=None) -> list:
             ang = {k: (v if v is not None else np.zeros(len(t))) for k, v in ang.items()}   # roll unknown: level
         out.append({"name": o.get("name") or "Object", "kind": kind, "color": o.get("color", ""), "t": t, "lat": lat,
                     "lon": lon, "alt": alt, "roll": ang["roll"], "pitch": ang["pitch"], "yaw": ang["yaw"],
-                    "group": o.get("cls") or "", "note": note, "placeless": placeless})
+                    "group": o.get("cls") or "", "altKnown": tr.get("altKnown", True), "note": note, "placeless": placeless})
     return out
 
 

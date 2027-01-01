@@ -22,9 +22,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "basemap_data")
-MAX_ZOOM = 14
-DEEP_ZOOM = 18          # A4: a map exported in a report is drawn this deep - the data is no finer than at 14, but a
-                        # 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
+DEEP_ZOOM = 18          # the drawing goes this deep, in a report (A4) and in the app (M2: a new session opens on it) - the data is no finer than
+                        # at 14, but a 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
 LAND_ZOOM = 20
 STYLES = ("offline_topo", "offline_topo_dark", "offline_land", "offline_land_dark")      # land: app/natural.py
 REGION = (27.5, 31.5, 35.5, 39.0)                 # the built-in pack (Israel and around): s, w, n, e
@@ -39,8 +38,8 @@ _pack_boxes: List[Tuple[float, float, float, float]] = []      # where detailed 
 
 
 def top_zoom(style: str) -> int:
-    """The closest zoom the app asks a style for: the landscape's fields and trees are drawn, so they go on past the data."""
-    return LAND_ZOOM if style.startswith("offline_land") else MAX_ZOOM
+    """The closest zoom a style is drawn at: past the data's own detail its lines stay sharp, and the landscape's fields go on."""
+    return LAND_ZOOM if style.startswith("offline_land") else DEEP_ZOOM
 
 
 def available() -> bool:
@@ -283,7 +282,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # tokens: dark --bg #0e131a / --panel #141b24, light --bg #eef1f5 / --panel #fbfcfd), the relief in low
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
-LOOK = "m5"
+LOOK = "m6"
 LOOK_LAND = "t4"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
@@ -291,13 +290,14 @@ _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 
 _STOPS_DARK = [(-500, (24, 33, 32)), (0, (27, 37, 35)), (300, (34, 42, 38)), (800, (42, 46, 41)),
                (1500, (50, 50, 46)), (2500, (60, 60, 62)), (4500, (88, 90, 96)), (6500, (118, 122, 128))]
 _WATER = {False: (192, 212, 230), True: (17, 30, 43)}
+# The background never beats the data: a line has no hue a track, an error or a finding may have, and is near the ground's own brightness. A highway is
+# told by being a little wider (_ROAD_WIDE), not by a colour.
 _ROADS = {   # class: (fill, casing) - 1 motorway / trunk, 2 primary, 3 secondary / tertiary, 4 the rest
-    False: {1: ((230, 146, 92), (176, 104, 62)), 2: ((240, 208, 136), (180, 150, 92)),
-            3: ((255, 255, 255), (178, 184, 192)), 4: ((255, 255, 255), (196, 202, 208))},
-    True: {1: ((178, 124, 86), (10, 14, 20)), 2: ((146, 132, 98), (10, 14, 20)),
-           3: ((98, 106, 118), (12, 16, 22)), 4: ((82, 88, 100), (12, 16, 22))},
+    False: {1: ((246, 246, 241), (196, 200, 194)), 2: ((245, 245, 240), (202, 206, 200)), 3: ((241, 243, 237), None), 4: ((239, 241, 235), None)},
+    True: {1: ((66, 74, 74), (20, 27, 27)), 2: ((60, 68, 68), (20, 27, 27)), 3: ((54, 62, 62), None), 4: ((50, 58, 58), None)},
 }
-_RUNWAY = {False: (120, 124, 132), True: (128, 132, 140)}
+_ROAD_WIDE = {1: 2.6, 2: 2.0, 3: 1.5, 4: 1.2}        # of 256 pixels to a tile, from zoom 13 on: from near it stays a line
+_RUNWAY = {False: (190, 195, 192), True: (64, 72, 73)}
 
 
 def _tint(H: np.ndarray, stops) -> np.ndarray:
@@ -633,14 +633,13 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False, size: in
     for cls in (4, 3, 2, 1):                                     # main roads on top
         if z < min_zoom[cls]:
             continue
-        # M5: wider as the map comes closer (a street at zoom 14 reads as a street, not a hairline)
-        w = k * {1: 1.6, 2: 1.3, 3: 1.0, 4: 0.8}[cls] * (1 + max(0, z - 9) * 0.35 + max(0, z - 12) * 0.45)
+        w = k * _ROAD_WIDE[cls] * min(1.0, 0.6 + max(0, z - 9) * 0.1)
         cas = pal[cls][1] if z >= 9 else None
         lines([it for it in osm_roads if it[1] == cls], pal[cls][0], w, cas)
         if cls <= 2:
             lines([it for it in ne_roads if it[1] == cls], pal[cls][0], w, cas)
     if z >= 10:
-        lines(_visible("osm_runways", b, pad), _RUNWAY[dark], k * (2 + (z - 10) * 2.2))
+        lines(_visible("osm_runways", b, pad), _RUNWAY[dark], k * min(4.0, 2 + (z - 10) * 0.5))
 
     if size != S:
         img = img.resize((size, size), Image.Resampling.LANCZOS)

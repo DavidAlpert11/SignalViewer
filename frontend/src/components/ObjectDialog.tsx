@@ -533,7 +533,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
                 <option value="auto">{guess && !quat ? `${t("objUnitAuto")} - ${t(guess.unit === "deg" ? "objUnitDeg" : "objUnitRad")} (${t(("objUnitWhy_" + guess.why) as TKey)})` : t("objUnitAuto")}</option><option value="deg">{t("objUnitDeg")}</option><option value="rad">{t("objUnitRad")}</option>
               </select></label>
             {o.alt && <label><span>{t("objAltRef")}</span>
-              <select value={o.altRef ?? "msl"} onChange={(e) => setO({ ...o, altRef: e.target.value as MapObject["altRef"] })}>
+              <select value={o.altRef ?? "msl"} onChange={(e) => setO({ ...o, altRef: e.target.value as MapObject["altRef"], altGuess: undefined })}>
                 <option value="msl">{t("objAltMsl")}</option><option value="home">{t("objAltHome")}</option><option value="agl">{t("objAltAgl")}</option>
               </select></label>}
             {groundStep !== null && <p className="hint obj-alt-coarse" role="note">{t("objAltCoarse", { d: stepWords(groundStep) })}</p>}

@@ -5,7 +5,8 @@ import type { MapObject } from "./store/model";
 import { fitRange, heightAt, type Track3 } from "./components/globe3dParts";
 import { groundDistance } from "./mapObjects";
 
-export interface ReliefLine { kind: "ground" | "drop" | "craft"; points: [number, number, number][] }
+export interface ReliefLine { kind: "ground" | "drop" | "craft"; points: [number, number, number][];
+  /** of a line on the ground: the track over each of its points (what hangs between the two is the curtain) */ top?: number[] }
 const DROPS = 60, CRAFT = 8, M_DEG = 111_194.9;
 
 /** The outline of a craft, forward / right / up, its half length 1: a nose, two wing tips, a fin. */
@@ -36,7 +37,7 @@ export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "ra
   const out: ReliefLine[] = [], shadow = every(600);
   for (let a = 0, b = 1; a < shadow.length; a = b++) {    // a line for each stretch it has a place in: none across a hole
     while (b < shadow.length && shadow[b].part === shadow[a].part) b++;
-    if (b - a > 1) out.push({ kind: "ground", points: shadow.slice(a, b).map((x) => P(x, low(x))) });
+    if (b - a > 1) out.push({ kind: "ground", points: shadow.slice(a, b).map((x) => P(x, low(x))), top: shadow.slice(a, b).map((x) => x.h) });
   }
   for (const a of every(DROPS)) if (a.h - low(a) > 1) out.push({ kind: "drop", points: [P(a, a.h), P(a, low(a))] });
   if (!tr.yaw) return out;                             // (never from the course: an attitude nobody recorded)
