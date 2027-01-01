@@ -475,7 +475,7 @@ def digit_of(y: np.ndarray) -> float:
 def _still(t: np.ndarray, y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[Tuple[int, float]]:
     """(the first sample that moved, seconds before it that a last digit may hide) of a signal that stood exactly still before its rise, looked for in the samples a .. b."""
     v = y[a:b + 1]
-    moved = np.flatnonzero(v[1:] != v[:-1]) + 1
+    moved = np.flatnonzero(np.abs(v[1:] - v[:-1]) > 1e-7 * abs(size)) + 1    # (the dust of a computation, 1e-16, is no movement)
     if not len(moved):
         return None
     run = np.diff(np.concatenate([[0], moved]))
@@ -508,6 +508,9 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
         return None
     sd = float(np.median(np.abs(np.diff(base)))) * 1.4826 / np.sqrt(2) if len(base) > 2 * FEW else noise
     sd = max(sd, .7 * noise, digit_of(y[a:end + 1]) * .3, .002 * abs(size))             # (a thousandth of it is not its beginning)
+    digit = digit_of(y[a:end + 1])
+    if digit > .3 * sd:                                                   # (whole numbers: half of their steps are 0, and the middle of them says less than there is)
+        sd = max(sd, float(np.std(base)))
     sign = 1.0 if size > 0 else -1.0
     z = (y[a:end + 1] - np.median(base[:max(FEW, 2 * len(base) // 3)])) * sign
     tt = t[a:end + 1]
@@ -648,6 +651,11 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         if own_:
             start, lo, hi = (v_ - lines.t0 for v_ in own_)
             i = max(1, int(np.searchsorted(t, start + lines.t0, "right")))
+    if ramp and not was:                                                  # nor can it have begun by a sample that is still what those before it were
+        h = int(np.searchsorted(t, hi + lines.t0))
+        while STILL // 2 <= h < n - 1 and np.ptp(y[h - STILL // 2:h + 1]) == 0:
+            h += 1
+        hi = max(hi, float(t[min(h, n - 1)]) - lines.t0)
     soft = min(2 * f.noise / abs(size), .1) * line if ramp and not was and size else 0.0
     lo -= soft if soft > .5 * f.dt else 0.0                               # as long as it takes to rise by two noises: a soft beginning is not seen sooner
     spread = np.sqrt(e / max(1, s1 - s0 - 2))

@@ -462,7 +462,8 @@ def judge(w, ans, asked):
                 if group != "cannotTell":
                     bad.append(f"{n} on another clock: {group}")
                 continue
-            u = min(real, key=lambda v: abs(v - x["change"]["t"]))
+            # (the change that is told of: one inside the band it is told in, else the nearest)
+            u = min([v for v in real if x["change"]["lo"] - 1e-9 <= v <= x["change"]["hi"] + 1e-9] or real, key=lambda v: abs(v - x["change"]["t"]))
             if group == "before" and u >= w.at:
                 bad.append(f"{n} came {u - w.at:.3f} s after: before")
             if group == "after" and u <= w.at:

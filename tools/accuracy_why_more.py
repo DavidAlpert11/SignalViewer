@@ -375,7 +375,8 @@ def judge(w, r):
         if not true:
             bad.append(f"{n} never moved: {g}")
             continue
-        u = min(true, key=lambda v: abs(v - x["change"]["t"]))
+        # (the change that is told of: one inside the band it is told in - up and back at once is two -, else the nearest)
+        u = min([v for v in true if x["change"]["lo"] - 1e-9 <= v <= x["change"]["hi"] + 1e-9] or true, key=lambda v: abs(v - x["change"]["t"]))
         if g == "before" and u >= at or g == "after" and u < at - 1e-9 or g == "with" and abs(u - at) > dt + float(np.median(np.diff(w.sig[n][0]))) + .02:
             bad.append(f"{n} came {u - at:+.3f} s: {g}")
     bad += [f"{x['name']} left out as made of S, and is not" for x in r["madeFrom"] if x["name"] not in w.made]
