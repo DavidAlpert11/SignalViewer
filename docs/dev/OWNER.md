@@ -42,6 +42,8 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 - **Why did this jump here (2026-12-31):** one wants to mark a signal, or a set of signals, with the stretch of the change, not the stretch alone (`briefs/WHY_HERE.md`). In the same words: he has not seen yet the round of vision and boldness that makes the app a flagship product.
 - **What the screens lose or change does not have to come to him for approval** (2026-12-31): "I trust you to use your judgment [...] It is important that the decision comes from what people need and see, not from how an AI knows everything." So: a change to a screen names the person, what they saw and where they stopped; the people here are simulated, and that is said. (Tags, releases, permissions and data stay his.)
 - "If the context begins to fill and it is not efficient, open a new session, and so for the company's workers. Everybody should be proud to be in the company, with a logo for each" (2027-01-01; skill `sv-company`).
+- Everything the development needs is in GitHub, so that any AI agent can go on at any time and knows the company; everything is always backed up (2027-01-01: `AGENTS.md`, `tools/backup_work.py`).
+- **A more realistic offline map** (2027-01-01): textures, geometry, buildings, trees, bridges by rules, as in games, if it is not heavy on memory; "if you have an idea: decide, and develop" (`briefs/MAP_2_0.md`, M6).
 - Windows is released as `.7z` and the Setup `.exe`; no `.zip`. (2026-12-31)
 - "Frustrating that every small change drags so many tests": the fewest checks while building, the thorough ones at the end.
 

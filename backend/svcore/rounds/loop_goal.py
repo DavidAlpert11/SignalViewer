@@ -30,7 +30,7 @@ LATE_FOR_S = 900.0                          # how long a round that ended is loo
 
 
 def _late(path: str) -> List[int]:
-    return [k for k, since in (L.LATE.get(path) or {}).items() if outside.now() - since < LATE_FOR_S]
+    return [k for k, since in list((L.LATE.get(path) or {}).items()) if outside.now() - since < LATE_FOR_S]
 
 
 _READING: Dict[str, Dict[int, float]] = {}      # study -> the round whose late results are being read now, since when: in the study, and its point not yet

@@ -26,12 +26,12 @@ test("what a map's Tools draw on it, a line's style and the line over the tab go
   reset([run("a", ["lat", "lon", "vib"])]);
   const tab = useApp.getState().ws.tabs[0], id = tab.plots[0].id;
   const look = { curtain: true, attitudeTrack: true, comesDown: true as const, partsStill: true, relLines: "all" as const, relHidden: true, errorSurface: false, showProfile: true, showReadout: false, showEvents: true, mapUp: "track" as const, clean: true as const, showNames: false, showRings: false as const };
-  actions.updatePlot(id, { mode: "3d", ...look, objects: [{ id: "o", name: "A", kind: "aircraft", kindSet: true, color: "#000000", lat: "a/lat", lon: "a/lon" }],
+  actions.updatePlot(id, { mode: "3d", ...look, objects: [{ id: "o", name: "A", kind: "aircraft", kindSet: true, altRef: "home", altGuess: true, color: "#000000", lat: "a/lat", lon: "a/lon" }],
     signals: [{ sig: "a/vib", color: "#000000", width: 1, scale: 1, offset: 0, lineStyle: "dot" }] });
   actions.setRunLine(tab.id, "shown");
   const t = templateFromTabs(useApp.getState().ws.tabs, "T").template.tabs[0];
   expect(t.runLine).toBe("shown");
-  expect(t.plots[0]).toMatchObject({ ...look, objects: [{ kind: "aircraft", kindSet: true }], signals: [{ lineStyle: "dot" }] });
+  expect(t.plots[0]).toMatchObject({ ...look, objects: [{ kind: "aircraft", kindSet: true, altRef: "home", altGuess: true }], signals: [{ lineStyle: "dot" }] });
   reset([run("a", ["vib"])]);
   actions.updatePlot(useApp.getState().ws.tabs[0].plots[0].id, { signals: [{ sig: "a/vib", color: "#000000", width: 1, scale: 1, offset: 0 }] });
   const q = templateFromTabs(useApp.getState().ws.tabs, "T").template.tabs[0];

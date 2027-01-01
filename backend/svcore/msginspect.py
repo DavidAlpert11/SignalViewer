@@ -20,7 +20,6 @@ import hashlib
 import json
 import math
 import re
-from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -28,6 +27,7 @@ import numpy as np
 from svcore.offload import offloaded
 from svcore import bytestream as bs
 from svcore import protocol as P
+from svcore.recent import Recent
 
 ROLE_ORDER = ("header", "length", "type", "field", "checksum", "footer", "payload")
 
@@ -271,7 +271,7 @@ def inspect(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
     return out
 
 
-_COUNTED: "OrderedDict[str, Dict[str, int]]" = OrderedDict()
+_COUNTED = Recent(64)
 
 
 def count(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict], structure: Dict) -> Optional[Dict[str, int]]:
@@ -281,9 +281,9 @@ def count(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dic
     params = params or {}
     t, raw = P.stream_of(signals, params)
     key = hashlib.sha1(raw.tobytes() + json.dumps(structure, sort_keys=True, default=str).encode()).hexdigest()
-    if key in _COUNTED:
-        _COUNTED.move_to_end(key)
-        return _COUNTED[key]
+    hit = _COUNTED.get(key)
+    if hit is not None:
+        return hit
     try:
         proto = P.check(dict(structure))
     except P.ProtocolError:
@@ -296,9 +296,7 @@ def count(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dic
     else:
         _t, u, pk = P.unstuffed(t, raw, proto)
         out = P.counts(P.frames_binary(u.tobytes(), proto, packets=pk)[1])
-    _COUNTED[key] = out
-    while len(_COUNTED) > 64:
-        _COUNTED.popitem(last=False)
+    _COUNTED.put(key, out)
     return out
 
 

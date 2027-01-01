@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Error as pg_error  # noqa: E402
-from test_features import S, env, found_chip, open_example, pg  # noqa: E402,F401
+from test_features import edit_report, S, env, found_chip, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 
@@ -161,6 +161,7 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     pg.locator(".log-mark-all").click()
     pg.wait_for_function("n => (window.__sv.state().ws.notes || []).length > n + 1", arg=before)
     pg.locator(".areas button[data-area=report]").click()
+    edit_report(pg)                                                  # the example wrote a report: read first, the library beside the editor
     pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
     pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[findings]]')", timeout=20000)

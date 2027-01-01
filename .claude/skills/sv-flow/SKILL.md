@@ -51,6 +51,8 @@ Never run the whole e2e suite per task (~30 min).
 
 ## 4. Push, then verify (owner, 2026-11-21)
 
+**While the 2.0 work goes on his later order wins (2026-12-31): first the checks the change touches, green; then the push. A new ability: its own branch and a whole check (`sv-agents`).**
+
 ```bash
 git pull --rebase origin main && git push origin HEAD:main
 ```

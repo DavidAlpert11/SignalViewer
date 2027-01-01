@@ -4,7 +4,7 @@ import type { Structure } from "./store/model";
 import { translate } from "./i18n";
 import type { NoiseVerdict } from "./noise";
 import { batcher } from "./dataBatch";
-import type { Answers, Place } from "./api.gen";
+import type { Answers, HeightsRequest, Place } from "./api.gen";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
 
 /* ARCH-2: what the routes of the map's objects and of the map answer - made from the server's own types (tools/make_api_types.py) */
@@ -320,6 +320,8 @@ export interface FlightData {
   rows: { key: string; unit: string; group: "path" | "air" | "load"; from: string | null; /** how a recorded one's unit was known */ unitBy?: "written" | "compared" | "size" | "guess" | null;
     /** FD-2: how far a recorded one lies from what the track gives (the middle of the gap), where that is more than noise */ apart?: number | null; v: Float32Array }[];
 }
+/** What a map says of its tracks' heights (backend/app/heights_seen.py). */
+export type TrackHeights = Answers["POST /api/track_heights"];
 export interface Outcomes {
   points: { id: string; k: number; lat: number; lon: number; state: "reached" | "missed" | "open"; pass: number | null; t: number | null; target?: boolean; last?: boolean }[];
   end: { kind: "impact" | "air" | "landed"; t: number; lat: number; lon: number; by: "message" | "sink" | "end"; up?: number; sink?: number; speed?: number; text?: string } | null;
@@ -374,7 +376,8 @@ export interface RunAnswer extends Compared {
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
   /** what the heights are read as above (backend/app/heightprofile.py): the sea, the place it began, or on the ground */
-  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number } | null;
+  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number;
+    /** "home" for no more than that they begin at zero where the ground is far under the sea */ guess?: boolean; /** each object by itself, by its latitude */ of?: Record<string, "msl" | "home" | "agl" | "ground"> } | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
   front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string;
@@ -478,7 +481,7 @@ export interface TplMade { name: string; op: string; params?: Record<string, unk
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
-  angleUnit?: string; altRef?: string; trail?: boolean; size?: number;
+  angleUnit?: string; altRef?: string; altGuess?: true; trail?: boolean; size?: number;
   /** N5: the class, the track's look and a motion attitude (a borrowed one names an object: not kept) */
   cls?: "truth" | "navigation" | "receiver" | "other"; track?: "line" | "dash" | "points"; attitudeSource?: "motion"; minSpeed?: number;
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
@@ -508,7 +511,7 @@ interface ResolvedTab {
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];
     objects?: { name: string; kind?: string; kindSet?: boolean; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
-      roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
+      roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string; altGuess?: true;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
       trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"]; hidden?: boolean; model?: MapObject["model"];
       vel?: MapObject["vel"]; vecN?: string; vecE?: string; key?: string; aimFrom?: string; attitudeFrom?: string }[] })[];
@@ -1042,6 +1045,8 @@ export const api = {
   },
   /** PT-1: what became of the points an object was sent to, and how its recording ended (svcore/outcomes.py) */
   outcomes: (body: { lat: string; lon: string; alt: string | null; aims: { id: string; role: string; lat: string; lon: string; alt: string | null }[] }) => call<Outcomes>("/api/outcomes", body),
+  /** M1: is each track off the ground, the reference's highest point, where two cross seen from above (app/heights_seen.py) */
+  trackHeights: (body: HeightsRequest) => call<TrackHeights>("/api/track_heights", body),
   groundAt: (lat: number, lon: number) => call<Answers["GET /api/ground"]>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>

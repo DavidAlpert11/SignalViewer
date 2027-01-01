@@ -1,4 +1,5 @@
 import { setpointPairs } from "./desired";
+import { focusWhereNext } from "./focusNext";
 import { adoptShapes, shapesOf } from "./conditions";
 import type { KeptShape } from "./store/model";
 import { acrossFiles, bringInputs, captureInputs, plainChange, sameChange, slotTime } from "./templateInputs";
@@ -190,7 +191,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       ...refsOf(p),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
-        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
+        ...(o.altGuess ? { altGuess: true as const } : {}), ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
         ...(o.hidden ? { hidden: true } : {}), ...(o.model ? { model: o.model } : {}),
@@ -749,6 +750,7 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false, aske
     else if (asked) st.toast({ kind: "info", text: translate(L, "tplNothingShared"), ms: 9000 });
     return;
   }
+  focusWhereNext();
   const few = (xs: string[]) => xs.slice(0, 4).join(", ") + (xs.length > 4 ? "…" : "");
   const b = res.brought;
   // NC2-A: numbers that may not be what they were are a message of their own, and it stays until it is closed
@@ -757,13 +759,16 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false, aske
     ...(b.unknown.length ? [translate(L, "tplOldInputs", { list: few(b.unknown) })] : [])] : [];
   if (wrong.length) st.toast({ kind: b!.refused.length || b!.mixed.length ? "error" : "info", key: "tpl-numbers", ms: 2 ** 31 - 1, text: wrong.join(" "),
     ...(b!.mixed.length ? { action: { label: translate(L, "syncAlign"), run: () => useApp.setState({ syncFor: useApp.getState().runs.find((r) => r.name === b!.notLinedUp[0])?.id ?? null }) } } : {}) });
-  st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length || b?.changed.length || b?.shifted.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
-    + (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: few(res.dropped) }) : "")
+  const more = (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: few(res.dropped) }) : "")
     + (b?.changed.length ? " " + translate(L, "tplBrought", { list: few(b.changed) }) : "") + (b?.shifted.length ? " " + translate(L, "tplShifted", { list: few(b.shifted) }) : "")
     // US-1: a made signal that could not be made again is named - it used to vanish from its plot without a word
     + (res.madeLeft?.length ? " " + translate(L, "tplMadeLeft", { list: few(res.madeLeft) }) : "")
     + (res.conditions ? " " + translate(L, "tplCondsAdded", { n: res.conditions }) : "")
-    + (res.objects?.length ? " " + addedSummary(res.objects, L) : ""),
+    + (res.objects?.length ? " " + addedSummary(res.objects, L) : "");
+  // LEAP: the tabs and plots are on screen - "N tabs, N plots opened" alone is no notice; what is not seen is
+  if (!more && !undo) return;
+  st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length || b?.changed.length || b?.shifted.length ? 12000 : undo ? 5000 : 2500,
+    text: translate(L, "tplOpened", openedCounts(t.name, res, L)) + more,
     ...(undo ? { action: { label: translate(L, "undo"), run: () => useApp.getState().undo() } } : {}),
     // N5: *Why?* opens the found list with every explanation open, on the new map
     ...(res.objects?.length ? { action2: { label: translate(L, "objWhy"), run: () => {

@@ -1,5 +1,6 @@
 /* The answer drawn on the signal (LEAP C): which picture a plot shows, and opening it. One press opens the signal it is about - and the
    command it is judged against, quiet beside it - where it is seen; one Undo takes it back. The marks: answerPlaces.ts. */
+import { focusWhereNext } from "./focusNext";
 import { api, type AnswerPage, type ChecksFile } from "./api";
 import { plainWords } from "./i18n/drawn";
 import { activeTab, tabHasContent, useApp } from "./store";
@@ -49,6 +50,7 @@ export function openAnswer(runId: string, page: AnswerPage): void {
     ws.activeTab = t.id;
     return ws;
   });
+  focusWhereNext();
 }
 /** The next picture of what was not met (of what was met, from one of those), or the one before. */
 export function stepAnswer(by: 1 | -1): void {

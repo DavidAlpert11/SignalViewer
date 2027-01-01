@@ -233,6 +233,7 @@ def test_no_limits_line_opens_the_inspector_on_a_plotted_signal(pg, lang):
     assert pg.locator("aside.log-panel input").count() == 0 or not pg.locator("aside.log-panel .limits").count()
 
 
+@pytest.mark.answers_500("/health")                      # the test's own route answers it
 def test_the_automatic_check_that_did_not_run_is_said_with_try_again(pg):
     """OR-S3 / OR-S7c: when the automatic check fails (the server answers 500) Checks says so in amber with *Try again*
     - not "nothing to check"; Try again runs it again and, answered this time, the notice goes."""

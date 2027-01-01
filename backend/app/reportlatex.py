@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app import report as R
 from app.reportdoc import MARK, _block_item, _img_src, parse, parse_inline, resolve
 from svcore import latex as TX
+from svcore.recent import Recent
 
 HEB = re.compile("[\u0590-\u05FF]")
 DOC_START = re.compile(r"^\s*(%[^\n]*\n\s*)*\\documentclass", re.S)
@@ -490,7 +491,7 @@ def where(e: "TX.LatexError", main: str, linemap: Dict[int, int]) -> str:
 
 # ------------------------------------------------------------------------------------------------ preview / convert
 
-_pdfs: Dict[str, str] = {}                          # token -> the preview PDF's path (the last few kept)
+_pdfs = Recent(4)                                    # token -> the preview PDF's path (the last few kept)
 
 
 def preview(store, req: Dict) -> Dict[str, Any]:
@@ -508,9 +509,7 @@ def preview(store, req: Dict) -> Dict[str, Any]:
         line = linemap.get(e.line, e.line) if e.line else None
         return {"tex": True, "pdf": None, "error": ("Line %d: %s" % (line, e)) if line else str(e), "line": line, "log": e.log[-1500:]}
     token = TX.digest(json.dumps([req.get("text"), len(_pdfs)]) + d)
-    _pdfs[token] = pdf
-    while len(_pdfs) > 4:                            # the older previews' folders removed
-        old = _pdfs.pop(next(iter(_pdfs)))
+    for old in _pdfs.put(token, pdf):                # the older previews' folders removed
         shutil.rmtree(os.path.dirname(old), ignore_errors=True)
     return {"tex": True, "pdf": token, "engine": engine, "error": None}
 

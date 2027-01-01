@@ -1,7 +1,7 @@
 // AU1-AU3: every name rule of the *Found in this file* line, on names alone
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
-import { copySets, findIn, gncLayers, platformOf, quaternionGroups, truthNavPairs } from "./found";
+import { copySets, drawAs, findIn, gncLayers, platformOf, quaternionGroups, truthNavPairs } from "./found";
 import { CLASS_WORDS, detectObjects } from "./objectDetect";
 import { NAMING_HEADER, namingHeader } from "./naming";
 
@@ -151,5 +151,22 @@ describe("every word of a truth (svcore/object_names.json) is one here too, as i
     expect(truthNavPairs(detectObjects(r).candidates).map((p) => [p.truth.name, p.nav.name])).toEqual([[w, "ins"]]);
     expect(gncLayers(r)).toContain("sixdof");
     expect(ids(r)).toEqual(expect.arrayContaining(["gnc", "truthnav"]));
+  });
+});
+
+describe("each object's heights are its own (a truth counted from its start beside a receiver above the sea)", () => {
+  const obj = (lat: string) => ({ id: lat, name: lat, kind: "uav", color: "#000", lat, lon: "r/lon", alt: "r/alt" }) as import("./store").MapObject;
+  const high = { ref: "home" as const, under: 0, guess: true, of: { "r/truth.lat": "home" as const, "r/gnss.lat": "msl" as const } };
+  it("home where it was read so, and said to be a guess; the sea's stay; one not named goes with the recording", () => {
+    const [truth, gnss, wp] = ["r/truth.lat", "r/gnss.lat", "r/wp.lat"].map(obj);
+    [truth, gnss, wp].forEach((o) => drawAs(o, high));
+    expect([truth.altRef, truth.altGuess]).toEqual(["home", true]);
+    expect([gnss.altRef, gnss.altGuess]).toEqual([undefined, undefined]);
+    expect([wp.altRef, wp.altGuess]).toEqual(["home", true]);
+  });
+  it("read because it fits nothing else: no guess; on the ground: no height", () => {
+    const a = obj("a"), b = obj("b");
+    drawAs(a, { ref: "home", under: 600 }); drawAs(b, { ref: "ground", under: 600 });
+    expect([a.altRef, a.altGuess, b.alt]).toEqual(["home", undefined, null]);
   });
 });

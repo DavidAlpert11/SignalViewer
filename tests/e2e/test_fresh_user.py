@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_features import set_language  # noqa: E402  (CC1: the language is chosen in Settings)
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import start_app  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -32,8 +33,7 @@ def _start(tmp_path, browser, **extra_env):
     home.mkdir()
     port = _free_port()
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), **extra_env)
-    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "run.py"), "--port", str(port), "--no-open"],
-                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = start_app(port, env)
     url = f"http://127.0.0.1:{port}"
     for _ in range(80):
         try:

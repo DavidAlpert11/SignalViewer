@@ -363,7 +363,7 @@ def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any
                     mem["gone"].pop(p.run_id, None)
                 else:
                     mem["gone"].setdefault(p.run_id, now)
-    return {rid for rid, t in mem["gone"].items() if now - t >= GONE_GRACE_S}
+    return {rid for rid, t in list(mem["gone"].items()) if now - t >= GONE_GRACE_S}     # (a copy: another look writes it)
 
 
 def _last_said(path: str, short: bool = True) -> str:

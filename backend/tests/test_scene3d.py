@@ -170,13 +170,19 @@ def test_a_map_saved_flat_by_an_older_version_is_the_scene_from_above(rid):
 
 def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid):
     """The map's Tools: each asked for alone; a run the app opened itself (`relief`) is framed
-    from its side and has, as the app's map, the curtain only in *From the side* and no outlines until asked - a person's own map keeps its camera."""
+    from its side and has, as the app's map, the curtain, and no outlines until asked - a person's own map keeps its camera. M1: a vehicle off the
+    ground has its curtain by itself in the free view (`auto`); taken off, or a car, it has none."""
     def rel(**kw):
         sp = spec3d(rid)
         sp["scene"].update(kw)
         return scene3d.scene_data(store, sp)["relief"]
-    assert rel() is None
-    a, c = rel(attitudeTrack=True), rel(curtain=True)
+    up = rel()
+    assert up["auto"] and up["drops"] and up["curtain"] is False and not up["craft"] and up["side"] is None and [len(g) for g in up["ground"]] == [len(h) for h in up["top"]]
+    assert rel(curtain=False) is None
+    car = spec3d(rid)
+    car["scene"]["objects"] = [{**o, "kind": "vehicle", "kindSet": True} for o in car["scene"]["objects"]]
+    assert scene3d.scene_data(store, car)["relief"] is None
+    a, c = rel(attitudeTrack=True, curtain=False), rel(curtain=True)
     assert a["craft"] and not a["drops"] and not a["ground"] and a["side"] is None
     assert c["drops"] and c["ground"] and not c["craft"] and c["side"] is None
     own, off, asked = rel(relief=True), rel(relief=True, curtain=False), rel(relief=True, curtain=True, attitudeTrack=True)

@@ -151,13 +151,14 @@ def test_more_tables_than_memory_holds_are_all_open(tmp_path, monkeypatch):
     """A checker's 13 tables: the first one, with a decision in it, was "no longer open" - its headline showed another combination, no ✓ and no reason."""
     from fastapi import HTTPException
 
-    from app.routes import sweep as routes
+    from app import open_tables
     from app.routes.sweep import _get, open_table
     from app.routes.sweep_conclusion import ConclusionReq, sweep_conclusion
     from app.routes.sweep_tables import CombineReq, ReadAsReq, sweep_combine, sweep_drop, sweep_read_as
-    monkeypatch.setattr(routes, "_TABLES", routes.OrderedDict())
-    monkeypatch.setattr(routes, "_AWAY", {})
-    monkeypatch.setattr(routes, "MAX_TABLES", 3)
+    from app.routes.sweep import OpenReq
+    monkeypatch.setattr(open_tables, "_TABLES", open_tables.OrderedDict())
+    monkeypatch.setattr(open_tables, "_AWAY", {})
+    monkeypatch.setattr(open_tables, "MAX_TABLES", 3)
     ids = []
     for k in range(8):
         f = tmp_path / f"t{k}.csv"
@@ -167,12 +168,12 @@ def test_more_tables_than_memory_holds_are_all_open(tmp_path, monkeypatch):
     both = sweep_combine(CombineReq(ids=ids[:2], names=["t0", "t1"], source="_source"))["id"]
     for k in (4, 5, 6, 7):
         _get(ids[k])
-    assert len(routes._TABLES) == 3 and len(routes._AWAY) == 6
+    assert len(open_tables._TABLES) == 3 and len(open_tables._AWAY) == 6
     for k, tid in enumerate(ids):
         q = {"roles": {"a": "param", "b": "param", "y": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": [], "chosen": {"set": {"a": 3, "b": 2}, "why": f"why {k}"}}
         c = sweep_conclusion(ConclusionReq(id=tid, question=q))
         assert c["chosen"]["why"] == f"why {k}" and c["chosen"]["now"]["values"] == {"a": 3, "b": 2}, (k, c["chosen"])
-        assert len(_get(tid)["df"]) == (5 if k == 0 else 6) and len(routes._TABLES) == 3
+        assert len(_get(tid)["df"]) == (5 if k == 0 else 6) and len(open_tables._TABLES) == 3
     assert len(_get(both)["df"]) == 11
     # a table with no file to be read again of, and one whose file is gone, stay
     from app.routes.sweep import _register
@@ -182,6 +183,72 @@ def test_more_tables_than_memory_holds_are_all_open(tmp_path, monkeypatch):
     for k in (2, 3, 4, 5):
         _get(ids[k])
     assert len(_get(own)["df"]) == 2 and len(_get(ids[1])["df"]) == 6
-    sweep_drop(routes.OpenReq(path=ids[6]))
+    sweep_drop(OpenReq(path=ids[6]))
     with pytest.raises(HTTPException, match="no longer open"):
         _get(ids[6])
+
+
+def _six(tmp_path, monkeypatch, most=3):
+    from app import open_tables
+    from app.routes.sweep import open_table
+    monkeypatch.setattr(open_tables, "_TABLES", open_tables.OrderedDict())
+    monkeypatch.setattr(open_tables, "_AWAY", {})
+    monkeypatch.setattr(open_tables, "MAX_TABLES", most)
+    ids = []
+    for k in range(6):
+        f = tmp_path / f"t{k}.csv"
+        f.write_text("a,y\n" + "".join(f"{a},{a + k}\n" for a in (1, 2, 3)))
+        ids.append(open_table(str(f))["id"])
+    return open_tables, ids
+
+
+def test_a_table_closed_while_it_is_read_again_stays_closed(tmp_path, monkeypatch):
+    """...and another table is answered meanwhile: one reading waits for nobody else (a 500, a table kept in memory, 1.7 s waits)"""
+    import threading
+
+    from fastapi import HTTPException
+    open_tables, ids = _six(tmp_path, monkeypatch)
+    build, reading, go = open_tables.sweep.build, threading.Event(), threading.Event()
+
+    def slow(recipe):
+        reading.set()
+        assert go.wait(20)
+        return build(recipe)
+    monkeypatch.setattr(open_tables.sweep, "build", slow)
+    got = []
+
+    def ask():
+        try:
+            got.append(open_tables._get(ids[0]))
+        except HTTPException as e:
+            got.append(e.status_code)
+    asker = threading.Thread(target=ask)
+    asker.start()
+    assert reading.wait(20)
+    other = []
+    meanwhile = threading.Thread(target=lambda: other.append(len(open_tables._get(ids[5])["df"])))
+    meanwhile.start()
+    meanwhile.join(5)
+    assert other == [3], "a table in memory waited for the one being read"
+    closing = threading.Thread(target=open_tables._drop, args=(ids[0],))
+    closing.start()
+    closing.join(5)
+    assert not closing.is_alive()
+    go.set()
+    asker.join(20)
+    assert got == [404] and ids[0] not in open_tables._TABLES and ids[0] not in open_tables._AWAY
+
+
+def test_two_who_ask_for_one_table_let_go_read_it_once(tmp_path, monkeypatch):
+    import threading
+    import time
+    open_tables, ids = _six(tmp_path, monkeypatch)
+    build, read = open_tables.sweep.build, []
+    monkeypatch.setattr(open_tables.sweep, "build", lambda recipe: read.append(time.sleep(.2)) or build(recipe))
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(len(open_tables._get(ids[0])["df"]))) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    assert got == [3] * 4 and len(read) == 1 and not open_tables._READING

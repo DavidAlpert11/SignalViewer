@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from conftest import empty_start  # noqa: E402
+from conftest import empty_start, start_app  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -95,9 +95,7 @@ def env(tmp_path_factory):
     except ImportError:
         pass
     port = _free_port()
-    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "run.py"), "--port", str(port), "--no-open"],
-                            env=dict(os.environ, HOME=str(home), USERPROFILE=str(home)),
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = start_app(port, dict(os.environ, HOME=str(home), USERPROFILE=str(home)))
     url = f"http://127.0.0.1:{port}"
     for _ in range(80):
         try:
@@ -319,6 +317,12 @@ def clear_everything(pg):
     open_clear_menu(pg)
     pg.click(".menu.ctx button:has-text('Clear everything')")
     pg.click(".dialog-foot .btn.primary")
+
+
+def edit_report(pg):
+    """A report the app or a session wrote opens read (LEAP): *Both* shows its editor."""
+    pg.locator(".rd-head .seg button").nth(1).click()
+    pg.wait_for_selector(".rd .rd-text")
 
 
 def save_as(pg, name, folder=None):

@@ -341,3 +341,20 @@ def test_a_part_behind_a_door_is_read_through_the_door_too(tmp_path, monkeypatch
     monkeypatch.setattr(arch, "ROOT", str(tmp_path))
     tm = {"tests": ["test_shown.py"], "files": {"app/c.py": {"shown": [0]}}}
     assert arch.readers("backend/svcore/rounds/loop_goal.py", {"LOOK"}, tm) == {"tests/test_shown.py"}
+
+
+def test_a_test_that_left_is_said(tmp_path, monkeypatch):
+    def git(*a):
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@a", *a], cwd=tmp_path, check=True, capture_output=True)
+    at = tmp_path / "tests" / "e2e"
+    at.mkdir(parents=True)
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (at / "test_a.py").write_text("def test_one():\n    pass\n\n\ndef test_two():\n    pass\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "x")
+    monkeypatch.setattr(layers, "ROOT", str(tmp_path))
+    assert layers.gone("HEAD") == []
+    (at / "test_a.py").write_text("def test_story():\n    pass\n")                 # written over
+    (at / "test_b.py").write_text("def test_two():\n    pass\n")                   # moved: still there
+    assert layers.gone("HEAD") == ["test_one"]

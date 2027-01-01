@@ -95,7 +95,7 @@ def test_it_goes_closer_than_the_data_and_never_to_the_network(monkeypatch):
     monkeypatch.setattr(tiles, "network_allowed", lambda: (_ for _ in ()).throw(AssertionError("asked the network")))
     x, y = _at(32.75, 35.25, 20)
     assert tiles.addressable("offline_land", 20, x, y) and tiles.tile("offline_land", 20, x, y, size=512)
-    assert not tiles.addressable("offline_topo", 17, *_at(32.75, 35.25, 17))
+    assert tiles.addressable("offline_topo", 18, *_at(32.75, 35.25, 18)) and not tiles.addressable("offline_topo", 19, *_at(32.75, 35.25, 19))
     data, src = mapimage.tile_bytes("land", False, 14, *_at(32.75, 35.25, 14))
     assert data and src == "land"
 

@@ -48,7 +48,8 @@ Noam too: see *To start*, 6.
 2. Look before you trust: `git branch -r --sort=-committerdate`, the last whole check (`gh api "repos/{owner}/{repo}/actions/runs?per_page=5"`), `nproc`.
 3. Tell the owner in Hebrew, in five lines: where we stand, who gets what now, what waits for them.
 4. Work by `sv-agents`. A subagent type that is not known in the session: a general one with that model, told to read its file in `.claude/agents/`.
-5. Before the session ends: every worker stopped or done, its work pushed to its branch, `NEXT.md` updated (at most 80 lines), main works.
+5. **Always backed up:** `python tools/backup_work.py` after each report and every hour while workers build: it pushes every `agent/*` branch and says what is not committed. A case or a measure worth keeping goes into the tests or `docs/dev/reviews/`; loose scripts to the branch `archive/readers-scripts-2.0`.
+   Before the session ends: every worker stopped or done, its work pushed to its branch, `NEXT.md` updated (at most 80 lines), main works.
 6. **Noam hands over** at the end of a round, and sooner when the talk was summed up by itself and old things are read again: first the work in the air is landed or pushed, then `NEXT.md` says *הועבר*, then a new session is opened with the owner's line (the owner allowed it;
    `create_session` of the claude-code-remote tools on this repository and `main`), and this one stops. Never two at work.
 

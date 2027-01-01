@@ -1,4 +1,5 @@
 /* Panels, dialogs, menus, toasts, selection, language / theme. UI state, never saved. */
+import type { ReportView } from "../../reportLook";
 import type { StoreApi } from "zustand";
 import { AUTO_DEFAULTS, type AutoSettings, type PairMarks } from "../../autoSettings";
 import type { Lang } from "../../i18n";
@@ -27,6 +28,8 @@ export interface UiSlice {
   panel: PanelId | null;
   /** TR7: the area the report was opened from (openReport) - closing it goes back there (UI only) */
   reportFrom: AreaId | null;
+  /** the Report screen's view, once somebody said (reportLook.ts; UI only) */
+  reportView: ReportView | null;
   /** UR6: the session file the work was last saved to or opened from (the top row's workspace name) */
   sessionPath: string | null;
   /** UR5: a rail panel chosen by the user - before it, with no file open, the side panel stays collapsed */
@@ -365,6 +368,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   area: lastArea(),
   panel: "data",
   reportFrom: null,
+  reportView: null,
   panelChosen: false,
   sessionPath: null,
   panelFull: {},
@@ -539,6 +543,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
 
   set: (p) => set(p),
   toast: (t) => {
+    const closed = t.kind === "error" ? /closed \(run (\w+)\)/.exec(t.text) : null;
+    if (closed && !get().runs.some((r) => r.id === closed[1])) return;      // an answer about a file closed here meanwhile: nothing to say
     const id = uid("m");
     // the same message again replaces the old one instead of stacking up; LK-1: so does an offer about the plots an
     // earlier one (a line added to one plot, then to another: two "to the right axis?" stood over the plots at once)

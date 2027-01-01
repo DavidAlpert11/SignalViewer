@@ -70,7 +70,7 @@ LOOK_S = 60.0                        # for so long the page asks again by itself
 def looking(s: studies.Study) -> Dict[int, float]:
     """The rounds whose last results are still looked for: {round: seconds since it ended}."""
     now = outside.now()
-    return {k: now - since for k, since in (LATE.get(os.path.abspath(s.path)) or {}).items() if now - since < LOOK_S} if s.path else {}
+    return {k: now - since for k, since in list((LATE.get(os.path.abspath(s.path)) or {}).items()) if now - since < LOOK_S} if s.path else {}
 
 
 class Unmatched(basics.LauncherError):
@@ -582,7 +582,7 @@ class _Look:
         """Whether results of this round may still land (LATE): it ended, and a run that ended well has no file."""
         path, k = os.path.abspath(self.s.path) if self.s.path else "", self.r.round
         if path and self.ended is None and k in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
-            LATE[path].pop(k)
+            LATE.get(path, {}).pop(k, None)
         if not path or self.ended is None:
             return False
         n = sum(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs)

@@ -1,4 +1,6 @@
 import { checkQuality } from "./quality";
+import { focusWhereNext } from "./focusNext";
+import { forgetEditing } from "./reportLook";
 import { isClockTime } from "./moment";
 import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
@@ -135,6 +137,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // a file beside others brings its own answer: nothing of the one before stands for it (showRecording.ts)
     if (!emptyStart && opened.length === 1 && !opts.noStart && !opts.autoView) void import("./showRecording").then((m) => m.bringAnswer(opened[0]));
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() !== "empty", !opts.autoView && openView() !== "empty");   // in the background
+    if (emptyStart && firstNew && !opts.noStart) focusWhereNext();
     refreshRecent();
     for (const err of res.errors) {
       const name = err.path.split(/[\\/]/).pop() || err.path;
@@ -654,6 +657,7 @@ export async function openSession(given?: string) {
   try {
     const r = await api.loadSession(path);
     await applyState(r.state, { announce: false });
+    forgetEditing();
     useApp.setState({ sessionPath: path });
     useApp.getState().toast({ kind: "info", text: translate(L, r.converted ? "sessionConverted" : "sessionOpened") });
     sayNewerFile(r.newer);

@@ -1,5 +1,5 @@
-"""The map of a run as three advisers decided it (2026-12-25): a clean picture is clean, the curtain is the side view's and
-stands on the ground, outlines only when asked and only of a recorded attitude, the whole body in the object's colour from far,
+"""The map of a run as three advisers decided it (2026-12-25): a clean picture is clean, the curtain
+stands on the ground (since M1, 2026-12-31, from the first look: test_height_at_a_glance.py), outlines only when asked and only of a recorded attitude, the whole body in the object's colour from far,
 a ring only on what is chosen, fewer controls.
 
     python -m pytest tests/e2e/test_map_calm.py -q
@@ -36,12 +36,13 @@ def tools(pg, sel):
     pg.keyboard.press("Escape")
 
 
-def test_the_curtain_is_the_side_views_stands_on_the_ground_and_a_clean_picture_has_none(pg):
+def test_the_curtain_stands_on_the_ground_is_not_seen_from_above_and_a_clean_picture_has_none(pg):
     run_on_the_map(pg)
-    assert pg.evaluate(RELIEF) == []                                            # free: neither the curtain nor the outlines
+    until(pg, 150000, free=f"{RELIEF}.length > 30")                             # free: the curtain, and no outlines until they are asked for
+    assert all(n == 2 or n > 20 for n, *_ in pg.evaluate(RELIEF))
     pg.locator(".g3-cam-above").click()
     pg.wait_for_function(f"{CAM}.pitch < -88", timeout=20000)
-    assert pg.evaluate(RELIEF) == []
+    pg.wait_for_function(f"{RELIEF}.length === 0", timeout=20000)
     pg.locator(".g3-cam-side").click()
     until(pg, 150000, from_the_side=f"{CAM}.pitch > -12", ground_there=SETTLED, curtain=f"{RELIEF}.length > 30")      # (all its ground: a minute and more by the processor)
     lines = [x for x in pg.evaluate(RELIEF) if x[0] == 2]

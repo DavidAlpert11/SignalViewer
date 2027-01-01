@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **The first minute with the keyboard.** In *Open files*, a path you type (a drive, `/`, `\` or `~`) goes to the path box and Enter opens it. After a file or a view opens, the keyboard is on the next step: the button over the empty plot, then the plot.
+- **A report opens to be read.** From an example's *Show the result*, a ready report or a session, it opens as the page, in the whole width. *Write* or *Both* is one press away, and the editor stays as you left it.
+- **Fewer notices.** No *N tabs, N plots opened* when a view opens by itself, and no tip after selecting two lines, two cursors, a new signal or a second file. Notices with *Undo* and errors stay.
 - **The answer is drawn on the signal.** A requirement kept with a recording (a limit, overshoot, settling, following a command) is drawn on its signal: the limit, the part beyond it, how far and for how long, or by how much it was met. *It overshoots by 20.2 %, and settles 0.23 s too late.*
   Press a requirement in *Checks*; a file that opens with one that failed says it over the empty plot, one press from the picture. The report shows the same picture, on the page, in PDF and in Word.
 - **A file opens empty and light, with suggestions.** No plots are drawn by themselves any more: the signals are in the list, and the empty plot offers one row - for a run its *Map and full check*, the views that fit, a quick look, the automatic report. Several files opened together are offered *Compare* first.
@@ -9,6 +12,14 @@
   Your own checks file and limits are still judged at once; a file too big for that is marked *Not checked yet*. After opening, the app is busy for about 0.2 s of work in place of 3 - 5 s for the example flights, and about 1 s in place of 17 s for 2 million rows of 6 signals.
 - **A run's map comes at once.** It no longer waits for the check of the navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
   What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
+- **On the map, height is seen at once.** A vehicle that left the ground has a curtain from its track down to the ground from the first look, not only from the side, and its highest point says how high above the ground it was.
+  From above, where the tracks of two vehicles cross, the height of each is written, the higher first. A car or a boat has none of it. *Tools ▸ Curtain to the ground* takes it off, and what you choose is kept with the map. The report's 3D view shows the same.
+- **A new session's map opens on the drawn map,** calm and much lighter to draw, its roads thin and pale so that the tracks stand out; *Landscape*, the illustrated ground, is one press away in *Map*. A session or a map you chose a ground for keeps it.
+- **The error between two tracks goes from blue to orange,** in place of green to red: everybody can tell the two ends apart. The map, its keys and the report use the same colours.
+- **Fixed: *Alt* on the map is the number on the plot,** and says what it is above: the sea, the start or the ground. A recording whose heights are above its start showed another number on the map (-174.5 m, where the plot had 41 m).
+  A flight whose heights begin at 0, beside the Kinneret or the Dead Sea, was drawn 210 m or more above the ground when its file was opened by itself; now it begins on the ground, and the map says that this is a guess and where to change it.
+  Each object of a recording has its own zero, and an altitude in feet is read as feet.
+- **Fixed:** changing the language while a map with waypoints was on the screen took the map away, with an error in its place.
 - **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.
   What it could not look at is said as *not evaluated*, never as passed. When the shape is so plain that chance finds it too, the app says so. It replaces *Find similar*.
 - **Why did this signal jump here?** Right-click a line at its jump (or between two cursors round it): *Why did Roll jump here?*. *What changed?* had to guess which signal you meant, and beside a louder jump it guessed wrong. Now it is about the line you asked about, and no other.
@@ -36,6 +47,8 @@
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
 - **Fixed:** a template chip that was pressed shows at once that it is working.
 - **Fixed, a requirement judged in several stretches (`during`):** the worst stretch decides the number that is said; it was the first that failed.
+- **Fixed, two things asked at once:** Messages, reports, maps and tables no longer answer with an error, or from another's answer, when two screens ask together; closing a file while it is being worked on ends quietly.
+- **Fixed, a verdict kept too long:** a comparison in the report said *pass* by a signal as it was before you changed it (a scale, an offset); a signal you read as a state is no longer measured against the good runs.
 - **Fixed, saving a file:** it goes to the folder that stands in the path box. When *Save* was pressed before the folder just typed had been read (a slow network drive), or without Enter after it, the file landed in the folder before it.
 - **Fixed, export to CSV:** every number is written in full. Only ten digits were written: a recording whose clock is the date in seconds (1767139200.005) came out with the same time on many rows, and large counters lost their last digits. Export such recordings again; Parquet, HDF5 and `.mat` were always right.
 - **Fixed:** a menu opens where it stays. It was drawn in a corner for a moment and then jumped to its place, so a quick click could miss.

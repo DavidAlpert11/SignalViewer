@@ -13,6 +13,7 @@ import { borderTileStats, loadCountries, loadPlaces, mapInk, type Place } from "
 import type { C } from "../globe3dParts";
 import { borderProvider, globeNames, mapWithBorders, type Rect } from "../globeBorders";
 import { gridProvider, stepOf } from "../mapGrid";
+import { writtenBoxes } from "./names";
 import type { GlobeView } from "./view";
 
 type Widget = import("cesium").CesiumWidget;
@@ -64,7 +65,7 @@ function layTiles(cz: C, w: Widget, { base, linesFrom, landEast, landPhoto, bord
     ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${src}/${z}/${x}/${y}?hd=1${q}`, last, credit, countries, mapInk(onDark), lightMode ? 0.7 : 0.85, linesFrom)
     : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${src}/{z}/{x}/{y}?hd=1${q}`, maximumLevel: last, tilingScheme: merc, credit }));
   if (base === "land") own(tileSrc(base, dark), layerMaxZoom(base), t("mlLandCredit"), landEast ? "&sun=e" : "", true);
-  else own(off, 14, offCredit, "", false);
+  else own(off, isOwnBase(base) ? layerMaxZoom("offline") : 14, offCredit, "", false);      // (under an online map it only stands in)
   if (!isOwnBase(base))                                       // O1: an online layer chosen by hand; M4: My maps too ("my:<id>", their own last zoom and credit)
     add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(base, dark))}/{z}/{x}/{y}`,
       maximumLevel: layerMaxZoom(base), tilingScheme: merc, ...(isMyMap(base) ? { credit: myMapAttribution(base) } : {}) }));
@@ -138,6 +139,8 @@ function useNamesOver({ cz, widgetRef, scene3, live, lightMode }: GlobeView, { b
       };
       for (const d of scene3.current.drawn.values()) if (d.label) add(d.label, true);
       for (const c of [scene3.current.eventLabels, scene3.current.placeLabels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
+      // ... and the heights and what became of each point, wherever they were moved to (names.ts)
+      out.push(...writtenBoxes(cz, w, [...scene3.current.heights, ...scene3.current.ends, ...scene3.current.tags]));
       return out;
     };
     const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken, ready: () => live.mapIn,

@@ -12,6 +12,7 @@ import collections
 import json
 import os
 import re
+import subprocess
 import sys
 
 import pytest
@@ -23,6 +24,80 @@ for _k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy"
 os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost,::1"
 
 pw = pytest.importorskip("playwright.sync_api")
+
+RUN = os.path.join(os.path.dirname(__file__), "..", "..", "run.py")
+_SERVERS = {}              # a server's log file -> how much of it was there when the test in hand began
+_BAD = []                  # answers of 500 and more the pages of the test in hand met
+
+
+def start_app(port: int, env: dict, *args: str) -> subprocess.Popen:
+    """run.py as every browser test starts it. What the server says goes to a file beside its home (`<home>.server-<port>.log`): the
+    tail of it, with the traceback, is in the report of a test that failed."""
+    log = f"{env['HOME']}.server-{port}.log"
+    _SERVERS[log] = 0
+    with open(log, "wb") as fh:
+        return subprocess.Popen([sys.executable, RUN, "--port", str(port), "--no-open", *args], env=env, stdout=fh, stderr=subprocess.STDOUT)
+
+
+def server_said() -> str:
+    """what the servers said since the test in hand began"""
+    out = []
+    for log, mark in _SERVERS.items():
+        try:
+            with open(log, "rb") as fh:
+                fh.seek(mark)
+                new = fh.read().decode("utf-8", "replace")
+        except OSError:                                   # (its folder went with its test)
+            continue
+        if new.strip():
+            out.append(new)
+    return "\n".join(out)
+
+
+def _wrong() -> list:
+    """the answers of 500 and more of this test: those a page met, and those only the server's log has (no page asked, or it went on)"""
+    logged = [f"500 {m}" for m in re.findall(r"unexpected error in (\S+ \S+)", server_said())]
+    return [*_BAD, *logged]
+
+
+def _watch(page_or_context):
+    def heard(r):
+        if r.status >= 500 and "//127.0.0.1" in r.url:
+            _BAD.append(f"{r.status} {r.request.method} {r.url}")
+    page_or_context.on("response", heard)
+    return page_or_context
+
+
+def watched(browser):
+    """every page of the browser tells of an answer of 500 or more"""
+    new_context, new_page = browser.new_context, browser.new_page
+    browser.new_context = lambda *a, **kw: _watch(new_context(*a, **kw))
+    browser.new_page = lambda *a, **kw: _watch(new_page(*a, **kw))
+    return browser
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "answers_500(part): the test makes the server (or a route of its own) answer 500 on purpose, at an address with `part` in it")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    _BAD.clear()
+    for log in list(_SERVERS):
+        if os.path.isfile(log):
+            _SERVERS[log] = os.path.getsize(log)
+        else:
+            del _SERVERS[log]
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    """An answer of 500 or more fails the test that met it, also where the page went on as if nothing was."""
+    outcome = yield
+    allowed = [m.args[0] for m in item.iter_markers("answers_500")]
+    wrong = [x for x in _wrong() if not any(part in x for part in allowed)]
+    if wrong and outcome.excinfo is None:
+        outcome.force_exception(AssertionError("the server answered with an error: " + "; ".join(dict.fromkeys(wrong))))
 
 
 def plain(s) -> str:
@@ -102,6 +177,11 @@ def pytest_runtest_makereport(item, call):
     """A test that failed says where the page stood, and the study: a wait that ran out on GitHub's machine only said that it did."""
     rep = (yield).get_result()
     pg = getattr(item, "funcargs", {}).get("pg")
+    if rep.failed:
+        said = server_said()
+        at = said.rfind("Traceback (most recent call last)")
+        if said:                                           # the last traceback from where it begins, else the end of what was said
+            rep.sections.append(("the server's words", said[max(0, at - 600):][:9000] if at >= 0 else said[-3000:]))
     if call.when != "call" or not rep.failed or pg is None:
         return
     try:
@@ -160,7 +240,7 @@ class _Browsers:
         if b is None or not b.is_connected():
             exe = os.environ.get("SV_CHROMIUM")
             b = self.p.chromium.launch(args=list(args), **({"executable_path": exe} if exe else {}))
-            self.live[key] = slowed(b, float(os.environ.get("SV_SLOW") or 1), float(os.environ.get("SV_LAG") or 0))
+            self.live[key] = watched(slowed(b, float(os.environ.get("SV_SLOW") or 1), float(os.environ.get("SV_LAG") or 0)))
         return b
 
     def close(self):

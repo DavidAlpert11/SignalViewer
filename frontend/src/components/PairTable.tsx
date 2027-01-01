@@ -5,6 +5,7 @@ import { fdText, plotter, useFdSource, useFlightData, valueAt } from "../flightN
 import { useT, type TKey } from "../i18n";
 import { fmtHud } from "../mapDefaults";
 import { actions, useApp, type MapObject, type Plot } from "../store";
+import { saidHeights } from "./globe/heights";
 import type { ObjState } from "./globe3dParts";
 
 export interface PairStates { p: ObjState; s: ObjState; kindP: string; kindS: string; /** the moment shown (null: the end) */ t: number | null }
@@ -19,8 +20,9 @@ export default function PairTable({ plot, P, S, now }: { plot: Plot; P: MapObjec
   // (the difference without its unit: the two beside it have it, and the box stays narrow)
   const signed = (v: number, unit: "height" | "speed" | "angle") => { const x = fmtHud(v, unit, lang).match(/[-\u2212]?[\d.,]+/)?.[0] ?? "–"; return `${Number(v.toFixed(1)) > 0 ? "+" : ""}${x}`; };
   const compass = (h: number | null) => (h === null ? null : ((h % 360) + 360) % 360);
+  const [hp, hs] = saidHeights(now.p, now.s);              // (above one thing: the number of the plot, where the two are of the same start)
   const base: [TKey, "height" | "speed" | "angle", number | null, number | null, (() => void) | undefined][] = [
-    ["globeAlt", "height", now.p.alt, now.s.alt, plotBoth(P.alt, S.alt)], ["g3Gs", "speed", now.p.gs, now.s.gs, undefined], ["g3Vs", "speed", now.p.vs, now.s.vs, undefined],
+    ["globeAlt", "height", hp.v, hs.v, plotBoth(P.alt, S.alt)], ["g3Gs", "speed", now.p.gs, now.s.gs, undefined], ["g3Vs", "speed", now.p.vs, now.s.vs, undefined],
     ["g3Hdg", "angle", compass(now.p.hdg), compass(now.s.hdg), plotBoth(P.yaw, S.yaw)], ["g3Pitch", "angle", now.p.pitch, now.s.pitch, plotBoth(P.pitch, S.pitch)], ["g3Roll", "angle", now.p.roll, now.s.roll, plotBoth(P.roll, S.roll)]];
   const keys = [...new Set([...(dp?.rows ?? []), ...(ds?.rows ?? [])].map((r) => r.key))];
   const row = (d: FlightData | null, k: string) => d?.rows.find((r) => r.key === k);
@@ -38,7 +40,7 @@ export default function PairTable({ plot, P, S, now }: { plot: Plot; P: MapObjec
         <thead><tr><th /><th><i style={{ background: P.color }} />{P.name}</th><th title={t("pairDiffHint", { a: S.name, b: P.name })}>Δ</th><th><i style={{ background: S.color }} />{S.name}</th></tr></thead>
         <tbody>
           {base.filter(([, , a, b]) => a !== null || b !== null).map(([k, unit, a, b, go]) => (
-            <tr key={k} data-pair={k}><th scope="row">{name(t(k), go)}</th>
+            <tr key={k} data-pair={k}><th scope="row">{name(t(k), go)}{k === "globeAlt" && plot.ground !== "grid" && <small className="pair-ref"> {t(`hOver_${hp.ref}`)}</small>}</th>
               <td><bdi dir="ltr">{a === null ? "–" : fmtHud(a, unit, lang)}</bdi></td>
               <td className="pair-d"><bdi dir="ltr">{a === null || b === null ? "–" : signed(k === "g3Hdg" || k === "g3Roll" ? turn(b - a) : b - a, unit)}</bdi></td>
               <td><bdi dir="ltr">{b === null ? "–" : fmtHud(b, unit, lang)}</bdi></td></tr>))}

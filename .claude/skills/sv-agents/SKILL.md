@@ -36,11 +36,11 @@ other, or you add the lines yourself.
 ## The loop
 
 understand -> plan (3-6 lines in the brief, who owns which files) -> brief -> build -> **read the diff** -> review -> fixes back to
-the *same* builder (SendMessage: it still knows the task) -> the *same* reviewer verifies them (fixes break things too) -> **one** whole check on the branch, only now -> merge (`git merge --no-ff agent/<task>`) -> **run the checks yourself**
--> push to main -> TASKS.md, CHANGELOG, ROADMAP -> `git worktree remove` and the branch.
+the *same* builder (SendMessage: it still knows the task) -> the *same* reviewer verifies them (fixes break things too) -> **one** whole check on the branch, only now -> merge with **`python tools/land.py agent/<task> "Merge ..."`** (merges, looks for marks of a conflict, compiles, tests, and only then pushes; after a conflict: `--push`)
+-> TASKS.md, CHANGELOG, ROADMAP -> `git worktree remove` and the branch.
 **A test red twice on one branch stops the merge until its cause is known**, also when it is green the third time and "only slow": that was a wrong answer on main for two hours (2026-12-31).
 
-Reading the diff: `git diff --stat BASE..agent/x` first (a file that is not theirs? stop), then the code, then the tests: would each
+Reading the diff: `git diff --stat BASE..agent/x` first (a file that is not theirs? stop), `python tools/layers.py gone` in the branch's worktree (a test that left: why?), then the code, then the tests: would each
 fail without the change? (`git stash` the source, run the test). An existing test that was changed: why?
 
 ## The brief

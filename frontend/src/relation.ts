@@ -5,6 +5,7 @@ import { translate } from "./i18n";
 import { actions, useApp, type MapObject, type Plot } from "./store";
 import { attitudeOf, hasOwnAttitude, trackRequest } from "./mapObjects";
 import { createFrameGroup, freeGroup } from "./frames";
+import SCALE from "../../backend/svcore/error_scale.json";
 import { putRuns, runsNow, together } from "./madeTogether";
 
 /* N7 (Tacview-like): a primary and a secondary object and what is between them - at the cursor (the
@@ -425,11 +426,13 @@ export function errorAlong(P: Tr, ph: (i: number) => number, S: Tr, sh: (j: numb
   const drawn = rows.length > max ? pathThin([rows.map((r) => r.d)], rows.length, max).map((k) => rows[k]) : rows;
   return { rows: drawn, median, p95, same: median < 20 };
 }
-/** The colour of an error of `q` (= d / p95): green, amber at half, red at the 95th percentile. */
+/** The colour of an error of `q` (= d / p95): blue at none, orange at the 95th percentile - one scale for everybody and every picture (backend/svcore/error_scale.json). */
+const ERROR = SCALE.colors.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 export function errorColor(q: number): string {
-  const c = [[45, 164, 78], [242, 169, 59], [229, 83, 75]], x = Math.max(0, Math.min(1, q)) * 2, k = Math.min(1, Math.floor(x)), f = x - k;
-  const v = c[k].map((a, i) => Math.round(a + (c[k + 1][i] - a) * f));
+  const x = Math.max(0, Math.min(1, q)) * (ERROR.length - 1), k = Math.min(ERROR.length - 2, Math.floor(x)), f = x - k;
+  const v = ERROR[k].map((a, i) => Math.round(a + (ERROR[k + 1][i] - a) * f));
   return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
 }
+export const errorRamp = `linear-gradient(90deg, ${SCALE.colors.join(", ")})`;
 /** XY-1: on a plain ground a person made, a few metres apart is two objects side by side, not one by two sources - unless they are named so. */
 export const mayBeOne = (plot: Pick<Plot, "ground" | "relief">, a: MapObject, b: MapObject) => plot.ground !== "grid" || !!plot.relief || [a, b].every((o) => ["truth", "navigation", "receiver"].includes(o.cls ?? ""));

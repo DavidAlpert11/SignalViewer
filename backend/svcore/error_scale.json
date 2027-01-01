@@ -1,0 +1,4 @@
+{
+ "_about": "The colour of an error on a map: from none to the most (the distance its 95th percentile has), blue to orange - told apart by everyone, on a light map and a dark one. ONE file read by the app (frontend/src/relation.ts, at build time) and by the report's 3D view (backend/app/scene3d.py). Edit here; every picture follows. tests/test_error_scale.py.",
+ "colors": ["#1f74c4", "#8f7f86", "#e8730c"]
+}

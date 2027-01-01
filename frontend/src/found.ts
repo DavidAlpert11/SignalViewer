@@ -218,6 +218,16 @@ const placedAlready = (run: RunInfo) => {
 const mapIn = (tabId: string) => useApp.getState().ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.objects?.length);
 const pairOf = (p: Plot) => JSON.stringify([p.primaryObject, p.relatedObjects]);
 
+type Heights = NonNullable<NonNullable<ChainResult["answer"]>["heights"]>;
+/** Is anything in it not above the sea, as it would be drawn by itself? */
+const readElsewhere = (h: Heights | null | undefined) => !!h && (h.ref === "home" || h.ref === "ground" || Object.values(h.of ?? {}).includes("home"));
+/** An object drawn with its heights as the server read them: each by itself (a receiver above the sea beside a truth from its start). */
+export function drawAs(o: MapObject, h: Heights): void {
+  const ref = h.of?.[o.lat] ?? h.ref;
+  if (ref === "ground") o.alt = null;
+  else if (ref === "home") { o.altRef = "home"; if (h.guess) o.altGuess = true; }
+}
+
 /** The check's answer on a map that was drawn before it: what the heights are above, the receiver it speaks of, the pair it compares.
  *  `drawn`: the map as it was drawn - what a person changed on it since stays as they left it. */
 async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string, drawn: Plot): Promise<void> {
@@ -231,12 +241,12 @@ async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string, drawn:
   const now = plotNow();
   if (!now) return;
   if (pairOf(now) === pairOf(drawn)) pairRefNav(plot.id, cands, ref, ch.answer?.nav[0]?.name);
-  const ref0 = ch.answer?.heights?.ref;
-  if (ref0 === "home" || ref0 === "ground") useApp.getState().commit((ws) => {
+  const high = ch.answer?.heights;
+  if (readElsewhere(high)) useApp.getState().commit((ws) => {
     for (const o of ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.id === plot.id)?.objects ?? []) {
       const was = drawn.objects?.find((x) => x.id === o.id);
       if (!o.lat.startsWith(`${run.id}/`) || (was && (was.alt !== o.alt || was.altRef !== o.altRef))) continue;
-      if (ref0 === "home") o.altRef = "home"; else o.alt = null;
+      drawAs(o, high!);
     }
     return ws; });
 }
@@ -266,8 +276,8 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
       // GEN 7: a track is never drawn under the ground - the server says what its heights are above, the object's window changes it
       if (nowhere) for (const p of tb?.plots ?? []) if (p.id === plotId) p.ground = "grid";
-      if (high?.ref === "home" || high?.ref === "ground") for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
-        if (o.lat.startsWith(`${run.id}/`) || high.corner !== undefined) { if (high.ref === "home") o.altRef = "home"; else o.alt = null; }
+      if (readElsewhere(high)) for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
+        if (o.lat.startsWith(`${run.id}/`) || high!.corner !== undefined) drawAs(o, high!);
       return ws; });
   }
   return mapTab;

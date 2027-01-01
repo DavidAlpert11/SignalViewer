@@ -15,7 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "frontend", "src", "api.gen.ts")
-AREAS = ("objects", "maps", "sweeps_far")
+AREAS = ("objects", "maps", "heights", "sweeps_far")
 HEAD = "/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: {}). Do not edit by hand. */\n"
 
 

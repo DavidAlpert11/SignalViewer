@@ -352,7 +352,10 @@ flight. Nothing is copied; each file keeps its own rate.
   so a noisy position does not shake the view; *Exact* stays right on it.
   On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
   From above a drag moves the map also on the object; Ctrl+drag tilts it.
-  In **Tools**: **Clean picture** - one press for a picture to show others, the tracks, the vehicle and what it aims at, nothing else; the vehicle's recorded attitude along the track, and a curtain from it to the ground (by itself in *From the side*) - on any map of yours.
+  In **Tools**: **Clean picture** - one press for a picture to show others, the tracks, the vehicle and what it aims at, nothing else; the vehicle's recorded attitude along the track, and a curtain from it to the ground - on any map of yours.
+- **How high it flew:** a vehicle that left the ground has a curtain from its track down to the ground by itself, as you first see it and *From the side*; *Tools ▸ Curtain to the ground* takes it off, and
+  what you choose stays with the map. The highest point of the reference says its height above the ground. *From above*, where two vehicles' tracks cross, the height of each is written, the higher one first. A car and a boat have none of these.
+  *Alt* on the map is the number of the plot, with what it is above: the sea, the start or the ground.
   A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
 - **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
@@ -1141,7 +1144,8 @@ each with its shortcut.
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
-the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
+the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview (a written report - from an example, a session, a ready report - opens
+in *Preview*, to be read; *Write* or *Both* is its editor, and stays as you left it), one save control: *Save as HTML*, every other format in
 *PDF, Word… ▾* beside it, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
@@ -1153,8 +1157,8 @@ step by step, each with *Do it* (the same tasks are rows in Ctrl+K), *What's new
 version (it opens by itself once after an update; *Updated to X* links to it), and the user guide (F1) has a search
 box. With two lines or more selected (Ctrl+click the legend chips or the signal list) the plot bar shows
 *N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
-used says why next to it. Short tips appear once the first time you do something that has a next step (select two
-lines, measure a span, open a second file); *Settings → Show the tips again* brings them back.
+used says why next to it. A note is said once when something you knew has moved, and before the map fetches a real
+photo; *Settings → Show the tips again* brings them back.
 
 **The menus.** Every right-click menu is a few groups with headings and at most a dozen rows; the rest is one hover
 away (a row with › opens its own list). A **line's chip**: *Find ▸* (above / below a value, rises, changes, missing
