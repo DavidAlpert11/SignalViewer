@@ -117,7 +117,7 @@ def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
     back) once more. At 177.412 the roll's start is known only to 177.3 .. 177.412, where an entry stands: it cannot be told, and neither tally takes it."""
     # (the first sample that has moved, read raw: 60.732 is -5.08, -4.47, -4.76, -4.32, -4.08, -3.62 from 60.77 on, a climb that began long before the 60.972 that was told; 152.172 is
     # 1.08 as its two before it and 152.212 is 6.68; at 207.092 it is the sample before the first that is off: -2.22, then -1.57)
-    jumps = [34.372, 44.412, 60.732, 80.972, 103.372, 129.252, 152.212, 177.412, 202.892, 207.092]
+    jumps = [34.372, 44.412, 60.732, 80.972, 103.372, 129.252, 152.212, 177.412, 202.972, 207.092]
     st, rid = opened(COPTER)
     entries = [float(t) for t in st._source().signal(f"{rid}/MODE.Mode")[0]][1:]
     assert entries == pytest.approx([34.412, 46.412, 60.412, 177.412, 218.412])

@@ -551,21 +551,24 @@ def _course(x: np.ndarray, y: np.ndarray, s2: float) -> int:
     return out
 
 
-def _before(tt: np.ndarray, z: np.ndarray, nb: int, sd: float, wander: float) -> Tuple[int, int, int, int]:
-    """Of the nb samples before a rise: (the last of those its own course is read from, for how many samples back it is that course, its order, by which sample it has surely been left)."""
+def _before(tt: np.ndarray, z: np.ndarray, nb: int, sd: float, fine: float, wander: float, strict: bool) -> Tuple[int, int, int, int]:
+    """Of the nb samples before a rise: (the last of those its own course is read from, for how many samples back it is that course, its order, by which sample it has surely been left).
+    fine: its own noise; sd: no less than what is too little of the move to be its beginning.
+    strict: its course is only as long as it holds to its own noise."""
     # its own course, from the samples just before (not the very last, where it may be on its way already): as many as one course explains
     unit = max(float(tt[-1] - tt[0]), 1e-300)
     early = nb - min(nb // 3, max(NEAR_BASE // 2, (len(z) - nb) // 2))
     n = min(early, 4 * NEAR_BASE)
+    hold = .1 * sd + fine if strict else sd
     while True:
         b = early - n
         xb = (tt[b:early] - tt[early - 1]) / unit
-        q = _course(xb, z[b:early], sd * sd)
+        q = _course(xb, z[b:early], fine * fine)                         # (however little it drifts beside the move: many samples of it are no noise)
         V = np.vander(xb, q + 1, increasing=True)
         G = np.linalg.pinv(V.T @ V)
         c = G @ (V.T @ z[b:early])
         left = float(np.mean((z[b:early] - V @ c) ** 2)) * n / max(1, n - q - 1)
-        if n <= FEW or left <= sd * sd * (1 + 3 * np.sqrt(2 / n)):
+        if n <= FEW or left <= hold * hold * (1 + 3 * np.sqrt(2 / n)):
             break
         n = max(FEW, n * 2 // 3)
     own = n + nb - early if q else len(z)                          # so many samples back it is that course
@@ -605,7 +608,7 @@ def _tried(x: np.ndarray, span: float, Q: np.ndarray, v0: np.ndarray) -> np.ndar
     return err
 
 
-def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, size: float, noise: float, wander: float) -> Optional[Tuple[float, float, float]]:
+def _begins_by(strict: bool, t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, size: float, noise: float, wander: float) -> Optional[Tuple[float, float, float]]:
     """When a slow rise began, from the samples near its beginning alone: (the likeliest, surely not before, surely by then). Before it a level, a steady course or one that
     bends, whichever its samples show (`_course`); after it a step, a line or a bend (a start that is soft at first): every moment that one of the shapes fits about as well
     stays in the band. What follows is taken in only as far as one of them still fits. a: the first sample of its own; i0 .. i1: where the line through all of it says; end: where the rise does."""
@@ -614,13 +617,15 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
         return None
     sd = float(np.median(np.abs(np.diff(base)))) * 1.4826 / np.sqrt(2) if len(base) > 2 * FEW else noise
     digit = digit_of(y[a:end + 1])
+    fine = max(.7 * noise, digit * .3, 1e-7 * abs(size)) if sd < .002 * abs(size) else sd
     sd = max(sd, .7 * noise, digit * .3, .002 * abs(size))                # (a thousandth of it is not its beginning)
     if digit > .3 * sd:                                                   # (whole numbers: half of their steps are 0, and the middle one of them is a whole number too)
         sd = max(sd, float(np.std(base)))
+        fine = max(fine, digit * .3)
     tt = t[a:end + 1]
     z = (y[a:end + 1] - float(np.median(base))) * (1.0 if size > 0 else -1.0)
     unit = max(float(tt[-1] - tt[0]), 1e-300)
-    early, own, q, by = _before(tt, z, len(base), sd, wander)
+    early, own, q, by = _before(tt, z, len(base), sd, fine, wander, strict)
     bands: List[Tuple[float, float, float]] = []
     for q in range(q, 4):                                                 # (a course that its own first part did not show)
         n0, after = max(1, min(by, len(z) - 1)), 2
@@ -642,6 +647,9 @@ def _begins(t: np.ndarray, y: np.ndarray, a: int, i0: int, i1: int, end: int, si
             least, free = float(err.min()), max(1, len(v) - 3 - q)
             if not np.isfinite(least) or least > s2 * (free + 2 * np.sqrt(2 * free) + 3):
                 if bands or e == len(z):
+                    break
+            elif float(v0 @ v0) <= least + SURE_BEGIN * max(s2, least / free) * wander:
+                if e == len(z):                                           # (as well with no beginning at all: nothing of it is to be seen yet)
                     break
             else:
                 each = err.min(0)
@@ -683,6 +691,13 @@ def _kink(y: np.ndarray, a: int, b: int, size: float, noise: float) -> Optional[
             return a + int(q) + 1
         return None
     return None
+
+
+def _begins(t: np.ndarray, *about) -> Optional[Tuple[float, float, float]]:
+    """The same with its own course read over as long as it about holds, and only as long as it holds to its noise: how far back a course is believed is a choice, and where the
+    two do not agree neither rules the other's moments out."""
+    got = [x for x in (_begins_by(strict, t, *about) for strict in (True, False)) if x]
+    return (got[0][0], min(x[1] for x in got), max(x[2] for x in got)) if got else None
 
 
 FORMS = (lambda u: u, lambda u: u * u, lambda u: u ** 3, _soft)              # a whole rise, from 0 to 1: a line, two that begin softly, one that also ends so
