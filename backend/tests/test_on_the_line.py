@@ -257,10 +257,10 @@ def test_a_limit_kept_says_the_closest_and_the_room(tmp_path):
 
 
 def test_an_infinite_value_passes_a_limit_and_is_said_in_words(tmp_path):
-    from svcore.limits import check_limits
+    from svcore.limits import check_limits, passed_sides
     y = np.zeros(50); y[20] = np.inf
     r = check_limits(np.arange(50.0), y, None, 10)
-    seen = otl.seen_range(r, [(None, None)], [r], (0.0, 49.0))
+    seen = otl.seen_range(r, [(None, None)], [passed_sides(np.arange(50.0), y, None, 10)], (0.0, 49.0))
     json.dumps(seen, allow_nan=False)
     page, = otl.answers([{"name": "a", "signal": "y", "status": "fail", "violations": 1, "timeOutside": 1.0, "seen": seen}], [{"signal": "y", "hi": 10}])
     assert page["head"] == "It goes above the limit of 10, for 1 s from 20 s" and [p["type"] for p in page["marks"][0]["parts"]] == ["level", "over"]

@@ -2,11 +2,31 @@
 [lo, hi] (either may be None = no limit). The values checked are the ones on the plot
 (scale and offset applied) - what the engineer set the limit against. A missing value (NaN) is not
 checked; +inf is above any hi and -inf below any lo."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 MAX_SPANS = 500
+
+
+def _judged(t: np.ndarray, y: np.ndarray, t0: Optional[float], t1: Optional[float]) -> Tuple[np.ndarray, np.ndarray]:
+    """The samples a limit is judged on: those of the window, without the missing ones."""
+    t = np.asarray(t, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    if t0 is not None and t1 is not None:
+        i0, i1 = np.searchsorted(t, min(t0, t1), "left"), np.searchsorted(t, max(t0, t1), "right")
+        t, y = t[i0:i1], y[i0:i1]
+    ok = ~np.isnan(y)                                 # AUTO-2: an infinite value (an overflow) is outside, not skipped
+    t, y = t[ok], y[ok]
+    return t, y
+
+
+def passed_sides(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float], t0: Optional[float] = None,
+                 t1: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+    """Each limit that was passed, by itself: {"hi": ..., "lo": ...} (_side) - `check_limits` counts the two together."""
+    t, y = _judged(t, y, t0, t1)
+    off = {"hi": None if hi is None else np.maximum(y - hi, 0), "lo": None if lo is None else np.maximum(lo - y, 0)}
+    return {side: _side(t, y, o) for side, o in off.items() if o is not None and o.any()}
 
 
 def _side(t: np.ndarray, y: np.ndarray, off: np.ndarray) -> Dict[str, Any]:
@@ -25,13 +45,7 @@ def _side(t: np.ndarray, y: np.ndarray, off: np.ndarray) -> Dict[str, Any]:
 
 def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float],
                  t0: Optional[float] = None, t1: Optional[float] = None) -> Dict:
-    t = np.asarray(t, dtype=np.float64)
-    y = np.asarray(y, dtype=np.float64)
-    if t0 is not None and t1 is not None:
-        i0, i1 = np.searchsorted(t, min(t0, t1), "left"), np.searchsorted(t, max(t0, t1), "right")
-        t, y = t[i0:i1], y[i0:i1]
-    ok = ~np.isnan(y)                                 # AUTO-2: an infinite value (an overflow) is outside, not skipped
-    t, y = t[ok], y[ok]
+    t, y = _judged(t, y, t0, t1)
     res: Dict[str, Any] = {"lo": lo, "hi": hi, "samples": int(len(y)), "pass": True, "violations": 0,
            "timeOutside": 0.0, "first": None, "worst": None, "worstT": None, "spans": []}
     if not len(y) or (lo is None and hi is None):
@@ -65,7 +79,6 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
         if len(spans) < MAX_SPANS:
             spans.append([ta, tb])
     k = int(np.argmax(np.abs(excess)))
-    res["per"] = {side: _side(t, y, off) for side, off in (("hi", over), ("lo", under)) if off.any()}
     res.update({"pass": False, "violations": len(starts), "timeOutside": outside, "first": float(t[starts[0]]),
                 "last": float(t[ends[-1]]) if ends[-1] < len(t) else float(t[-1]),
                 "worst": float(excess[k]), "worstT": float(t[k]), "spans": spans})

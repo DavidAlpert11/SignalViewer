@@ -46,7 +46,7 @@ import numpy as np
 from app.on_the_line import seen_range
 from app.reportparts_investigate import noise_said
 from svcore.compare import loop_angle_period
-from svcore.limits import check_limits
+from svcore.limits import check_limits, passed_sides
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
 from svcore import shape as sh
@@ -247,10 +247,8 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     y = un.convert(y, su, cu)
                     note = f"{full} converted from {su} to {cu}"
                 res["unit"] = cu
-            parts = [check_limits(t, y, c.get("lo"), c.get("hi"),
-                                  *((None, None) if a is None and b is None else
-                                    (-np.inf if a is None else a, np.inf if b is None else b)))
-                     for a, b in wins]
+            windows = [(None, None) if a is None and b is None else (-np.inf if a is None else a, np.inf if b is None else b) for a, b in wins]
+            parts = [check_limits(t, y, c.get("lo"), c.get("hi"), a, b) for a, b in windows]
             failed = [p for p in parts if not p["pass"]]
             res["samples"] = sum(p["samples"] for p in parts)
             if not res["samples"]:
@@ -277,7 +275,8 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
             if res["status"] in ("pass", "fail"):         # where on the signal it was read, for its picture
                 part = worst if failed else near
                 if part is not None and len(t):
-                    res["seen"] = seen_range(part, wins, parts, (float(t[0]), float(t[-1])))
+                    sides = [passed_sides(t, y, c.get("lo"), c.get("hi"), a, b) for (a, b), p in zip(windows, parts) if not p["pass"]]
+                    res["seen"] = seen_range(part, wins, sides, (float(t[0]), float(t[-1])))
                     if c.get("unit") and su and note:      # drawn in the unit it was judged in: what that does to the signal's own values
                         z = un.convert(np.array([0.0, 1.0]) * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0), su, cu)
                         res["seen"].update(unit=cu, scale=float(z[1] - z[0]), offset=float(z[0]))

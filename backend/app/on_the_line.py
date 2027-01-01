@@ -158,18 +158,18 @@ class _Say:
         return self.w[key].format(ref=self.ref, **kw)
 
 
-def seen_range(part: Dict[str, Any], wins: Sequence[Tuple[Optional[float], Optional[float]]], parts: Sequence[Dict[str, Any]],
+def seen_range(part: Dict[str, Any], wins: Sequence[Tuple[Optional[float], Optional[float]]], sides: Sequence[Dict[str, Dict[str, Any]]],
                file: Tuple[float, float]) -> Dict[str, Any]:
     """Where a limit was judged on the signal: the windows it holds in, and for each side that was passed (`per`) its farthest sample, the
     stretch that one is in, the parts of each window beyond it, for how long and when; met: the sample closest to a limit. part: the window
-    that decides (svcore/limits.py check_limits), parts: all of them."""
+    that decides (svcore/limits.py check_limits), sides: what was passed in each window that failed (passed_sides)."""
     windows = [[max(file[0], file[0] if a is None else float(a)), min(file[1], file[1] if b is None else float(b))] for a, b in wins]
     out: Dict[str, Any] = {"file": list(file), "windows": windows}
     if part["pass"]:
         return {**out, "side": part.get("near"), "peak": [part["closestT"], part["closest"]] if part.get("closest") is not None else None, "per": {}}
     per: Dict[str, Any] = {}
     for side in ("hi", "lo"):
-        of = [p["per"][side] for p in parts if side in p.get("per", {})]
+        of = [p[side] for p in sides if side in p]
         if of:
             far = max(of, key=lambda q: q["by"])
             per[side] = {"peak": far["peak"], "stretch": far["stretch"], "outer": [q["outer"] for q in of], "times": sum(q["times"] for q in of),
