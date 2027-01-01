@@ -51,7 +51,7 @@ def pulses(r, times, hold):
     return np.array(e), np.array(z)
 
 
-def manoeuvre(length, most, others, even=True):
+def manoeuvre(length, most, others, even=True, still=0):
     """S jumps once in each of 4 - 9 busy stretches, and the others move 1 .. most times in each, anywhere: none of them has to do with it."""
     def make(r):
         m = np.sort(r.uniform(30, 560, r.integers(4, 10)))
@@ -66,6 +66,7 @@ def manoeuvre(length, most, others, even=True):
             e, z = pulses(r, ev, .6) if r.random() < .5 else (np.sort(ev), np.ones(len(ev)))
             w.step(r, f"C{i}", e, 10 * z * r.choice([-1, 1]), scatter(r))
             w.unrelated.add(f"C{i}")
+        w.quiet(r, still)
         return w
     return make
 
@@ -425,6 +426,8 @@ WORLDS = {"a slow process": slow_process, "exactly still, then a lag, its comman
           "shared manoeuvres, most in the middle, 6 s, to 6 changes, 30 others": manoeuvre(6, 6, 30, False),
           "an event log beside it, written in the very sample": events_beside, "asked about an event log": asked_of_events,
           **{f"bursts: manoeuvres of {s} s, to {c} changes, {n} others": manoeuvre(s, c, n) for s, c, n in ((1, 3, 10), (1, 5, 10), (1, 20, 10), (1.5, 2, 10), (1, 5, 30), (2, 10, 10), (3, 20, 10))},
+          "bursts: manoeuvres of 1 s, to 1 changes, 10 others, 14 that never move": manoeuvre(1, 1, 10, still=14),
+          "bursts: manoeuvres of 1 s, to 5 changes, 10 others, 14 that never move": manoeuvre(1, 5, 10, still=14),
           "bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 others": chattering(1, 5, 10), "a burst before each of 7 jumps, 29 unrelated": burst_before}
 
 SOFT = .25              # seconds: a quarter of the shortest time that is ever looked back (1 s); a miss longer than that could put what came before on the wrong side
