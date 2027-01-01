@@ -11,6 +11,7 @@
   #wrap:has(#drawn:not([hidden])) .svrel { bottom: 52px; }       /* over the line about the picture, not on it */
   #wrap:has(#coarse:not([hidden])) .svrel { bottom: 80px; }       /* over the line about the ground, not on it */
   #drawn { position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 60%; margin: 0; background: var(--panel); border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--ink, inherit); pointer-events: none; }
+  #drawn.goes { pointer-events: auto; cursor: pointer; text-decoration: underline dotted; }
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
   #wrap #mini { position: absolute; inset: auto; top: 40px; inset-inline-end: 8px; width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: crosshair; }
   #errscale { position: absolute; top: 8px; inset-inline-end: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 11px; }
@@ -77,7 +78,7 @@ if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
 if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
 if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no credits of one
 // on the picture itself, so that it stays when the page is photographed: what is drawn there and is not so
-const said = (larger) => { const x = [D.nowhere, D.guess ? S.guess : "", D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
+const said = (larger) => { const x = [D.nowhere, D.guess ? S.guess : "", D.drawn ? S.drawnGround : "", larger ? S.notToScale : "", D.under].filter(Boolean).join(" · ");
   if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
 said(false);
 // one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as the app: globe/tracks.ts oneVehicle)
@@ -177,7 +178,7 @@ if (!webgl()) {
   const texs = {};
   for (const [th, url] of Object.entries(D.textures)) { const tx = new T.TextureLoader().load(url, () => need()); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; texs[th] = tx; }
   const groundMat = new T.MeshLambertMaterial({ color: 0xffffff });
-  scene.add(new T.Mesh(geo, groundMat));
+  { const near = new T.Mesh(geo, groundMat); near.renderOrder = -11; scene.add(near); }      // (the ground first: what it hides is drawn next, before all the rest)
   // P5: the far ground to the horizon - under the near one (2 m lower, and not drawn inside the near box:
   // no seam), its edge fading into the sky with fog
   const grounds = [geo];
@@ -196,7 +197,7 @@ if (!webgl()) {
         `void main() { if (abs(svW.x - (${box.cx.toFixed(2)})) < ${box.hx.toFixed(2)} && abs(svW.z - (${box.cz.toFixed(2)})) < ${box.hz.toFixed(2)}) discard;`);
     };
     for (const [th, url] of Object.entries(D.far.textures || {})) { const tx = new T.TextureLoader().load(url, () => need()); tx.colorSpace = T.SRGBColorSpace; farTexs[th] = tx; }
-    const far = new T.Mesh(farGeo, farMat); far.renderOrder = -1; scene.add(far);
+    const far = new T.Mesh(farGeo, farMat); far.renderOrder = -12; scene.add(far);
     grounds.push(farGeo);
     const side = F1 - F0;
     scene.fog = new T.Fog(0xdfe9f3, 0.6 * side, 1.4 * side);
@@ -278,9 +279,17 @@ if (!webgl()) {
     models[kind] = { parts: grp, r: r0 || 1 };
   }
   const AXES = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, 1) };
+  // M3: what the ground hides of a track, faint: dashed where it does not fit the ground (whatever stands before it), a thin plain line where
+  // something only stands before it. Right after the ground and as if solid, so that only the ground can hide (the app's globe/hidden.ts)
+  const shared = (line, cut) => { const g = new T.BufferGeometry(), idx = []; for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a);
+    for (let i = 0; i + 1 < line.attributes.position.count / 2; i++) { const a = 2 * i; if (cut(i)) idx.push(a, a, a, a, a, a); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setIndex(idx); return g; };
+  const hiddenMesh = (g, mat, low) => { mat.transparent = false; mat.blending = T.CustomBlending; mat.depthWrite = false; mat.depthFunc = low ? T.AlwaysDepth : T.GreaterDepth; mats.push(mat);
+    const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = low ? -4 : -5; return m; };
   const objs = D.objects.map((o) => {
     const col = new T.Color(o.color);
-    const line = lineGeo(o.t.length, o.cut);
+    const lows = new Set(o.low || []), under_ = (i) => lows.has(i) && lows.has(i + 1);
+    const whole = lineGeo(o.t.length, o.cut), line = lows.size ? shared(whole, (i) => o.cut.has(i) || under_(i)) : whole, lowGeo = lows.size ? shared(whole, (i) => o.cut.has(i) || !under_(i)) : null;
     const tw = D.trackWidth || 2.5;                     // P8: the track's width as set in the app
     const mat = o.track === "dash" ? lineMat(o.color, tw, 18, 10) : o.track === "points" ? lineMat(o.color, tw * 1.6, 4, 8) : lineMat(o.color, tw);
     // a light edge under it: read on asphalt, a dark sea and a pale roof alike
@@ -291,13 +300,15 @@ if (!webgl()) {
     mats.push(mat, edge);
     const mesh = new T.Mesh(line, mat); mesh.frustumCulled = false; scene.add(mesh);
     const under = new T.Mesh(line, edge); under.frustumCulled = false; under.renderOrder = -1; under.visible = !over; mesh.add(under);
+    const behind = hiddenMesh(line, lineMat(o.color, Math.max(1.2, tw * 0.6), 0, 0, 0.45), false), dashes = lowGeo ? hiddenMesh(lowGeo, lineMat(o.color, tw, 7, 6, 0.8), true) : null;
+    if (!o.aim) { mesh.add(behind); if (dashes) mesh.add(dashes); }
     // a place alone between two holes has no line: a dot of the line's own width and more - no point is left out of a picture
     const lone = o.aim ? [] : o.t.map((_, i) => i).filter((i) => (o.cut.has(i) || i === o.t.length - 1) && (o.cut.has(i - 1) || !i));
     const dots = lone.length ? new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: col, size: tw + 3.5, sizeAttenuation: false })) : null;
     if (dots) { dots.geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(3 * lone.length), 3)); dots.frustumCulled = false; mesh.add(dots); }
     let ghost = null;                                 // with a trail: the rest of the track faint, when the app had it so (the same points, whole)
-    if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(line.index);
-      const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; scene.add(ghost); }
+    if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(whole.index);
+      const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; ghost.add(hiddenMesh(g, lineMat(o.color, tw * 0.6, 0, 0, 0.3), false)); scene.add(ghost); }
     const body = new T.Group(), inner = new T.Group(), nodes = {}, tinted = [];
     const m = o.aim ? null : models[o.model || o.kind];  // (`model`: the person's own file, at its own size) RP 6: a point aimed at has no model - its mark (frame)
     if (o.aim) { /* nothing: the mark is drawn over the scene */ }
@@ -333,7 +344,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, tinted, lone, dots, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, tinted, lone, dots, line, lowGeo, hid: [behind, dashes].filter(Boolean), mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -356,7 +367,7 @@ if (!webgl()) {
       if (o.cmode === "value") o.cr = rangeOf(o.cval);
       const a = ob.line.attributes.vcol.array, c = new T.Color();
       for (let i = 0; i < o.t.length; i++) { c.set(colourAt(o, o.cval[i])); a.set([c.r, c.g, c.b, c.r, c.g, c.b], 6 * i); }
-      ob.line.attributes.vcol.needsUpdate = true; ob.mat.uniforms.useV.value = 1;
+      ob.line.attributes.vcol.needsUpdate = true; ob.mat.uniforms.useV.value = 1; for (const m of ob.hid) m.material.uniforms.useV.value = 1;
       const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
       key.push(`<b>${esc(o.name)} · ${esc(o.cname)}</b>` + (o.cmode === "state"
         ? (o.ckey || []).map(([x, lab]) => `<span><i style="background:${stateCol(x)}"></i>${esc(lab)}</span>`).join("")
@@ -527,6 +538,9 @@ if (!webgl()) {
   const pts = new Map(); let pinch = null;
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", () => { autoFit = false; });
+  if (D.under && D.deepest) { const q = $("drawn"), [e, n, u] = D.deepest; q.classList.add("goes"); q.setAttribute("role", "button"); q.tabIndex = 0;      // a press: to the deepest place
+    const go = () => { autoFit = false; above = level = false; glideTo({ x: e, y: u * ex, z: -n, r: 1200, ph: 0.95 }); };
+    q.addEventListener("click", go); q.addEventListener("keydown", (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); go(); } }); }
   canvas.addEventListener("wheel", () => { autoFit = false; }, { passive: true });
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); canvas.classList.add("drag"); $("tip").style.display = "none"; });
   const up = (e) => { pts.delete(e.pointerId); pinch = null; if (!pts.size) canvas.classList.remove("drag"); };
@@ -578,6 +592,7 @@ if (!webgl()) {
       const from = trail.from(t);                                  // the trail's row under the time
       if (from === null) ob.line.setDrawRange(0, Infinity);
       else { const k0 = from === Infinity ? k : from === -Infinity ? 0 : idxAt(o, from); ob.line.setDrawRange(6 * k0, 6 * Math.max(0, k - k0)); }
+      if (ob.lowGeo) ob.lowGeo.setDrawRange(ob.line.drawRange.start, ob.line.drawRange.count);
       if (lg.hidden(objs.indexOf(ob))) ob.visible = false;           // P6: hidden in the legend
       // sitting on the object (within 15 m of it): not its own model, nor one within 20 m (a solution of the same
       // vehicle would fill the view)

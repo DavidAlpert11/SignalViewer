@@ -5,7 +5,7 @@ import { camHintSeen } from "../hints";
 import { useT } from "../i18n";
 import { fmtAway } from "../mapDefaults";
 import { boundsOf } from "../mapLayers";
-import { angleUnitOf, derivedAttitude, fallOffers, recordingOf, shownObjects, trackKey } from "../mapObjects";
+import { angleUnitOf, derivedAttitude, fallOffers, fmtDistance, recordingOf, shownObjects, trackKey } from "../mapObjects";
 import { countRender } from "../perf";
 import { modelFields, useMeshVersion } from "../placeModel";
 import { shownPlaces } from "../places";
@@ -22,6 +22,7 @@ import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
 import { useGround, useGroundLook } from "./globe/ground";
 import { curtainByItself, useHeights, useHeightWords } from "./globe/heights";
+import { underSaid } from "./globe/hidden";
 import { useTrackLines } from "./globe/lines";
 import { MeasureBox, RingTipBox } from "./globe/MapBoxes";
 import MapDocks from "./globe/MapDocks";
@@ -194,11 +195,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const { setpoints, kindOf } = useKinds(view), objColors = useTrackColors(view), { refId, refObj, canAlong } = referenceOf(plot, objects);
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
-  useTrackLines(view, { colors: objColors, refId });
+  const heights = useHeights(view, refId);
+  useTrackLines(view, { colors: objColors, refId, under: heights.under });
   useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors, placesKey });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
      attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
-  const heights = useHeights(view, refId), curtainAuto = !!refObj && curtainByItself(kindOf(refObj), !!heights.aloft[refObj.id], level ? "side" : above ? "above" : "angle", !!plot.followObject);
+  const curtainAuto = !!refObj && curtainByItself(kindOf(refObj), !!heights.aloft[refObj.id], level ? "side" : above ? "above" : "angle", !!plot.followObject);
   const curtain = !clean && (plot.curtain ?? curtainAuto), along = !clean && !!plot.attitudeTrack;
   useRelief(view, { curtain, along, canAlong, refObj });
   useHeightWords(view, heights, above);
@@ -211,7 +213,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const mark = useRunMark(view), flyTo = useFlights(view);
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
   const note = useNote(view, look, notToScale);
-  usePicture(view, note);
+  const low = underSaid(objects, heights.under, t, lang);
+  usePicture(view, [note, low?.text].filter(Boolean).join(" · "));
   const { errPrim, errInfo } = useErrorSurface(view);
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its
   // own is drawn on it (2 m over heights finer than the ground's own triangles: pieces of it went under)
@@ -263,7 +266,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {cz && objects.length > 0 && !measuring && !detached && !clean && <CameraHint centred={!!plot.followObject} above={above} />}
       {measuring && <MeasureBox points={measurePts.length} measured={measured} measureCoarse={measureCoarse} />}
       {detached && ownExt && <OwnTimeBar plot={plot} own={own} ownExt={ownExt} />}
-      {note && <div className="ground-note" role="note">{note}</div>}
+      {(note || low) && <div className="ground-note" role="note">{note}{note && low ? " · " : ""}{low && <button className="ground-under" title={t("underHint", { k: fmtDistance(low.u.doubt, lang) })} onClick={() => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 })}>{low.text}</button>}</div>}
       {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <RingTipBox ringTip={ringTip} />}
       {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}

@@ -357,6 +357,8 @@ export interface HeightProfile {
 export interface HeightsAnswer {
   /** by object: was it off the ground */
   aloft: Record<string, boolean>;
+  /** by object: where it does not fit the ground that is known */
+  under: Record<string, UnderGround>;
   /** of the reference; null: it kept to the ground, or its height is not known */
   peak: HighestPoint | null;
   /** where two tracks cross seen from above */
@@ -793,6 +795,25 @@ export interface TrackVectors {
   vn: number[];
   ve: number[];
   max: number;
+}
+
+/** A track that does not fit the ground: under it by more than the two can be wrong by. */
+export interface UnderGround {
+  /** how much of its time, 0 - 1 */
+  share: number;
+  /** m under the ground at the worst */
+  by: number;
+  t: number;
+  lat: number;
+  lon: number;
+  /** m above the sea, at the worst */
+  h: number;
+  /** m: what the ground's and the track's heights are known to there */
+  doubt: number;
+  /** how far apart (m) the ground heights there are */
+  step: number;
+  /** from when to when */
+  spans: number[][];
 }
 
 export interface VectorsBody {
