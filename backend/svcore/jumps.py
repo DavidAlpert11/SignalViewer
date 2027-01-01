@@ -717,9 +717,9 @@ def _forms(t: np.ndarray, y: np.ndarray, start: float, end: float, size: float, 
         return None
     each, unit = err.min(0), max(s2, least / free) * wander
     ok = err <= least + SURE_FORM * unit
-    # of a soft start in a noise that large only what stands out of it is asked for: from where all its samples so far say as much as one noise does
-    r = .5 * max(0.0, own / max(size * size, 1e-300) - HIDES ** 2)
-    shown = [0.0 if c is None else np.minimum((c[0] * r * (float(np.median(np.diff(t))) / (B - A))) ** (1 / c[1]), .6) for c in SHOWN]
+    # of a soft start in a noise that large only what stands out of it is asked for: from where all its samples so far say as much as half a noise does
+    hid = .5 * max(0.0, own / max(size * size, 1e-300) - HIDES ** 2)
+    shown = [0.0 if c is None else np.minimum((c[0] * hid * (float(np.median(np.diff(t))) / (B - A))) ** (1 / c[1]), .6) for c in SHOWN]
     may = np.concatenate([(A + (B - A) * shown[h])[ok[h]] for h in range(len(SHOWN))])
     cell = float(a[1] - a[0]) / 2
     lo, hi = float(may.min()) - cell, float(may.max()) + cell

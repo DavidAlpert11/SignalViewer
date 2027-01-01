@@ -127,6 +127,27 @@ def test_a_mode_change_one_line_for_one_record_the_rest_by_keyboard(pg):  # noqa
     assert p.errors == []
 
 
+def test_a_long_fall_pointed_at_on_its_way_and_what_was_seen_a_sample_earlier(pg):  # noqa: F811
+    """The pump stops at 560 s and runs down for 30 s: pointed at in the middle, it is that fall. The phase changes at 560.00, and the command's ramp is first seen at 560.02."""
+    p = pg
+    d = os.path.join(p.env["data"], "why_pump")
+    os.makedirs(d, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "examples", "bench", "pump_run_08.parquet"), d)
+    data, p.env["data"] = p.env["data"], d
+    open_files(p, "pump_run_08.parquet")
+    p.env["data"] = data
+    p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name === 'RPM_cmd').id;
+      window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 573.2, b: 577.2, at: 575.2 } }); }""")
+    answered(p)
+    assert abs(float(p.locator(".wh-jump").get_attribute("data-t")) - 560.02) < .03
+    assert "You pointed at its way: it began 13.2 s before" in plain(p.locator(".wh-fact").inner_text())
+    row = p.locator(".wh-top .wh-row[data-name=Phase]")
+    assert row.get_attribute("data-group") == "with" and "first seen one sample earlier" in plain(row.inner_text())
+    set_language(p, "he")
+    p.wait_for_function("document.querySelector('.wh-top .wh-row')?.innerText.includes('דגימה אחת לפניה')")
+    assert p.errors == []
+
+
 def test_with_no_signal_chosen_it_is_what_it_was(heavy):
     p = heavy
     asked = []

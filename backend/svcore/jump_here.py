@@ -463,7 +463,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     begin = min([float(g.t[0]), *(float(f.t[0]) for f in others.values() if len(f.t))])
     end = max([float(g.t[-1]), *(float(f.t[-1]) for f in others.values() if len(f.t))])
     own = float(g.t[0])                                                    # where the signal itself begins: before it, what is usual of it is not known
-    looked = {"from": max(begin, s.t - w), "to": max(b, s.hi) if s.hi >= a else s.hi, "seconds": min(w, s.t - begin), "begins": own, "cut": bool(s.t - 1.25 * w < own),
+    looked: Dict[str, Any] = {"from": max(begin, s.t - w), "to": max(b, s.hi) if s.hi >= a else s.hi, "seconds": min(w, s.t - begin), "begins": own, "cut": bool(s.t - 1.25 * w < own),
               # pointed at on its way up: it began so long before the stretch, out of what was pointed at
               "ago": a - s.t if s.hi < a else None}
     same, against = like_jumps(g, k)
