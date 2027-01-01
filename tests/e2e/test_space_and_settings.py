@@ -5,7 +5,7 @@ work on a Hebrew layout; Space presses a button the keyboard reached; no key act
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from conftest import settings_section  # noqa: E402
+from conftest import settings_section, until  # noqa: E402
 from test_features import env, open_files, pg, sig  # noqa: E402,F401
 
 LINKED = "(() => { const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).linkX !== false; })()"
@@ -230,3 +230,36 @@ def test_sweeps_steps_from_the_keyboard(pg):
     box.click(); pg.keyboard.press("3")
     pg.wait_for_timeout(300)
     assert pg.evaluate(flow) == "columns" and box.input_value() == "3"
+
+
+def test_a_table_that_joins_leaves_the_charts_their_choice(pg):
+    """The moment the test above fell on: while the answer for a table that had just joined was on its way, Charts and maps was an empty page that said
+    "Reading..." - no way back, no row to choose what a point is, and PgUp went nowhere."""
+    combine, answer = [], []
+    pg.route("**/api/sweep/combine", combine.append)                            # the joined table waits until the charts are on the screen
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.locator(".sw-examples").click()
+    with pg.expect_request("**/api/sweep/combine"):
+        pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
+    until(pg, here="window.__svSweeps.state().studies[0]?.tables.length === 2", answered="window.__svSweeps.state().studies[0]?.answer")
+    pg.evaluate("document.activeElement.blur()")
+    pg.keyboard.press("Alt+Digit3")
+    pg.locator(".fr-more", has_text="More").click()
+    pg.locator(".menu.ctx button", has_text="Charts and maps").click()
+    on = "document.querySelector('.sw-flow .sw-line-per [role=tab][aria-selected=true]')?.dataset.tab"
+    until(pg, sets=f"{on} === 'sets'")
+    pg.keyboard.press("PageDown")
+    until(pg, runs=f"{on} === 'runs'", answered="window.__svSweeps.idle()")
+    pg.route("**/api/sweep/evaluate", answer.append)                            # ... and its answer until PgUp was pressed
+    combine.pop().continue_()
+    until(pg, joined="window.__svSweeps.state().studies[0].tables.length === 3 && !window.__svSweeps.state().studies[0].answer",
+          reading="document.querySelector('.fr-answer').textContent.startsWith('Reading')")
+    assert pg.evaluate(on) == "runs"                                             # what was chosen stands
+    pg.keyboard.press("PageUp")
+    until(pg, back=f"{on} === 'sets'")
+    assert pg.locator(".fr-back").is_visible()
+    pg.unroute("**/api/sweep/evaluate")
+    for r in answer:
+        r.continue_()
+    until(pg, drawn="document.querySelector('.sw-flow .sw-desk')", idle="window.__svSweeps.idle()")
+    assert pg.evaluate(on) == "sets"

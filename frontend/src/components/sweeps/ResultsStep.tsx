@@ -84,7 +84,11 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const small = c && view.k === "assume" ? whoTable(t, c, q.goal?.column ?? "", view.a) : null;
   const open = (i: number) => st.setView({ pinned: i });
   const checked = { study, c, strip, place: "results" as const };
-  if (!a) return <AnswerFrame step="results" above={null} title={study.evalError ? t("rvNoAnswer") : t("rvReading")} lead={study.evalError} />;
+  // the row over a whole screen of charts - also while the answer is on its way: a table that joined took the way back and the point's choice off the screen
+  const wholeBar = <><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
+    {center === "charts" && <LinePer study={study} points />}</>;
+  if (!a) return <AnswerFrame step="results" above={null} title={study.evalError ? t("rvNoAnswer") : t("rvReading")} lead={study.evalError}>
+    {whole && <div className="rv-body" data-state="reading" data-panel="reading" data-busy={study.evalError ? 0 : 1}><section className="rv-whole">{wholeBar}</section></div>}</AnswerFrame>;
 
   const runs = canRun(study), ticked = rerunCount(study) > 0 && panel === "list" && !whole;
   /** A round of these combinations, sent: saved first, the folder emptied if the study asks, and Run opens. */
@@ -211,8 +215,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
       lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={mine ? undefined : two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns table={study.studyTable} key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <ReadAsks study={study} />
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
-        {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
-          {center === "charts" ? <><LinePer study={study} points /><Desk study={study} /></> : <AcrossView study={study} />}</section>
+        {whole ? <section className="rv-whole">{wholeBar}{center === "charts" ? <Desk study={study} /> : <AcrossView study={study} />}</section>
           : (
             <div className="fr-two">
               {panel === "list" ? <section className="fr-card fr-list"><SetsTable study={study} c={c} ranking title={<h2>{t("rvAllTitle", { n: fmtInt(a.counts.sets, lang) })}</h2>} end={<BackToPicture study={study} />} /></section>
