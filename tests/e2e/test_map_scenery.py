@@ -163,7 +163,8 @@ def test_the_strip_follows_a_track_as_it_grows(env, gl_browser, tmp_path):
     _stands(pg)
     steps["hold"] = True                             # the answer that clears the way does not come
     grow(40)
-    pg.wait_for_timeout(1500)                        # (pictures are drawn meanwhile: nothing may appear)
+    pg.evaluate("""async () => { const s = window.__svGlobe.widget.scene; for (let i = 0; i < 5; i++) await new Promise((r) => { const off = s.postRender.addEventListener(() => { off(); r(); }); s.requestRender(); }); }""")
+    assert held                                      # (five more pictures while it is held: nothing may appear)
     steps["hold"] = False
     for at, r in held:
         give(at, r)

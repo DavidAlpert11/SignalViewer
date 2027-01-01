@@ -629,7 +629,7 @@ def around(x: int, y: int, lat: Any, lon: Any, alt: Any, light: bool = False, ap
     tall, tree = (t.h > 20) & (t.kind <= TOWER), (t.kind >= TREE) & (t.kind <= CONIFER)
     share = np.where(tall, 1 - 0.3 * w, 1 - np.where(t.kind <= TOWER, 0.8 * w ** 0.8, 0.9 * np.sqrt(w)))        # (the tall houses are a town's outline from afar)
     if light:
-        share = 0.95 - np.where(t.kind <= TOWER, 0.75 * w ** 1.2, 0.85 * w ** 0.8)
+        share = np.where(t.kind <= TOWER, 0.95 - 0.75 * w ** 1.2, 0.8 - 0.7 * w ** 0.8)
     share = np.where(tree, np.maximum(share * thin, thin * FEW / max(1, int(tree.sum()))), share * thin)            # (a row of trees at a field is few: all of it)
     t = t[(d <= near) & ((_chance(np.rint(t.at[:, 0] * 2e5), np.rint(t.at[:, 1] * 2e5), 391) < share) | (t.kind == BRIDGE))]
     if not len(t):
@@ -737,8 +737,8 @@ def _crown(kind: int, light: bool = False) -> Tuple[np.ndarray, np.ndarray, np.n
         v.append((0, 0, 0.9))
         f += [(a + i, a + (i + 1) % 3, len(v) - 1) for i in range(3)]
         for i in range(7):                                                 # leaves that hang
-            b = 2 * math.pi * i / 7
-            v += [(0, 0, 0.9), *((r * math.cos(b + d), r * math.sin(b + d), z) for r, z, d in ((0.28, 1.0, -0.35), (0.5, 0.78, 0.0), (0.28, 1.0, 0.35)))]
+            way = 2 * math.pi * i / 7
+            v += [(0, 0, 0.9), *((r * math.cos(way + d), r * math.sin(way + d), z) for r, z, d in ((0.28, 1.0, -0.35), (0.5, 0.78, 0.0), (0.28, 1.0, 0.35)))]
             f += [(len(v) - 4, len(v) - 3, len(v) - 2), (len(v) - 4, len(v) - 2, len(v) - 1)]
     else:
         a, b, c = ring(0.06, 0.0, 6), ring(0.5, 0.42, 6, 0.3), ring(0.38, 0.8, 6, 0.8)
