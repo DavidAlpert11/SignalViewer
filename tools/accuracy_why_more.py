@@ -428,6 +428,7 @@ WORLDS = {"a slow process": slow_process, "exactly still, then a lag, its comman
           **{f"bursts: manoeuvres of {s} s, to {c} changes, {n} others": manoeuvre(s, c, n) for s, c, n in ((1, 3, 10), (1, 5, 10), (1, 20, 10), (1.5, 2, 10), (1, 5, 30), (2, 10, 10), (3, 20, 10))},
           "bursts: manoeuvres of 1 s, to 1 changes, 10 others, 14 that never move": manoeuvre(1, 1, 10, still=14),
           "bursts: manoeuvres of 1 s, to 5 changes, 10 others, 14 that never move": manoeuvre(1, 5, 10, still=14),
+          **{f"bursts: manoeuvres of 1 s, to {c} changes, 3 others": manoeuvre(1, c, 3) for c in (3, 5, 20)},
           "bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 others": chattering(1, 5, 10), "a burst before each of 7 jumps, 29 unrelated": burst_before}
 
 SOFT = .25              # seconds: a quarter of the shortest time that is ever looked back (1 s); a miss longer than that could put what came before on the wrong side

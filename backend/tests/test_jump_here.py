@@ -381,8 +381,28 @@ def test_in_a_busy_stretch_nothing_is_more_than_chance_but_where_the_jump_is_the
 def test_without_its_rule_a_burst_is_taken_for_a_sign(monkeypatch):
     monkeypatch.setattr(H, "most_before", lambda c, *_a: {i: 0.0 for i in c})
     assert any("a word of strength" in x for x in unseen("bursts of on and off: manoeuvres of 1 s, to 5 changes, 10 others", range(60)))
-    # with few signals beside it there is no "most of them": then what follows a jump is all that tells a manoeuvre
+    # what follows a jump tells a manoeuvre too, beside that rule
     name = "shared manoeuvres of 2 s, to 2 changes, 10 others"
     assert not unseen(name, range(12))
     monkeypatch.setattr(H, "_within", lambda t, lo, _hi: np.zeros(len(lo), bool))
     assert unseen(name, range(12))
+
+
+def test_with_few_beside_it_most_of_them_is_soon_reached_and_the_jump_has_to_be_the_last_often_enough():
+    s = np.array([60.0, 130.0, 210.0, 350.0, 480.0])
+
+    def more(n, *others):
+        c = {i: moved_at(x) for i, x in enumerate([s[:n] - .3, *others])}
+        ss = [at(x) for x in s[:n]]
+        return H.count(c[0], 0, ss, 1.0, (0, 600), len(c), False, False, 1.0, H.most_before(c, ss, 1.0)[0])["more"]
+    assert more(3) and more(3, [5.0, 300.0])                              # nothing else moves, or not there
+    assert not more(3, s[:3] - .2) and more(5, s - .2)                    # another that leads to it too: last of three, three times, is chance enough
+    assert not more(5, s + .2, s - .2)
+
+
+def test_a_dip_of_a_filter_before_its_rise_is_no_change_before_the_jump():
+    """(a zero-phase filter: it dips, rises evenly about the jump and overshoots; the dip alone is no copy of anything)"""
+    from scipy.signal import savgol_filter
+    y = 10.0 * (T >= 30)
+    r = H.why_here(src_of({"S": (T, y), "M": (T, np.round(savgol_filter(y, 41, 2), 1))}), H.Asked("r/S", 29.8, 30.8, runs=["r"]))
+    assert not r["before"] and not r["with"] and not r["after"]

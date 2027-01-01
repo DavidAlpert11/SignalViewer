@@ -23,7 +23,7 @@ STEADY = .25            # gaps scattered under this share of the usual one: a cy
 BUSY = .5               # a change in the seconds before at this share of all moments: it says nothing
 NEAR = 5                # times the seconds looked back: a jump's own surroundings
 TIE = .1                # of a sample time: two that are so near each other are one
-MANY = 4                # other signals from which "most of them" means something
+HIDDEN = .5             # of a sample time: for so long before the last sample that seems still, noise may hide the first of a move
 CLOSER = 3              # ... the closer ones, over all the signals together
 CLOSE = 60              # jumps of the signal up to which every candidate's time beside each is worked out exactly
 
@@ -114,15 +114,18 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     dt: the sample time of each; 0: it is written only when it changes, at that very moment (lo = hi)."""
     dt = min(dt_p or dt_s, dt_s or dt_p)
     # an entry written at the sample in which the other first differs (or just beside it): one moment to anyone who reads the log, whichever of the two is the entry
-    tie = (p.lo == p.hi or s.lo == s.hi) and abs(p.hi - s.hi) <= TIE * dt
-    # ... and so is the sample from which a rise is first seen in its noise: a little of it may have come before
-    tie = tie or p.lo == p.hi and s.fitted and abs(p.hi - s.lo) <= TIE * dt or s.lo == s.hi and p.fitted and abs(s.hi - p.lo) <= TIE * dt
+    an_entry = p.lo == p.hi or s.lo == s.hi
+    tie = same = an_entry and abs(p.hi - s.hi) <= TIE * dt
+    # ... and so is the last sample at which a noisy signal still seems to stand: a little of its move may be in it already
+    for entry, x in ((p, s), (s, p)):
+        tie = tie or entry.lo == entry.hi and x.fitted and -TIE * dt <= x.lo - entry.hi <= HIDDEN * dt
     if p.hi <= s.lo and not tie:
         return "before", ""
     if p.lo >= s.hi and not tie:
         return "after", ""
     apart = max(p.hi - s.lo, s.hi - p.lo)                                  # they may be so far apart, at the most
-    if apart <= (2 * 1.001 + TIE) * dt and "gap" not in (p.why, s.why):
+    # (two that are sampled: a sample each. An entry has none of its own: one sample, unless it was written in the very one that differs)
+    if apart <= ((2 if same or not an_entry else 1) * 1.001 + (TIE if an_entry else 0)) * dt and "gap" not in (p.why, s.why):
         return "with", ""
     if "gap" in (p.why, s.why):
         return "cannotTell", "gap"
@@ -185,6 +188,19 @@ def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
     # what S does while nothing happens would be lost in the candidate's last digit: its form is all there is
     hidden = g.noise / np.sqrt(max(1.0, p.rise / g.dt / 2)) * abs(p.size / s.size) < 1.5 * digit
     return "yes" if best > .6 else "maybe" if even and (hidden or best > .4) or uneven < .05 * abs(p.size) and best > .4 else ""
+
+
+def through(f: Jumps, p: Jump, s: Jump) -> Optional[Jump]:
+    """A filter dips a little before it rises: when that dip is the change that was seen first, the whole rise about the jump of S, as one; None: there is no more to it."""
+    own = s.t + s.rise / 2 if s.rise else (s.lo + s.hi) / 2
+    end = 2 * own - p.lo
+    i, j = np.searchsorted(f.t, [p.lo, end], "right")
+    if p.kind not in ("step", "ramp") or not p.lo < own or i < 1 or j >= len(f.t):
+        return None
+    was, now = float(np.median(f.y[max(0, i - 6):i])), float(np.median(f.y[j:j + 6]))
+    if abs(now - was) < 2 * abs(p.size):
+        return None
+    return Jump(p.t, p.lo, p.hi, "ramp", now - was, was, now, max(end - p.t, 0.0), p.why, i=p.i, j=int(j))
 
 
 # ------------------------------------------------------------------ (d) the other jumps, against chance
@@ -256,7 +272,7 @@ def most_before(found: Dict[str, Jumps], jumps: List[Jump], w: float) -> Dict[st
     some = jumps[:: max(1, len(jumps) // 100)]
     at, lo, hi = (np.array(x) for x in zip(*((x.t, x.lo, x.hi) for x in some)))
     moving = {i: f for i, f in found.items() if len(f)}
-    if len(moving) <= MANY:
+    if len(moving) < 2:
         return {i: 0.0 for i in moving}
     share, near, last = {}, np.zeros(len(some)), np.ones(len(some), bool)
     for i, f in moving.items():
@@ -429,7 +445,14 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         p = f.fit(q)
         assert p is not None
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
-        copy = made_from(f, p, g, s) if not other_clock and told[q][0] == "before" else ""
+        copy = ""
+        if not other_clock and told[q][0] == "before":
+            whole = through(f, p, s)
+            copy = made_from(f, p, g, s)
+            if whole and not copy:
+                # (half way through at the very jump of S, after a dip: too like a filter to be told from one, however coarse its samples)
+                half = (float(np.interp(s.t + s.rise / 2 if s.rise else (s.lo + s.hi) / 2, f.t, f.y)) - whole.before) / whole.size
+                copy = "maybe" if .25 < half < .75 else ""
         if copy == "yes":
             made.append({"id": i, "name": names[i], "how": "smoothed"})
             continue

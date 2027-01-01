@@ -36,7 +36,7 @@ class Jump:
     samples: int = 0            # of a spike
     i: int = 0                  # its first sample
     j: int = 0                  # the first sample after the rise
-    fitted: bool = False        # a rise whose beginning is the best line's: it may have begun within the sample before `lo`, unseen in the noise
+    fitted: bool = False        # it did not stand exactly still before: a little of it may have come within the sample before `lo`, unseen in the noise
     slow: bool = False          # it goes on and on, and within the seconds looked at it hardly leaves its noise: a climb that began, no jump
 
 
@@ -688,7 +688,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
     digit = digit_of(y[max(0, i - 50):j + 50])
     if digit and abs(size) < 1.5 * digit and len(np.unique(y[max(0, i - 2000):j + 2000])) > 3:
         return None                                                       # its last digit turned
-    return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i), fitted=bool(ramp and not was),
+    return Jump(at, lo, hi, "ramp" if ramp else "step", size, level, level + size, rise, why, i=i, j=max(j, i), fitted=not was,
                 slow=bool(ramp and not was and line > 1.5 * f.widest and abs(climb) * f.widest < 4 * f.noise))
 
 

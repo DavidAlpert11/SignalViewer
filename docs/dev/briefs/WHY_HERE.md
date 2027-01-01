@@ -18,6 +18,6 @@ Later: a set of signals; the other open recordings; two clocks.
 - A curve that had been bending before it turned is placed by its last digits: `6dof.vel.e` of `mission_run.csv` (12.489, 12.490, then 12.504 at 100.0 s) is said to move 0.3 s before the roll when the stretch is 3 s or longer; truly they move in one sample. With a shorter stretch its place *cannot be told*. Its beginning is asked of a level, and a level it had not.
 - A return is listed by its candidate's largest change before it, so for the roll's way back (`heavy_payload.csv`, 39.1 s) the wind stands by its rise, and its own fall is under it (by how much, and when).
 - An event log in which more than a fifth of the entries repeat the value before them is taken for a sampled signal: its change is then known only since the entry before, and *cannot be told*.
-- With four other moving signals or fewer there is no "most of them" to know a busy stretch by; what follows the jumps is all that tells it.
+- Where most of the signals that ever move moved before these jumps, *more often than chance* is said only if the jump was the last of all that moved, each time, and often enough for that to be no chance: of two that truly led to it in a recording in which nothing else moves, from five jumps on. The count (*before 3 of its 3 jumps, never without one*) is said all the same.
 
 Never "the cause". No names of signals in the rule (the owner's RULE). The limits: ACCURACY.md row 16, committed before the build.
