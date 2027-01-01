@@ -319,3 +319,40 @@ def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
     pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='1']")
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
     assert "azimuth 52" in pg.locator(".fr-answer").inner_text()
+
+
+HEADLINES = """() => { window.__heads = []; const look = () => { const h = document.querySelector('.fr-answer'), said = [h?.innerText.replace(/[^\\w ]/g, '').trim(), h?.dataset.mark];
+  if (String(window.__heads.at(-1)) !== String(said)) window.__heads.push(said); requestAnimationFrame(look); }; look(); }"""
+
+
+def test_the_headline_stays_the_chosen_ones_while_the_answer_is_worked_out(pg, tmp_path):
+    """Round 2 unticked and ticked again: until the new conclusion came, the headline was the best's - another combination than the one chosen, for
+    half a second and as long as the server took - and then the chosen one's again. Every frame is looked at, and the conclusion is held until the page waits for it."""
+    folder = tmp_path / "chosen"; folder.mkdir()
+    _study(folder, 3)
+    _open(pg, folder)
+    if pg.locator(".tp-go-on").count():
+        pg.locator(".tp-go-on").click()
+    pg.wait_for_selector(".rv-body[data-busy='0']:not([data-state=missing])")
+    pg.locator("[data-act=all]").first.click()
+    pg.locator(".sw-sets-table tbody tr", has_text="52").first.locator("input").check()
+    pg.locator("[data-act=choose-ticked]").click()
+    pg.fill(".cho-why .input", "the quiet one")
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    held, go = [], []
+    pg.route("**/api/sweep/conclusion", lambda r: r.continue_() if go else held.append(r))
+    pg.evaluate(HEADLINES)
+    for counted in ("0", "1"):
+        go.clear()
+        pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+        pg.wait_for_selector(f".tp-chip[data-chip=r2][data-counted='{counted}']")
+        pg.wait_for_selector(".fr-answer[data-mark=wait]")
+        assert pg.locator("[data-testid=sw-chosen]").count() == 0
+        go.append(1)                                                              # (asked again when a later answer came: those go through)
+        while held:
+            held.pop().continue_()
+        pg.wait_for_selector(".rv-body[data-busy='0']")
+        pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    heads = pg.evaluate("window.__heads")
+    assert {h[0] for h in heads} == {"azimuth 52"} and {h[1] for h in heads} == {"check", "wait"}, heads
