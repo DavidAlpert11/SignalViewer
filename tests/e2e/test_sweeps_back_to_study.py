@@ -25,10 +25,13 @@ def _on_disk(pg, ok):
     raise AssertionError(json.dumps(st)[:2000])
 
 
-def _reload(pg):
+def _reload(pg, until=".app"):
+    """(never `_to_sweeps`: it closes the tables it finds, and after a reload those are the study's own, on their way back. The table came some 20 - 150 ms
+    after it had looked; on a loaded computer before it, and the test closed the table it then waited for)"""
     pg.reload()
-    pg.wait_for_selector(".app")
-    _to_sweeps(pg)
+    pg.wait_for_selector(until)
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
 
 
 def test_an_example_in_the_middle_of_building_loses_nothing(pg):
@@ -79,6 +82,9 @@ def test_a_study_opens_with_its_table_by_itself(pg, tmp_path):
     pg.wait_for_selector(".sw-tbl-pill.on:has-text('strip')")
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.wait_for_selector(".rv-body")
+    _on_disk(pg, lambda st: (st.get("draft") or {}).get("path", "").endswith("strip.svstudy.json"))
+    _reload(pg, until=".sw-tbl-pill.on:has-text('strip')")                   # ... and it is there before Sweeps is pressed: it stays
+    assert pg.locator(".sw-tbl-pill.on", has_text="strip").count() == 1
 
 
 def test_a_study_opened_from_the_recent_ones_keeps_what_waits_in_it(pg, tmp_path):
