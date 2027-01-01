@@ -250,6 +250,14 @@ def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
     assert "tests/test_units_one_table.py" in arch.touched("BASE")[0]
 
 
+def test_a_part_of_a_file_brings_what_the_file_s_name_brings():
+    """the tests say loop.X, whichever file of svcore/rounds/ has X"""
+    part, door = "backend/svcore/rounds/loop_goal.py", "backend/svcore/loop.py"
+    assert all(os.path.isfile(os.path.join(ROOT, d)) and os.path.isdir(os.path.join(ROOT, parts)) for parts, d in arch.DOORS.items())
+    assert arch.by_name(part) >= arch.by_name(door)
+    assert arch.nearness(["tests/test_loop.py", "tests/test_layers.py"], [part]) == {"tests/test_loop.py": 0, "tests/test_layers.py": 1}
+
+
 def test_a_file_of_the_screen_brings_the_backend_tests_that_read_it():
     assert "tests/test_units_one_table.py" in arch.naming(["frontend/src/units.ts"])
     assert arch.nearness(["tests/test_units_one_table.py"], ["frontend/src/units.ts"]) == {"tests/test_units_one_table.py": 0}
