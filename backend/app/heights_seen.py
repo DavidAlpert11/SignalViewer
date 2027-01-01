@@ -38,8 +38,8 @@ def seen(objs: List[Dict[str, Any]], reference: Optional[str], plain: bool = Fal
         flown.append(o)
         u = None if plain else under(o["t"], o["lat"], o["lon"], o["alt"], o.get("ref") or "msl")
         if u:
-            k = np.flatnonzero(np.diff(np.r_[0, u.pop("rows").astype(int), 0]))
-            low[o["id"]] = {**u, "spans": [[float(o["t"][a]), float(o["t"][b - 1])] for a, b in zip(k[::2], k[1::2])]}
+            edge = np.flatnonzero(np.diff(np.r_[0, u.pop("rows").astype(int), 0]))
+            low[o["id"]] = {**u, "spans": [[float(o["t"][a]), float(o["t"][b - 1])] for a, b in zip(edge[::2], edge[1::2])]}
         if o["id"] == reference and air[o["id"]]:
             top = aloft.peak(np.where(np.isfinite(o["lat"]) & np.isfinite(o["lon"]), o["alt"], np.nan), g)
             if top:

@@ -240,7 +240,7 @@ export function turnParts(cz: C, model: import("cesium").Model, parts: { node: s
  *  receiver's points, a navigation solution dashed: these lie on one thin light line, with no edge round each (a chain of rings hid the
  *  vehicle and read as data points). `over`: beside a solid track - no light line, the track under it is seen between the dashes. */
 export const HALO = 1.5;
-const TRACK = "SvTrack", HIDDEN = "SvTrackHidden", tracked = new WeakSet<object>();
+const TRACK = "SvTrack", tracked = new WeakSet<object>();
 export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash?: [number, number], over = false): import("cesium").Material {
   const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: dash ? 0 : HALO, thin: over ? 0 : 0.9,
     dash: new cz.Cartesian2(...(dash ?? [1, 0])) };
@@ -253,12 +253,11 @@ export function trackMaterial(cz: C, color: import("cesium").Color, width: numbe
  *  it. Drawn as if it were solid (Cesium draws what is see-through last: it was seen over the vehicle). */
 export function hiddenMaterial(cz: C, color: import("cesium").Color, width: number, under: boolean): import("cesium").Material {
   const m = trackMaterial(cz, color, width, under ? [7, 13] : [1, 1], true);
-  const of = cz.Material.fromType(HIDDEN, { ...m.uniforms, color, halo: cz.Color.WHITE.withAlpha(0.6) });
-  of.translucent = false;
-  return of;
+  m.translucent = false;
+  return m;
 }
 function nameTrack(cz: C, uniforms: object) {
-  for (const type of [TRACK, HIDDEN]) new cz.Material({ translucent: type === TRACK, fabric: { type, uniforms: { ...uniforms },
+  new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
     source: `
 in float v_polylineAngle;
 in float v_width;

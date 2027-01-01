@@ -68,8 +68,8 @@ def under(t: np.ndarray, way: np.ndarray, over: np.ndarray, step: np.ndarray, do
         sure[i:j] = deep[i:j].any()
     rows = np.repeat(sure, b - a) & (over < 0)
     worst = int(np.argmin(np.where(sure, low, np.inf)))
-    inside = np.arange(a[worst], b[worst])
-    i = int(inside[np.argmin(np.abs(over[inside] - low[worst]))])              # (the middle of its piece: not one wild sample)
+    inside = np.arange(int(a[worst]), int(b[worst]))
+    deepest = int(inside[np.argmin(np.abs(over[inside] - low[worst]))])              # (the middle of its piece: not one wild sample)
     long = np.diff(t)                                                      # (of the time: where a receiver stands its noise makes a way of its own)
     share = float((long * (rows[1:] & rows[:-1])).sum() / max(long.sum(), 1e-9))
-    return {"under": rows, "i": i, "doubt": float(doubt[worst]), "share": share}
+    return {"under": rows, "i": deepest, "doubt": float(doubt[worst]), "share": share}

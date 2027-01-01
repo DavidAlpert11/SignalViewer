@@ -15,7 +15,7 @@ from test_features import camera_rests, env, map_drawn, pg, save_as, set_languag
 DEMO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo", "mission_ref.csv"))
 # the lines the ground hides, as they are drawn now: how many points of each, dashed or plain, and how each is tested against what stands there
 HIDDEN = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
-  if (p instanceof C.PolylineCollection) for (let k = 0; k < p.length; k++) { const L = p.get(k); if (L.material.type !== 'SvTrackHidden' || !L.show) continue;
+  if (p instanceof C.PolylineCollection) for (let k = 0; k < p.length; k++) { const L = p.get(k); if (L.material.type !== 'SvTrack' || L.material.translucent !== false || !L.show) continue;
     out.push({ dashed: L.material.uniforms.dash.y > 1, n: L.positions.length, func: p._opaqueRS.depthTest.func, mask: p._opaqueRS.depthMask, colour: L.material.uniforms.color.toCssHexString().slice(0, 7), at: i }); } } return out; })()"""
 DASHED, THIN = f"{HIDDEN}.filter((x) => x.dashed)", f"{HIDDEN}.filter((x) => !x.dashed)"
 LINE = re.compile(r"(\\d+) % of sim is under the ground we know \\(a grid of 139 m\\), by up to (\\d+) m".replace("\\\\", "\\"))
@@ -45,7 +45,7 @@ def test_what_the_ground_hides_is_drawn_and_what_does_not_fit_is_said(demo):
     assert dash["func"] == 519 and {x["func"] for x in thin} == {516} and not any(x["mask"] for x in [dash, *thin])
     assert {x["colour"] for x in [dash, *thin]} == {"#1f6fc5"}
     first = pg.evaluate("""(() => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; ; i++) { const p = w.scene.primitives.get(i);
-      if (p instanceof C.Model || (p instanceof C.PolylineCollection && p.length && p.get(0).material.type === 'SvTrack')) return i; } })()""")
+      if (p instanceof C.Model || (p instanceof C.PolylineCollection && p.length && p.get(0).material.type === 'SvTrack' && p.get(0).material.translucent !== false)) return i; } })()""")
     assert max(x["at"] for x in [dash, *thin]) < first                           # (nor the vehicle, nor the track itself, hides it)
 
     # a press: to the worst place
