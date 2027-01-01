@@ -149,6 +149,8 @@ def test_a_signal_judged_in_another_unit_is_named_in_it(pg):  # noqa: F811
     pg.click(".empty-answer .btn.primary")
     assert drawn(pg)["y"][1] > 104
     assert "P [kPa]" in plain(pg.locator(".plot-head .chip .nm").inner_text())
+    pg.evaluate("window.__sv.state().commit((w) => { Object.assign(w.tabs[0].plots[0].signals[0], { scale: 1, offset: 0 }); return w; })")
+    pg.wait_for_function("document.querySelector('.plot-head .chip .nm')?.textContent.includes('[bar]')")      # the unit is that of what is drawn
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])

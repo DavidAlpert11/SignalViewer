@@ -66,28 +66,6 @@ export function paintUnder(ctx: CanvasRenderingContext2D, at: Placed, g: PlotGeo
       ctx.closePath();
     }
   };
-  /** an angle: from the signal to what is allowed of its command, the short way round - nothing across where a line itself goes round */
-  const shortWay = (period: number, abs: number, pct: number, x0: number, x1: number) => {
-    const perPx = (g.y(1) - g.y(0)), ref = runs(lines.ref, x0, x1).flat();
-    ctx.beginPath();
-    let k = 0, run: [number, number, number][] = [];
-    const end = () => {
-      if (run.length > 1) { run.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); for (let i = run.length - 1; i >= 0; i--) ctx.lineTo(run[i][0], run[i][2]); ctx.closePath(); }
-      run = [];
-    };
-    for (const p of lines.signal) {
-      if (!p || p[0] < x0 || p[0] > x1) { end(); continue; }
-      while (k + 1 < ref.length && ref[k + 1][0] <= p[0]) k++;
-      const a = ref[k], b = ref[k + 1] ?? a;
-      if (!a) continue;
-      const turn = (v: number) => v - period * Math.round(v / period), f = b[0] > a[0] ? Math.max(0, Math.min(1, (p[0] - a[0]) / (b[0] - a[0]))) : 0;
-      const r = a[1] + f * turn(b[1] - a[1]), v = (p[1] - g.y(0)) / perPx, off = turn(v - r), tol = Math.max(abs, (Math.abs(r) * pct) / 100);
-      const y = Math.abs(off) > tol ? g.y(v - off + Math.sign(off) * tol) : p[1], last = run[run.length - 1];
-      if (last && Math.abs(last[1] - p[1]) > Math.abs(perPx * period) / 2) end();
-      run.push([p[0], p[1], y]);
-    }
-    end();
-  };
   ctx.save();
   rect(left, top, width, height); ctx.clip();
   for (const s of at.shapes) {
@@ -111,10 +89,6 @@ export function paintUnder(ctx: CanvasRenderingContext2D, at: Placed, g: PlotGeo
         ctx.lineTo(run[run.length - 1][0], s.y); ctx.closePath();
       }
       filled(s.ok, "nonzero");
-    } else if (s.type === "apart" && s.period) {
-      rect(s.x0, top, s.x1 - s.x0, height); ctx.clip();
-      const track = at.shapes.find((q) => q.type === "corridor");
-      if (track) { shortWay(s.period, track.abs, track.pct, s.x0, s.x1); filled(s.ok, "nonzero"); }
     } else if (s.type === "apart") {
       rect(s.x0, top, s.x1 - s.x0, height); ctx.clip();
       const track = at.shapes.find((q) => q.type === "corridor");

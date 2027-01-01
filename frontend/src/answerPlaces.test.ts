@@ -44,6 +44,11 @@ test("the marks are at the check's own places", () => {
   expect(of("band")).toMatchObject({ y0: g.y(1.02), y1: g.y(0.98), x0: g.x(1) });
 });
 
+test("a line drawn upside down is filled on the side its values are beyond", () => {
+  const side = (flip: boolean) => (place(PAGE, geom(1200, 560, { flip })).shapes.find((s) => s.type === "over") as { side: number }).side;
+  expect([side(false), side(true)]).toEqual([1, -1]);
+});
+
 test("the time it took is measured near the band, on the side the other mark is not", () => {
   for (const flip of [false, true]) {
     const g = geom(1200, 560, { flip }), s = place(PAGE, g).shapes.find((x) => x.type === "span") as never as { y: number; drop: number };

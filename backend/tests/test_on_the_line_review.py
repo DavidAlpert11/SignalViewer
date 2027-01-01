@@ -232,49 +232,26 @@ def test_a_hundred_and_twenty_step_responses(judge):
     assert marks > 440
 
 
-# --- 12: an angle -------------------------------------------------------------------------------------------------------------------------------
+# --- 12: an angle is judged as the numbers it is ---------------------------------------------------------------------------------------------------
 
-def _north(judge, lag=5, **kw):
-    """A turn through north, the whole circle and past it; the response `lag` samples late."""
-    turn = lambda k: np.mod(300 + 1.2 * k, 360.0)                                                      # noqa: E731
-    k = np.arange(1000)
-    return judge([{"kind": "track", "signal": "yaw", "ref": "yaw_cmd", **kw}], **{"yaw_cmd [deg]": turn(k), "yaw [deg]": turn(k - lag)})
-
-
-def test_a_heading_over_north_is_as_far_as_the_short_way_round(judge):
-    res, pages = _north(judge, abs=10)                        # 5 samples of 1.2 deg late: 6 deg away, also where one says 359 and the other 1
-    assert res[0]["status"] == "pass" and res[0]["value"] == pytest.approx(6)
-    res, pages = _north(judge, abs=5)
-    assert res[0]["value"] == pytest.approx(6) and "up to 6 deg" in pages[0]["head"]
-    P = parts(pages[0])
-    assert abs(P["peak"]["y"] - P["peak"]["from"]) == pytest.approx(6) and P["apart"]["period"] == 360
+@pytest.mark.parametrize("name, cmd, was", [
+    ("Joint [deg]", 0 * T + 5, np.where(T > 50, 365.0, 5)),                       # a joint a whole turn from its command
+    ("Crank [deg]", T * 20, T * 20 - 360 * (T > 50)),                             # a crank that lost one
+    ("Antenna azimuth [deg]", 0 * T + 359, np.where(T > 50, 1.0, 359)),           # at the other end of its cable: 358 to go, not 2
+], ids=["joint", "crank", "antenna"])
+def test_a_turn_away_is_never_a_pass(judge, name, cmd, was):
+    """The short way round was tried for a heading over north and taken out: no name tells a heading from a mount with an end to its travel, and a
+    false pass is worse than a heading that reads 358 deg off."""
+    bare = name.partition(" [")[0]
+    res, _ = judge([{"kind": "track", "signal": bare, "ref": bare + " cmd", "abs": 5}], **{bare + " cmd [deg]": cmd, name: was})
+    assert res[0]["status"] == "fail" and res[0]["value"] > 350
 
 
-def test_what_is_no_angle_is_not_turned(judge):
-    u = np.linspace(0, 350, 1000)
-    res, _ = judge([{"kind": "track", "signal": "alt", "ref": "alt_cmd", "abs": 5}], alt_cmd=u, alt=np.where(T > 50, 0, u))
-    assert res[0]["value"] == pytest.approx(350)
+# --- the allowance beside what was measured ------------------------------------------------------------------------------------------------------------
 
-
-def test_the_report_fills_only_the_short_way_round(judge):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from app import answer_plot
-    k = np.arange(1000)
-    turn = lambda q: np.mod(300 + 1.2 * q, 360.0)                                                      # noqa: E731
-    _, pages = _north(judge, abs=5)
-    fig, ax = plt.subplots()
-    try:
-        ax.plot(T, turn(k - 5))
-        answer_plot.draw(ax, {"answer": {"marks": pages[0]["marks"], "signal": 1, "ref": 0},
-                              "signals": [{"x": T, "y": turn(k)}, {"x": T, "y": turn(k - 5)}]}, "light", lambda s: s, "#fff")
-        tall = [float(np.ptp(q.vertices[:, 1])) if len(q.vertices) else 0.0 for c in ax.collections for q in c.get_paths() if c.get_zorder() == 1.5]
-        assert tall and sum(tall) > 0
-        for c in ax.collections:                              # no filled piece spans the circle between two samples
-            for q in c.get_paths() if c.get_zorder() == 1.5 else []:
-                x = q.vertices[:, 0]
-                for x0 in np.unique(x):
-                    assert np.ptp(q.vertices[x == x0, 1]) < 10
-    finally:
-        plt.close(fig)
+@pytest.mark.parametrize("at, off, want", [(1.099, 0.02204, "by 0.02204 where 0.02198 is allowed"), (101.0, 2.0204, "by 2.0204 where 2.02 is allowed"), (50.0, 3.0, "by 3 where 1 is allowed")])
+def test_what_is_allowed_never_reads_as_what_was_measured(judge, at, off, want):
+    u = 0 * T + at
+    y = u.copy(); y[500] += off
+    _, pages = judge([{"kind": "track", "signal": "y", "ref": "u", "pct": 2}], u=u, y=y)
+    assert want in strip(pages[0]["head"]) and strip(parts(pages[0])["peak"]["text"]) == want.split()[1] + " away"

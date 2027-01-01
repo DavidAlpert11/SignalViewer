@@ -45,7 +45,6 @@ import numpy as np
 
 from app.on_the_line import seen_range
 from app.reportparts_investigate import noise_said
-from svcore.compare import loop_angle_period
 from svcore.limits import check_limits, passed_sides
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
@@ -338,8 +337,6 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                 res.update(status="skipped", message=f"no stretch {say} in {where}")
                 return res
             ref = samples(c["ref"]) if c.get("ref") else None
-            # a heading over north: 359 and 1 are 2 apart (the rule of the automatic check and the report's pairs)
-            period = (loop_angle_period(full, [y, ref[2]]) or loop_angle_period(ref[0], [y, ref[2]])) if kind == "track" and ref is not None else None
             verdicts = []
             for a, b in wins:
                 tw, yw = cut(t, y, a, b)
@@ -350,7 +347,7 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                         raise req.RequirementError(f"{ref[0]} has no samples {say or 'in the window'}")
                     target = float(ry[-1])
                 verdicts.append(req.judge(c, tw, yw, None if target is None else float(target),
-                                          (ref[1], ref[2]) if ref is not None else None, unit, period))
+                                          (ref[1], ref[2]) if ref is not None else None, unit))
             v = _deciding(verdicts, kind)
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:

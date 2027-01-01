@@ -16,7 +16,7 @@ import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCel
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
-import { plotSignalUnit, withUnit } from "../units";
+import { nameDrawn, plotSignalUnit, withUnit } from "../units";
 import { cursorDecimals, cursorTimeText, labelsOf, labelText } from "../values";
 import { Icon } from "../icons";
 import TimeChart from "./TimeChart";
@@ -631,7 +631,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 <FileTag runs={runs} sig={s.sig} /><MadeMark runs={runs} sig={s.sig} />
                 {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
                     it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
-                {(() => { const nm = s.label || signalName(runs, s.sig, !tags); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
+                {(() => { const nm = s.label || nameDrawn(runs, s, signalName(runs, s.sig, !tags)); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}

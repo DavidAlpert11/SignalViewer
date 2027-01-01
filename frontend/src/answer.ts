@@ -39,7 +39,7 @@ export function openAnswer(runId: string, page: AnswerPage): void {
   st.commit((ws) => {
     const t = newTab(ws.tabs.length + 1), p = t.plots[0], now = ws.tabs.findIndex((x) => x.id === ws.activeTab);
     if (has(page.ref) && page.ref !== page.signal) p.signals.push({ ...newPlotSignal(`${runId}/${page.ref}`, ws), color: QUIET, colorSet: true, width: 1.5, lineStyle: "solid", state: undefined });
-    p.signals.push({ ...newPlotSignal(`${runId}/${page.signal}`, ws), scale: page.scale, offset: page.offset, ...(page.unit ? { label: `${page.signal.replace(/\s*\[[^\]]*\]$/, "")} [${page.unit}]` } : {}), width: 2, state: undefined });
+    p.signals.push({ ...newPlotSignal(`${runId}/${page.signal}`, ws), scale: page.scale, offset: page.offset, width: 2, state: undefined });
     p.xlim = page.view;
     p.answer = page.keys;
     t.name = page.signal;

@@ -21,14 +21,14 @@ export interface Label extends Rect { text: string; big: boolean; tone: "bad" | 
 export type Shape = { ok: boolean } & (
   | { type: "band"; x0: number; x1: number; y0: number; y1: number }
   | { type: "level"; x0: number; x1: number; y: number }
-  /** the part of the signal's line between x0 and x1 that is above (side 1) or below the level is filled */
+  /** the part of the signal's line between x0 and x1 that is above (side 1) or below the level on the screen is filled */
   | { type: "over"; x0: number; x1: number; y: number; side: number }
   | { type: "peak"; x: number; y0: number; y1: number }
   | { type: "span"; x0: number; x1: number; y: number; tick: number | null; drop: number }
   /** round the command's line: as far from it as is allowed, in the check's values */
   | { type: "corridor"; x0: number; x1: number; abs: number; pct: number }
   /** the part between the signal and the command that is outside the corridor is filled */
-  | { type: "apart"; x0: number; x1: number; period?: number });
+  | { type: "apart"; x0: number; x1: number });
 export interface Placed { shapes: Shape[]; labels: Label[] }
 
 export const BIG = 14, SMALL = 12;
@@ -83,9 +83,9 @@ export function place(page: Pick<AnswerPage, "marks">, g: PlotGeom): Placed {
       const a = g.y(p.lo), b = g.y(p.hi);
       for (const [x0, x1] of shown([[p.a, p.b]])) shapes.push({ type: "band", ok, x0, x1, y0: cy(Math.min(a, b)), y1: cy(Math.max(a, b)) });
     } else if (p.type === "level") { if (seen(g.y(p.y))) for (const [x0, x1] of shown(p.spans)) shapes.push({ type: "level", ok, x0, x1, y: g.y(p.y) }); }
-    else if (p.type === "over") for (const [x0, x1] of shown(p.spans)) shapes.push({ type: "over", ok, x0, x1, y: cy(g.y(p.y)), side: p.side });
+    else if (p.type === "over") for (const [x0, x1] of shown(p.spans)) shapes.push({ type: "over", ok, x0, x1, y: cy(g.y(p.y)), side: g.y(1) > g.y(0) ? -p.side : p.side });      // (a line drawn upside down, a scale below 0: above is below)
     else if (p.type === "corridor") for (const [x0, x1] of shown([[p.a, p.b]])) shapes.push({ type: "corridor", ok, x0, x1, abs: p.abs, pct: p.pct });
-    else if (p.type === "apart") for (const [x0, x1] of shown(p.spans)) shapes.push({ type: "apart", ok, x0, x1, ...(p.period ? { period: p.period } : {}) });
+    else if (p.type === "apart") for (const [x0, x1] of shown(p.spans)) shapes.push({ type: "apart", ok, x0, x1 });
   }
   for (const p of parts) if (p.type === "peak") {
     const x = g.x(p.t), y0 = cy(g.y(p.from)), y1 = cy(g.y(p.y)), up = y1 <= y0;

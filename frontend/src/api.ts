@@ -1280,7 +1280,7 @@ export type AnswerPart =
   | { type: "level"; y: number; spans: [number, number][]; text: string }
   | { type: "over"; y: number; side: number; spans: [number, number][] }
   | { type: "corridor"; abs: number; pct: number; tol: number; lo: number; hi: number; a: number; b: number; text: string }
-  | { type: "apart"; spans: [number, number][]; period?: number }
+  | { type: "apart"; spans: [number, number][] }
   | { type: "peak"; t: number; y: number; from: number; text: string }
   | { type: "band"; lo: number; hi: number; a: number; b: number; text: string }
   | { type: "span"; a: number; b: number; tick: number; text: string; tickText: string };

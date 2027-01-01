@@ -11,7 +11,7 @@ together, the others are pictures of their own; what was met is one picture each
     band     {lo, hi, a, b, text}                where it had to stay
     span     {a, b, tick, text, tickText}        the time it took, the time it had marked on it
     corridor {abs, pct, tol, lo, hi, a, b, text} how far from the command it may be (the larger of the two; tol, from lo to hi: at the farthest)
-    apart    {spans, period}                     the part of the line outside the corridor (period: an angle's, the short way round)"""
+    apart    {spans}                             the part of the line outside the corridor"""
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -83,6 +83,17 @@ def rounded(v: float, like: Optional[float] = None) -> str:
     if v and float(short) == 0:
         short = _plain(v, 1)
     return "0" if short == "-0" else short
+
+
+def pair(v: float, allowed: float) -> Tuple[str, str]:
+    """What was measured and what was allowed there, where that is a number worked out too (a share of the command): with as many figures as
+    it takes to tell them apart, the same for both."""
+    a, b = rounded(v), rounded(allowed)
+    for digits in range(3, 18):
+        if dust(v, allowed) or (float(a) - float(b)) * (v - allowed) > 0:
+            break
+        a, b = _plain(v, digits), _plain(allowed, digits)
+    return a, b
 
 
 def dust(v: float, limit: float) -> bool:
@@ -262,17 +273,22 @@ def _allowed(s: Dict[str, Any], say: _Say) -> str:
 def _track(r: Dict[str, Any], c: Dict[str, Any], say: _Say) -> Drawn:
     s, ok = r["seen"], r["status"] == "pass"
     away = abs(s["peak"][1] - s["ref"]) if s["pct"] else r["value"]
-    v = say.beside(away, s["tol"])
+    v, tol = say.beside(away, s["tol"]), exact(s["tol"])
+    if s["pct"] and not dust(away, s["tol"]):
+        v, tol = pair(away, s["tol"])
+        v = say.val(v)
+    elif s["pct"]:
+        tol = rounded(s["tol"])
     parts: List[dict] = [{"type": "corridor", "abs": s["abs"], "pct": s["pct"], "tol": s["tol"], "lo": s["ref"] - s["tol"], "hi": s["ref"] + s["tol"], "a": s["from"], "b": s["to"], "text": say("m_corridor", v=_allowed(s, say))}]
     if s["outer"]:
-        parts.append({"type": "apart", "spans": [s["outer"]], **({"period": s["period"]} if s["period"] else {})})
+        parts.append({"type": "apart", "spans": [s["outer"]]})
     parts.append({"type": "peak", "t": s["peak"][0], "y": s["peak"][1], "from": s["ref"], "text": say("m_track", v=v)})
     if ok and s["pct"]:
         head = _met(say, say("k_track", v=_allowed(s, say)), s["room"], s["tol"], "k_tight")
     elif ok:
         head = _met(say, say("k_track", v=v), s["room"], s["tol"])
     else:
-        head = say("h_track_pct" if s["pct"] else "h_track", v=v, l=say.val(rounded(s["tol"]) if s["pct"] else exact(s["tol"]))) + say.when(s["first"], s["last"], s["out"], s["times"])
+        head = say("h_track_pct" if s["pct"] else "h_track", v=v, l=say.val(tol)) + say.when(s["first"], s["last"], s["out"], s["times"])
     return head, parts, _around(s["stretch"], s["peak"][0], (s["from"], s["to"]))
 
 
@@ -293,7 +309,7 @@ def card(r: Dict[str, Any], c: Dict[str, Any], lang: Optional[str] = None) -> st
         return said if r["status"] == "pass" else say("first", said=said, a=say.at(s["per"][s["side"]]["first"]))
     if kind == "track" and r.get("seen") and r["seen"]["pct"]:           # what is allowed moves with the command
         s = r["seen"]
-        return say("atmost", said=say("p_track_pct", v=say.beside(abs(s["peak"][1] - s["ref"]), s["tol"])), l=_allowed(s, say))
+        return say("atmost", said=say("p_track_pct", v=say.val(pair(abs(s["peak"][1] - s["ref"]), s["tol"])[0])), l=_allowed(s, say))
     if f"p_{kind}" not in say.w or r.get("limit") is None or (r.get("value") is None and kind != "settle"):
         return ""
     said = say("p_never") if r.get("value") is None else say(f"p_{kind}", v=say.beside(r["value"], r["limit"]))

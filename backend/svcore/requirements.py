@@ -172,21 +172,16 @@ def rate(t, y, max_rate: float) -> Dict[str, Any]:
                     f"({'at most' if ok else 'more than'} {_f(max_rate)} per s)")
 
 
-def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0, period: Optional[float] = None) -> Dict[str, Any]:
-    """period: of an angle (360, 2 pi) - the difference is the short way round, and the reference is read between its samples that way."""
+def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0) -> Dict[str, Any]:
     t, y = _clean(t, y)
     tr, yr = _clean(tr, yr)
     inside = (t >= tr[0]) & (t <= tr[-1])               # compared only where both exist
     if inside.sum() < 2:
         raise RequirementError("the signal and its reference do not overlap in time")
     t, y = t[inside], y[inside]
-    ref = np.interp(t, tr, yr if period is None else np.unwrap(yr, period=period))
-    if period is not None:
-        low = float(np.min(yr))
-        ref = np.mod(ref - low, period) + low
+    ref = np.interp(t, tr, yr)
     tol = np.maximum(abs_tol, np.abs(ref) * pct / 100)
-    off = y - ref if period is None else np.mod(y - ref + period / 2, period) - period / 2
-    err = np.abs(off)
+    err = np.abs(y - ref)
     bad = err > tol
     k = int(np.argmax(err - tol))
     limit = float(abs_tol) if not pct else float(tol[k])
@@ -194,7 +189,7 @@ def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0, period: Optional
     if pct and not bad.any():
         far = int(np.argmin(tol - err))                      # a tolerance that moves with the command: where the least room was
     seen = {"room": float(np.min(tol - err)), "from": float(t[0]), "to": float(t[-1]), "abs": float(abs_tol), "pct": float(pct), "tol": float(tol[far]), "peak": [float(t[far]), float(y[far])],
-            "ref": float(y[far] - off[far]), "period": period, "outer": _outer(t, bad), "stretch": None}
+            "ref": float(ref[far]), "outer": _outer(t, bad), "stretch": None}
     if not bad.any():
         return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})", seen)
     inn = np.flatnonzero(~bad)                           # the stretch the farthest is in, from the sample inside before it to the one after
@@ -292,10 +287,9 @@ def validate(c: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None, unit: Optional[str] = None,
-          period: Optional[float] = None) -> Dict[str, Any]:
+def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None, unit: Optional[str] = None) -> Dict[str, Any]:
     """One requirement on one window's samples. target: already resolved (a number, or the ref's final value);
-    ref: (t, y) of the reference signal for "track"; unit: the signal's, for "places"; period: an angle's, for "track"."""
+    ref: (t, y) of the reference signal for "track"; unit: the signal's, for "places"."""
     kind = c.get("kind", "range")
     if kind == "settle":
         assert target is not None
@@ -322,5 +316,5 @@ def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None, uni
         return rate(t, y, float(c["max"]))
     if kind == "track":
         assert ref is not None
-        return track(t, y, ref[0], ref[1], float(c.get("abs") or 0), float(c.get("pct") or 0), period)
+        return track(t, y, ref[0], ref[1], float(c.get("abs") or 0), float(c.get("pct") or 0))
     raise RequirementError(f"{kind} is judged elsewhere")
