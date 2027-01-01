@@ -269,6 +269,84 @@ def test_a_bridge_wherever_a_known_road_crosses_a_known_river_and_nowhere_else()
             assert _to_segments(p, np.vstack([r[:-1] for r in roads]), np.vstack([r[1:] for r in roads])).max() < 3
 
 
+# bridges that stand on two tiles or three (found by walking 150 crossings round the world, 2027-01-01): one to a river, one to an oblique road, and
+# those longer than what a tile sees of the next one - each of its tiles had a bridge of its own there, with other ends
+OVER_AN_EDGE = ((38.640684, -90.200215), (47.45516, 19.05876), (40.12934, -80.71766), (40.0871, -80.73581), (39.10345, -84.51045), (48.14384, 17.10132))
+
+
+def _pieces(tiles_, at):
+    """{a bridge's two ends (m): its pieces (the tile, x, y, its length, the height of its deck at either end)}"""
+    out = {}
+    for xy, t in tiles_.items():
+        for i in np.flatnonzero(_of(t, "bridge")):
+            ends = tuple(_local(t.span[i].reshape(2, 2), at).ravel().round(1))
+            out.setdefault(ends, []).append((xy, *_local(t.at[i], at), float(t.size[i, 0]), *(float(v) for v in t.ends[i, :2])))
+    return out
+
+
+@pytest.mark.parametrize("at", OVER_AN_EDGE)
+def test_a_bridge_is_one_bridge_in_every_tile(at):
+    """Known answer: from its one end to its other the pieces follow each other with no hole, whatever tile each is in, and the deck has no step."""
+    found = _pieces({xy: scenery.stand(*xy) for xy in _round(*at)}, at)
+    over = 0
+    for (x0, y0, x1, y1), ps in found.items():
+        if max(abs(v) for v in (x0, y0, x1, y1)) > 800:                                # (it may go on out of the tiles looked at)
+            continue
+        over += len({p[0] for p in ps}) > 1
+        left, here, deck = list(ps), (x0, y0), None
+        while left:                                  # walked from its first end, a piece at a time
+            p = min(left, key=lambda q: math.hypot(q[1] - here[0], q[2] - here[1]))
+            assert math.hypot(p[1] - here[0], p[2] - here[1]) < 0.5 * p[3] + 0.5, (here, p)
+            assert deck is None or abs(p[4] - deck) < 0.02
+            left.remove(p)
+            here, deck = (2 * p[1] - here[0], 2 * p[2] - here[1]), p[5]
+        assert math.hypot(here[0] - x1, here[1] - y1) < 1.0, (here, (x1, y1))
+    assert over
+
+
+@pytest.mark.parametrize("light", [False, True])
+@pytest.mark.parametrize("at", OVER_AN_EDGE)
+def test_all_of_a_bridge_stands_beside_a_track_or_none_of_it(at, light):
+    """A low flight beside one piece of a bridge, at the edges of each rule, with and without a graphics card."""
+    near = scenery.LIGHT_NEAR_M if light else scenery.NEAR_M
+    k = M * math.cos(math.radians(at[0]))
+    whole = {e: p for e, p in _pieces({xy: scenery.stand(*xy) for xy in _round(*at)}, at).items() if max(map(abs, e)) < 800 and len({q[0] for q in p}) > 1}
+    seen = {"all": 0, "none": 0}
+    for (x0, y0, x1, y1), ps in whole.items():
+        L = math.hypot(x1 - x0, y1 - y0)
+        e, n = ((x1 - x0) / L, (y1 - y0) / L), (-(y1 - y0) / L, (x1 - x0) / L)
+        for end, out in (((x0, y0), -1), ((x1, y1), 1)):
+            for aside, agl in ((29, 500), (40, 500), (100, 8), (149, 9), (149, 14), (170, 8), (near - 40, 8)):
+                x, y = end[0] + n[0] * aside + out * 20 * e[0], end[1] + n[1] * aside + out * 20 * e[1]
+                la, lo = np.full(2, y / M + at[0]), np.array([x, x + 1]) / k + at[1]
+                alt = basemap.ground_at(la, lo, fetch=False) + float(agl)
+                got = _pieces({xy: scenery.around(*xy, la, lo, alt, light) for xy in {p[0] for p in ps}}, at).get((x0, y0, x1, y1), [])
+                assert len(got) in (0, len(ps)), (aside, agl, len(got), len(ps))
+                seen["all" if got else "none"] += 1
+    assert seen["all"] and seen["none"], seen
+
+
+def test_the_bridge_of_st_louis_that_was_half_a_bridge():
+    """A flight at 8 m beside it: in tile 8173, 12565 it was taken away, in 8174, 12565 it stayed. Nothing higher than 4 m may stand so near: none of it."""
+    la, lo = np.array([38.640684]), np.array([-90.200215])
+    alt = basemap.ground_at(la, lo, fetch=False) + 8.0
+    assert [_of(scenery.stand(x, 12565), "bridge").sum() > 5 for x in (8173, 8174)] == [True, True]
+    assert [_of(scenery.around(x, 12565, la, lo, alt), "bridge").sum() for x in (8173, 8174)] == [0, 0]
+
+
+def test_a_number_that_is_none_is_refused_in_words():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app, raise_server_exceptions=False)
+    x, y = _xy(*PLACES["dense city"])
+    for name in ("apart", "thin"):
+        for bad in ("NaN", "Infinity", "-1"):
+            r = c.post("/api/scenery", content=f'{{"x": {x}, "y": {y}, "lat": [35.68], "lon": [139.75], "alt": [1000], "{name}": {bad}}}', headers={"Content-Type": "application/json"})
+            assert r.status_code == 422 and name in r.text, (name, bad, r.status_code, r.text[:200])
+    assert c.post("/api/scenery", content=f'{{"x": {x}, "y": {y}, "lat": [35.68], "lon": [139.75], "alt": [NaN], "apart": 2}}', headers={"Content-Type": "application/json"}).status_code in (200, 204)
+
+
 # ------------------------------------------------------------------ the track
 def _brute(t, lat, lon, alt, at):
     """For each thing: metres to the track (to its straight lines, walked at 1 m; holes are holes), and the lowest height above the ground of the
