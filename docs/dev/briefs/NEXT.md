@@ -25,6 +25,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 | Branch | What | Who | State, and what is left |
 |---|---|---|---|
 | `agent/why-here` | *why did this jump here*, the engine (`WHY_HERE.md`; ACCURACY row 16) | Tal; Adi reads | left: the order of time in real files (mission_run, pumps), row 16 on fresh seeds (1.3 % against 1 %), eleven points of the reading. Then Adi verifies, the whole check, merge |
+| `agent/map-stands` | what really stands there: buildings, masts, bridges, woods from real data (`MAP_2_0.md`, M6) | Tal (a fresh one) | the trial; it reports before it goes on |
 | `agent/steady-5` | two Sweeps browser tests red once each: PageUp in Charts and maps; a study's table that does not open by itself after a reload | Tal (a fresh one) | looking for the cause |
 
 2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
