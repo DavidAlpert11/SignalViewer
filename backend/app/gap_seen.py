@@ -13,7 +13,7 @@ MEASURED = ("truth", "receiver", "navigation")
 
 def _read(store, o: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """An object of the map as svcore reads one, with its track; None where it has no place."""
-    c = {"name": o["id"], "cls": o.get("cls") if o.get("cls") in MEASURED else "other", "pos": "lla", "picks": {k: {"id": o[k]} for k in ("lat", "lon")}}
+    c = {"name": o["id"], "called": o.get("name"), "cls": o.get("cls") if o.get("cls") in MEASURED else "other", "pos": "lla", "picks": {k: {"id": o[k]} for k in ("lat", "lon")}}
     try:
         tr = rf.track(c, store.signal)
     except KeyError:                                     # (its file was closed)
@@ -37,11 +37,6 @@ def _zero(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return bool(a.get("alt") and b.get("alt")) and ra == rb and (ra == "msl" or (ra == "home" and a["run"] == b["run"]))
 
 
-def _nearest(refs: List[Dict[str, Any]], o: Dict[str, Any]) -> Dict[str, Any]:
-    far = {r["id"]: rf.apart(r["tr"], o["tr"])[1] for r in refs}
-    return min(refs, key=lambda r: float(np.median(far[r["id"]])) if len(far[r["id"]]) else np.inf)
-
-
 def seen(store, objects: List[Dict[str, Any]], reference: Optional[str] = None, compared: Optional[str] = None) -> List[Dict[str, Any]]:
     """`objects`: {id, run, lat, lon, alt, altRef, cls, aim}; `reference`, `compared`: the map's pair. The farthest first:
     [{id, of, d, t, lat, lon, h, lag, scatter, far, shift, shared, upright, height}]; `of`: what it is compared with, None: the other solutions."""
@@ -60,9 +55,10 @@ def seen(store, objects: List[Dict[str, Any]], reference: Optional[str] = None, 
         ref = next((q for q in mine if q["c"] is got["obj"]), None)
         navs = [q for q in mine if q["c"]["cls"] == "navigation" and q is not ref]
         if ref:
-            truths = [q for q in mine if q["c"]["cls"] == "truth"]
-            for q in navs or [x for x in mine if x["c"]["cls"] == "receiver" and x is not ref and ref["c"]["cls"] == "truth"]:
-                asked.append((_nearest(truths, q) if len(truths) > 1 and not want else ref, got["kind"], q))
+            own = {} if got["asked"] else rf.own_reference(ref["c"], [(q["c"], q["tr"]) for q in mine])
+            by_id = {q["id"]: q for q in mine}
+            for q in navs or [x for x in mine if x["c"]["cls"] == "receiver" and ref["c"]["cls"] == "truth"]:
+                asked.append((by_id[own.get(q["id"], ref["c"])["name"]], got["kind"], q))
             continue
         other = main if main and main["run"] != run and main["c"]["cls"] in MEASURED else next((q for q in have if q["c"]["cls"] == "truth" and q["run"] != run), None)
         for q in list(navs):
@@ -72,7 +68,7 @@ def seen(store, objects: List[Dict[str, Any]], reference: Optional[str] = None, 
         g = rf.together([(q["c"], q["tr"]) for q in navs]) if len(navs) > 1 else None
         if g:
             at = next(q for q in navs if q["id"] == (g["odd"] or g["pair"][1]))
-            rows.append({"id": at["id"], "of": None if g["odd"] else g["pair"][0], "d": g["max"], "t": g["t"], "lag": 0.0, "scatter": None, "far": [], "shift": None, "shared": None, "upright": False, "height": None})
+            rows.append({"id": at["id"], "of": None if g["odd"] else g["pair"][0], "d": g["max"], "t": g["t"], "lag": 0.0, "scatter": None, "far": g["far"], "shift": None, "shared": None, "upright": False, "height": None})
     two = next((q for q in have if q["id"] == compared), None)
     if main and two and not any({r["id"], q["id"]} == {main["id"], two["id"]} for r, _k, q in asked) and "other" in (main["c"]["cls"], two["c"]["cls"]) and _pair(main, two):
         asked.append((main, "chosen", two))                                # (a person's own two, of no known kind, that go together)

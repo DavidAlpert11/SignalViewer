@@ -247,11 +247,20 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     ref = reference_among(store, rid, objs, Placed.signal)["obj"] if len(objs) >= 2 else None
     if ref is None:
         return []
-    a = _track_of_obj(Placed, ref)
+    tracks = {ref["name"]: _track_of_obj(Placed, ref)}
+    from app.run_nav import reference_of
+    from svcore.reference import own_reference, track
+    placed = [(o, tr) for o, tr in ((o, track(o, Placed.signal)) for o in objs if not o.get("aim")) if tr] if not reference_of(store, rid) else []
+    of = own_reference(ref, placed)                      # (two vehicles in one recording: each against its own)
+    main = ref
     out = []
     for c in objs:
-        if c is ref or c.get("cls") not in ("navigation", "receiver"):
+        if c is main or c.get("cls") not in ("navigation", "receiver"):
             continue
+        ref = of.get(c["name"], main)
+        if ref["name"] not in tracks:
+            tracks[ref["name"]] = _track_of_obj(Placed, ref)
+        a = tracks[ref["name"]]
         b = _track_of_obj(Placed, c)
         if a is None or b is None or len(a["t"]) < 20 or len(b["t"]) < 20:
             continue

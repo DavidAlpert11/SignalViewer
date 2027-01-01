@@ -178,8 +178,9 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
                 why = S_["nav_alone"] + p.hint("ref")
             else:
                 why = S_["nav_guess"].format(cls=S_["nav_cls"].get(got["kind"], ref["cls"]), h=p.hint("ref"))
-        _navigation(p, objs, ref, why, o, st.get(g[0]).name if len(groups) > 1 else "", acc)
-        refs.append(ref["name"])
+        for its, of in _vehicles(st, objs, ref, got["kind"] if not want and got["obj"] and not got["asked"] else ""):
+            _navigation(p, of, its, why, o, st.get(g[0]).name if len(groups) > 1 else "", acc)
+            refs.append(its["name"])
         done = True
     if not done:
         p.say("*%s*" % S_["none_nav"])
@@ -192,6 +193,18 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
             lines = sorted(lines, key=lambda x: -float(np.nanstd(np.diff(np.asarray(x[1][1], dtype=np.float64)))) if len(x[1][1]) > 2 else 0.0)
             p.plot(S_["nav_axis"].format(c=S_["nav_comp"].get(c, c), q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
                    [sig_line(p.series("%s %s" % (lab, S_["nav_comp"].get(c, c)), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
+
+
+def _vehicles(store, objs: List[dict], ref: dict, kind: str) -> List[Tuple[dict, List[dict]]]:
+    """Two vehicles in one recording: each reference with what goes with it (svcore/reference.own_reference); one: all of them with `ref`. `kind`: as it was
+    found, "" where a person chose it or there is none."""
+    from svcore.reference import own_reference, track
+    placed = [(o, tr) for o, tr in ((o, track(o, lambda sid: _sig(store, sid))) for o in objs if not o.get("aim")) if tr] if kind in ("truth", "gnss", "precise") else []
+    of = own_reference(ref, placed)
+    heads = list({id(h): h for h in of.values()}.values())
+    if len(heads) < 2:
+        return [(ref, objs)]
+    return [(h, [o for o in objs if o is h or of.get(o["name"], ref if o not in heads else o) is h]) for h in heads]
 
 
 def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: str, acc: Dict[Tuple[str, str], List]):
