@@ -9,7 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import edit_report, S, env, open_files, pg  # noqa: E402,F401
 from test_open_drawn import _drawn  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools", "recordings"))
@@ -76,6 +76,7 @@ def test_a_closed_file_takes_what_was_made_of_it_and_the_report_follows(two):
     pg.locator(".areas button[data-area=report]").click()
     pg.locator(".rd-start-auto-go").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('sortie.csv')", timeout=60000)
+    edit_report(pg)
     pg.locator(".rd-ready .rd-lib-item", has_text="Automatic").first.click()                          # again: it takes the first one's place
     pg.wait_for_timeout(1500)
     assert S(pg, "s.ws.report.doc.text").count("[[bottomline]]") == 1

@@ -281,7 +281,8 @@ export default function FileBrowser() {
       setPicked((cur) => cur.filter((x) => x !== e.path));
       setNote({ kind: "info", text: t("fsDeleted", { n: e.name }) });
     } catch (err) { fail(err); }
-    dialogRef.current?.focus();
+    // (the row and its question are gone, and the keys with them - unless the person went on meanwhile)
+    if (document.activeElement === document.body) dialogRef.current?.focus();
   };
   /** F2 renames, Delete asks to delete - the one row picked (as in Explorer). */
   const editKey = (ev: React.KeyboardEvent) => {

@@ -4,6 +4,7 @@
    this round's only (`next.edited_runs`, sweeps/runEdits.ts) - the values in Columns stay. D3: a row per set - its runs
    (every scenario, table, seed) go together, one tick for all of them - and under it, opened, each run by itself. While
    it runs and after: a row per run says how it is doing, with its log (EV4). The command of the row selected is above. */
+import { handsBusy } from "../../keys";
 import { joined, marked } from "../../i18n/drawn";
 import { noNext } from "../../sweeps/writtenRound";
 import { said as said_ } from "../../sweeps/conclusion";
@@ -114,6 +115,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     const input = document.querySelector<HTMLInputElement>(`.rt-table tr[data-n="${added.current}"] .rt-cell input`);
     added.current = null;
     input?.scrollIntoView({ block: "nearest" });
+    if (handsBusy(document.activeElement)) return;
     input?.focus({ preventScroll: true });
     input?.select();
   }, [tb]);
