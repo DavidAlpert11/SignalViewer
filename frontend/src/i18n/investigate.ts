@@ -705,6 +705,10 @@ export const en = {
   weNo_short: "The marked stretch is too short (under 8 samples). Mark a longer one.",
   weNo_gaps: "The marked stretch has missing data. Mark one without gaps.",
   /* why did this signal jump here (jumpHere.ts): "before" is all that is ever said, never that one did it */
+  /* the spread (spread.ts): the answer drawn, a row for each signal in the order they moved */
+  spThen: "{a}, then {b}", spAnd: "{a} and {b}", spHead: "{list}. Then {name}", spHere: "The jump asked about", spBand: "Which of these came first cannot be told",
+  spBehind: "{n} other jumps of {name}, each laid on this one", spBehindOne: "The other jump of {name}, laid on this one", spBehindSome: "{n} of the {of} other jumps of {name}, the nearest, each laid on this one",
+  spThis: "This jump", spLevels: "{a} → {b}",
   whTitle: "Why did {name} jump here?", whAsk: "Why did {name} jump here?", whAskHint: "What it is about: this one line. The signals that moved before, with and after its jump, as far as their times are known.",
   whStep: "{name} jumped by {size} at {t} s", whRamp: "{name} rose by {size} in {rise} s, from {t} s", whRampDown: "{name} fell by {size} in {rise} s, from {t} s",
   whState: "{name} went from {a} to {b} at {t} s", whSpike: "A spike of {n} samples in {name}, {size} high, at {t} s", whSpikeOne: "A spike of one sample in {name}, {size} high, at {t} s",

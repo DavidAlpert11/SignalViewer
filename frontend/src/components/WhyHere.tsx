@@ -10,6 +10,7 @@ import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordin
 import { usePlace } from "../shell/PanelFrame";
 import { actions, signalName, useApp } from "../store";
 import { showPlotsBeside } from "./rail";
+import Spread from "./Spread";
 
 /** What changed told which signal it is about: *Why did this jump here?* - one sentence, its jump in one quiet line (or that there is none), at most three
  *  lines worth a look, and the others folded with their counts, by when they moved. No score. The words: jumpHere.ts; the rule: svcore/jump_short.py. */
@@ -95,6 +96,7 @@ export default function WhyHere() {
           <button className="btn outline sm wh-nearest" onClick={() => ask({ lo: r.nearest!, hi: r.nearest! })}>{t("whAskThat")}</button></p>}
       </div>}
       {r?.jump && r.looked && <>
+        {place === "stage" && <Spread r={r} />}
         <div className="card wh-jump" data-t={r.jump.t} data-lo={r.jump.lo} data-hi={r.jump.hi}>
           <p className="card-title wh-first">{firstSaid(t, lang, r)}</p>
           <p className="card-meta wh-fact">{factSaid(t, lang, r, name)}</p>

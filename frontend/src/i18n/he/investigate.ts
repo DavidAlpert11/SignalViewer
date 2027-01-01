@@ -704,6 +704,9 @@ export const he: typeof en = {
   weNo_short: "הקטע שסומן קצר מדי (פחות מ־8 דגימות). סמנו קטע ארוך יותר.",
   weNo_gaps: "בקטע שסומן חסרים נתונים. סמנו קטע בלי פערים.",
   /* why did this signal jump here (jumpHere.ts) */
+  spThen: "{a}, אחר כך {b}", spAnd: "{a} וגם {b}", spHead: "{list}. ואז {name}", spHere: "הקפיצה שעליה שאלת", spBand: "אי אפשר לדעת מי מהם היה קודם",
+  spBehind: "{n} קפיצות אחרות של {name}, כל אחת מונחת על זו", spBehindOne: "הקפיצה האחרת של {name}, מונחת על זו", spBehindSome: "{n} מתוך {of} הקפיצות האחרות של {name}, הקרובות ביותר, כל אחת מונחת על זו",
+  spThis: "הקפיצה הזו", spLevels: "{a} ← {b}",
   whTitle: "למה {name} קפץ כאן?", whAsk: "למה {name} קפץ כאן?", whAskHint: "השאלה היא על הקו הזה בלבד: אילו סיגנלים זזו לפני הקפיצה, איתה ואחריה, עד כמה שהזמנים ידועים.",
   whStep: "קפיצה של {size} בסיגנל {name}, ב-{t} ש׳", whRamp: "עלייה של {size} בסיגנל {name} במשך {rise} ש׳, מ-{t} ש׳", whRampDown: "ירידה של {size} בסיגנל {name} במשך {rise} ש׳, מ-{t} ש׳",
   whState: "הסיגנל {name} עבר מ-{a} ל-{b}, ב-{t} ש׳", whSpike: "קפיצה וחזרה של {n} דגימות בסיגנל {name}, בגובה {size}, ב-{t} ש׳", whSpikeOne: "קפיצה וחזרה של דגימה אחת בסיגנל {name}, בגובה {size}, ב-{t} ש׳",

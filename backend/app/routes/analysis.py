@@ -19,6 +19,7 @@ from svcore.analysis import OPS, OpError, fft_display, fft_for, transitions, xy_
 from svcore.decimate import decimate_for_view, path_thin
 from svcore.holes import holes, inside, rows_marked
 from svcore.jump_here import Asked, why_here
+from svcore.spread import curves
 
 router = APIRouter()
 
@@ -908,6 +909,26 @@ def jump_here_route(req: JumpHereRequest):
         return why_here(store._source(), Asked(**req.model_dump()))
     except KeyError:
         fail(404, "The signal asked about is no longer open.")
+
+
+class SpreadRequest(BaseModel):
+    ids: List[str]                # the rows, in their order
+    at: float                     # the jump asked about, and the other jumps of that signal
+    others: List[float] = []
+    a: float                      # the window, told from a jump
+    b: float
+    px: int = 800
+
+
+@router.post("/api/jumphere/curves")
+def jump_curves_route(req: SpreadRequest):
+    """The curves the answer of /api/jumphere is drawn on: each signal round the jump and, behind it, round the other ones (svcore/spread.py)."""
+    if req.b <= req.a:
+        fail(400, "The window ends before it begins.")
+    try:
+        return curves(store._source(), req.ids, req.at, req.others, req.a, req.b, min(4000, max(2, req.px)))
+    except KeyError:
+        fail(404, "One of these signals is no longer open.")
 
 
 class SuggestConditionRequest(BaseModel):
