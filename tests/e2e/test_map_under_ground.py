@@ -105,22 +105,20 @@ def test_the_saved_picture_says_it_and_a_cesium_without_the_field_draws_as_befor
 def test_in_a_live_recording_what_was_said_of_other_heights_is_forgotten(demo):
     pg, line = demo, demo.locator(".ground-under")
     line.wait_for(timeout=60000)
-    heard = []
-    pg.on("response", lambda r: heard.append(r.request.post_data_json["objects"][0]["altRef"]) if r.url.endswith("/api/track_heights") else None)
-
-    def answered(n):
-        for _ in range(100):
-            if len(heard) >= n:
-                return
-            pg.wait_for_timeout(100)
-        raise AssertionError(f"{heard} after 10 s, not {n} answers")
-    pg.evaluate("window.__sv.setState({ streaming: true })")
-    pg.evaluate("window.__sv.setState((s) => { const ws = structuredClone(s.ws); ws.tabs[0].plots[0].objects[0].altRef = 'agl'; return { ws }; })")
-    line.wait_for(state="detached", timeout=10000)                                # at once: not after the answer, which waits for the recording to rest
-    answered(1)
+    held = []
+    pg.route("**/api/track_heights", lambda r: held.append(r))                    # (the answers wait until they are let go: the order is ours)
+    asked = lambda r: r.url.endswith("/api/track_heights") and r.post_data_json["objects"][0]["altRef"] == "agl"          # noqa: E731
+    with pg.expect_request(asked, timeout=20000):
+        pg.evaluate("window.__sv.setState({ streaming: true, liveLastData: Date.now() })")
+        pg.evaluate("window.__sv.setState((s) => { const ws = structuredClone(s.ws); ws.tabs[0].plots[0].objects[0].altRef = 'agl'; return { ws }; })")
+        line.wait_for(state="detached", timeout=10000)                            # at once: not after the answer, which waits for the recording to rest
+    with pg.expect_request(asked, timeout=20000):                                 # once more when it has ended
+        pg.evaluate("window.__sv.setState({ streaming: false })")
+    frames(pg)
+    assert line.count() == 0                                                      # no answer yet: what was said of the other heights does not come back
+    with pg.expect_response("**/api/track_heights", timeout=20000):
+        for r in held:
+            r.continue_()
+        pg.unroute("**/api/track_heights")
     until(pg, 20000, no_dash=f"{DASHED}.length === 0")
     assert line.count() == 0
-    pg.evaluate("window.__sv.setState({ streaming: false })")
-    answered(2)                                                                   # once more when it has ended
-    frames(pg)
-    assert heard == ["agl", "agl"] and line.count() == 0

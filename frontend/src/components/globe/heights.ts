@@ -29,8 +29,8 @@ export function useHeights({ plot, objects, tracks }: Pick<GlobeView, "plot" | "
     return () => { alive = false; window.clearTimeout(later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, data, streaming]);                                           // (and once more when it has ended)
-  // what was said of other heights is not said of these, while the answer waits for a recording that comes in
-  return useMemo(() => (streaming && got.of !== of ? { ...got.r, under: NONE.under } : got.r), [got, of, streaming]);
+  // what was said of other heights is not said of these while the answer is on its way (also when a live recording stops just then)
+  return useMemo(() => (got.of !== of ? { ...got.r, under: NONE.under } : got.r), [got, of]);
 }
 
 /** The curtain where nobody chose: from the side for all that may fly, and in the free view of a vehicle that was off the ground. From straight
