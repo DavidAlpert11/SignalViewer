@@ -1,0 +1,912 @@
+## 1  investigate_1  Motor1  pointed at 76.51
+   jump ramp 1744 -> 1610  t 76.38  band 76.3643 .. 76.52
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.1 (-0.28 .. -0.06427)  t 76.28  band 76.24 .. 76.3  count count
+   folded: cannotTell: Vibe_Z, Motor3, Battery_V; after: Roll
+## 2  investigate_1  Motor3  pointed at 29.76
+   jump ramp 1738 -> 2003  t 29.7  band 29.682 .. 29.74
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.18 (-0.26 .. -0.142)  t 29.52  band 29.48 .. 29.54  count count
+   line 2  [before] Vibe_Z  rel -0.06 (-0.1666 .. -0.02199)  t 29.64  band 29.5734 .. 29.66  count count
+   folded: cannotTell: Battery_V, Motor1; after: Roll
+## 3  investigate_1  Vibe_Z  pointed at 77.71
+   jump ramp 3.286 -> 0.7702  t 77.46  band 77.3759 .. 77.48
+   headline: {"said": "chance"}
+   line 1  [before] Roll  rel -0.76 (-0.8 .. -0.6759)  t 76.7  band 76.68 .. 76.7  count one
+   line 2  [before] Motor3  rel -1 (-1.04 .. -0.8759)  t 76.46  band 76.44 .. 76.5  count one
+   line 3  [before] Motor1  rel -1.08 (-1.116 .. -0.8559)  t 76.38  band 76.3643 .. 76.52  count one
+   folded: before: Battery_V; cannotTell: Wind
+## 4  investigate_2  Motor1  pointed at 77.651
+   jump ramp 1611 -> 1738  t 77.12  band 77.1129 .. 77.57
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.6 (-1.11 .. -0.5629)  t 76.52  band 76.46 .. 76.55  count count
+   line 2  [before] Vibe_Z  rel -0.5 (-0.9599 .. -0.4529)  t 76.62  band 76.6101 .. 76.66  count count
+   line 3  [before] Roll  rel -0.2 (-0.6727 .. -0.1629)  t 76.92  band 76.8973 .. 76.95  count count
+   folded: before: Motor3, Battery_V
+## 5  investigate_2  Vibe_Z  pointed at 77.947
+   jump ramp 3.297 -> 0.7713  t 77.68  band 77.6727 .. 77.71
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.09 (-0.34 .. -0.06275)  t 77.59  band 77.37 .. 77.61  count one
+   line 2  [before] Roll  rel -0.76 (-0.8127 .. -0.7227)  t 76.92  band 76.8973 .. 76.95  count one
+   line 3  [before] Motor3  rel -0.06 (-0.17 .. -0.01275)  t 77.62  band 77.54 .. 77.66  count one
+   folded: before: Battery_V, Motor1
+## 6  investigate_2  Motor3  pointed at 23.505
+   jump ramp 1729 -> 1999  t 23.43  band 23.4289 .. 23.5
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.17 (-0.29 .. -0.1589)  t 23.26  band 23.21 .. 23.27  count count
+   line 2  [before] Vibe_Z  rel -0.07 (-0.1413 .. -0.01885)  t 23.36  band 23.3587 .. 23.41  count count
+   folded: cannotTell: Battery_V, Motor1; after: Roll
+## 7  investigate_3  Roll  pointed at 47.92
+   jump ramp 14.44 -> -1.109  t 47.84  band 47.7297 .. 47.84
+   headline: {"said": "more", "name": "Vibe_Z", "s": 0.9600000000000009, "k": 3, "n": 3, "same": 0, "extra": 3, "none": 0}
+   line 1  [before] Vibe_Z  rel -0.96 (-1 .. -0.8497)  t 46.88  band 46.84 .. 46.88  count every
+   line 2  [before] Motor3  rel -0.84 (-0.88 .. -0.7297)  t 47  band 46.96 .. 47  count every
+   line 3  [before] Motor1  rel -0.88 (-0.92 .. -0.6897)  t 46.96  band 46.92 .. 47.04  count every
+   folded: before: Battery_V; cannotTell: Wind
+## 8  investigate_3  Motor1  pointed at 24.78
+   jump ramp 1738 -> 1615  t 24.72  band 24.67 .. 24.76
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.2 (-0.32 .. -0.11)  t 24.52  band 24.44 .. 24.56  count count
+   folded: cannotTell: Vibe_Z, Battery_V, Motor3; after: Roll
+## 9  investigate_3  Vibe_Z  pointed at 48.14
+   jump ramp 3.308 -> 0.788  t 47.92  band 47.48 .. 48
+   headline: {"said": "chance"}
+   line 1  [before] Roll  rel -0.72 (-0.84 .. -0.28)  t 47.2  band 47.16 .. 47.2  count one
+   line 2  [before] Motor3  rel -0.92 (-1.04 .. -0.48)  t 47  band 46.96 .. 47  count one
+   line 3  [before] Motor1  rel -0.96 (-1.08 .. -0.44)  t 46.96  band 46.92 .. 47.04  count one
+   folded: before: Battery_V; cannotTell: Wind
+## 10  investigate_4  Motor3  pointed at 72.9
+   jump ramp 1854 -> 1596  t 72.76  band 72.7289 .. 72.79
+   headline: {"said": "more", "name": "Wind", "s": 0.9900000000000091, "k": 3, "n": 3, "same": 0, "extra": 3, "none": 0}
+   line 1  [before] Wind  rel -0.99 (-1.05 .. -0.9389)  t 71.77  band 71.74 .. 71.79  count every
+   line 2  [before] Vibe_Z  rel -0.89 (-0.9552 .. -0.8489)  t 71.87  band 71.8348 .. 71.88  count every
+   line 3  [before] Motor1  rel -0.83 (-0.87 .. -0.7189)  t 71.93  band 71.92 .. 72.01  count every
+   folded: before: Battery_V
+## 11  investigate_4  Roll  pointed at 28.99
+   jump step -0.6371 -> 0.4169  t 28.99  band 28.6994 .. 29.0606
+   headline: {"said": "untold"}
+   line 1  [cannotTell] Wind  rel -0.22 (-0.3206 .. 0.09057)  t 28.77  band 28.74 .. 28.79  count one
+   line 2  [cannotTell] Vibe_Z  rel -0.11 (-0.2253 .. 0.1806)  t 28.88  band 28.8352 .. 28.88  count one
+   line 3  [cannotTell] Motor3  rel -0.02 (-0.1076 .. 0.3006)  t 28.97  band 28.9529 .. 29  count one
+   folded: cannotTell: Battery_V, Motor1
+## 12  investigate_4  Motor1  pointed at 29.02
+   jump ramp 1598 -> 1472  t 28.95  band 28.9289 .. 29.02
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.18 (-0.28 .. -0.1389)  t 28.77  band 28.74 .. 28.79  count count
+   line 2  [before] Vibe_Z  rel -0.07 (-0.1848 .. -0.0489)  t 28.88  band 28.8352 .. 28.88  count count
+   folded: cannotTell: Battery_V, Motor3, Roll
+## 13  investigate_5  Vibe_Z  pointed at 53.22
+   jump ramp 0.8265 -> 3.312  t 53.12  band 53.103 .. 53.12
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.1 (-0.117 .. -0.08302)  t 53.02  band 53.003 .. 53.02  count one
+   folded: after: Motor1, Motor3, Battery_V, Roll
+## 14  investigate_5  Roll  pointed at 71.95
+   jump ramp 16.58 -> 1.076  t 71.86  band 71.8 .. 71.88
+   headline: {"said": "chance"}
+   line 1  [before] Motor1  rel -0.14 (-0.18 .. -0.08)  t 71.72  band 71.7 .. 71.72  count one
+   line 2  [before] Motor3  rel -0.9 (-0.94 .. -0.84)  t 70.96  band 70.94 .. 70.96  count one
+   line 3  [before] Vibe_Z  rel -0.98 (-1.028 .. -0.92)  t 70.88  band 70.8515 .. 70.88  count one
+   folded: before: Battery_V; cannotTell: Wind
+## 15  investigate_5  Wind  pointed at 27.12
+   jump ramp 2.096 -> 11.04  t 27.02  band 27.003 .. 27.02
+   headline: {"said": "chance"}
+   folded: after: Vibe_Z, Motor1, Motor3, Battery_V
+## 16  investigate_6  Motor3  pointed at 71.27
+   jump ramp 1634 -> 1915  t 71.2  band 71.1264 .. 71.28
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.18 (-0.34 .. -0.08644)  t 71.02  band 70.94 .. 71.04  count count
+   folded: cannotTell: Vibe_Z, Motor1, Battery_V
+## 17  investigate_6  Vibe_Z  pointed at 46.7
+   jump ramp 3.306 -> 0.7775  t 46.42  band 46.4143 .. 46.5
+   headline: {"said": "chance"}
+   line 1  [before] Wind  rel -0.08 (-0.5 .. -0.0743)  t 46.34  band 46 .. 46.34  count one
+   line 2  [before] Motor3  rel -0.3 (-0.3867 .. -0.0743)  t 46.12  band 46.1133 .. 46.34  count one
+   line 3  [before] Motor1  rel -0.88 (-1.1 .. -0.8543)  t 45.54  band 45.4 .. 45.56  count one
+   folded: 
+## 18  investigate_6  Wind  pointed at 46.6
+   jump ramp 11.06 -> 2.001  t 46.34  band 46 .. 46.34
+   headline: {"said": "chance"}
+   line 1  [before] Vibe_Z  rel -0.98 (-1.109 .. -0.58)  t 45.36  band 45.2309 .. 45.42  count one
+   line 2  [before] Motor3  rel -0.86 (-0.94 .. -0.48)  t 45.48  band 45.4 .. 45.52  count one
+   line 3  [before] Motor1  rel -0.8 (-0.94 .. -0.44)  t 45.54  band 45.4 .. 45.56  count one
+   folded: 
+## 19  nav_fault_1  ctrl.aileron [deg]  pointed at 58.72
+   jump ramp -114.5 -> -1190  t 58.58  band 57.2194 .. 58.7
+   headline: {"said": "untold"}
+   line 1  [with] imu.p [deg/s]  rel 0 (0 .. 0)  t 58.58  band 57.2194 .. 58.7  count one
+   line 2  [cannotTell] nav.pitch [deg]  rel 0.12 (-3.448 .. 1.641)  t 58.7  band 55.2517 .. 58.86  count one
+   line 3  [cannotTell] true.q [deg/s]  rel 0.12 (-3.453 .. 1.641)  t 58.7  band 55.247 .. 58.86  count one
+   folded: cannotTell: true.qz, true.qx, true.qy, imu.ax [m/s/s], imu.q [deg/s], imu.ay [m/s/s], imu.az [m/s/s], imu.r [deg/s], ctrl.rudder [deg], ctrl.throttle [%], air.beta [deg]; after: true.pitch [deg]
+## 20  nav_fault_1  imu.p [deg/s]  pointed at 58.72
+   jump ramp 57.25 -> 595.2  t 58.58  band 57.2194 .. 58.7
+   headline: {"said": "untold"}
+   line 1  [with] ctrl.aileron [deg]  rel 0 (0 .. 0)  t 58.58  band 57.2194 .. 58.7  count one
+   line 2  [cannotTell] nav.pitch [deg]  rel 0.12 (-3.448 .. 1.641)  t 58.7  band 55.2517 .. 58.86  count one
+   line 3  [cannotTell] true.q [deg/s]  rel 0.12 (-3.453 .. 1.641)  t 58.7  band 55.247 .. 58.86  count one
+   folded: cannotTell: true.qz, true.qx, true.qy, imu.ax [m/s/s], imu.q [deg/s], imu.ay [m/s/s], imu.az [m/s/s], imu.r [deg/s], ctrl.rudder [deg], ctrl.throttle [%], air.beta [deg]; after: true.pitch [deg]
+## 21  nav_fault_1  true.qx  pointed at 58.6
+   jump ramp -0.2201 -> 0.07547  t 58.5  band 56.6885 .. 58.56
+   headline: {"said": "untold"}
+   line 1  [with] true.qy  rel 0 (0 .. 0)  t 58.5  band 56.6889 .. 58.56  count one
+   line 2  [cannotTell] nav.pitch [deg]  rel 0.2 (-3.308 .. 2.172)  t 58.7  band 55.2517 .. 58.86  count one
+   line 3  [cannotTell] true.q [deg/s]  rel 0.2 (-3.313 .. 2.172)  t 58.7  band 55.247 .. 58.86  count one
+   folded: cannotTell: true.qw, true.qz, imu.p [deg/s], ctrl.aileron [deg], imu.ax [m/s/s], true.pitch [deg], imu.q [deg/s], imu.ay [m/s/s], imu.az [m/s/s], imu.r [deg/s], ctrl.rudder [deg], ctrl.throttle [%], air.beta [deg]
+## 22  nav_fault_2  true.yaw [deg]  pointed at 50.48
+   jump step 30 -> -150  t 50.48  band 50.44 .. 50.48
+   headline: {"said": "chance"}
+   line 1  [with] true.roll [deg]  rel 0 (-0.04 .. 0.04)  t 50.48  band 50.44 .. 50.48  count one
+   folded: cannotTell: true.qw, true.qz
+## 23  nav_fault_2  true.qy  pointed at 59.62
+   jump ramp 0.8585 -> -0.2185  t 59.76  band 57.9324 .. 59.88
+   headline: {"said": "untold"}
+   line 1  [cannotTell] nav.pitch [deg]  rel 0.2 (-3.054 .. 2.188)  t 59.96  band 56.8256 .. 60.12  count one
+   line 2  [cannotTell] true.q [deg/s]  rel 0.2 (-3.456 .. 2.188)  t 59.96  band 56.4243 .. 60.12  count one
+   line 3  [cannotTell] true.qz  rel -1.24 (-15.76 .. 1.028)  t 58.52  band 44.1184 .. 58.96  count one
+   folded: cannotTell: imu.q [deg/s], true.qx, true.pitch [deg], imu.p [deg/s], ctrl.aileron [deg], imu.r [deg/s], ctrl.rudder [deg], air.beta [deg], imu.ay [m/s/s], imu.az [m/s/s]
+## 24  nav_fault_2  true.pitch [deg]  pointed at 60.5
+   jump ramp -83.6 -> 34.36  t 60.28  band 60.0548 .. 60.36
+   headline: {"said": "chance"}
+   line 1  [before] true.qy  rel -0.52 (-2.428 .. -0.1748)  t 59.76  band 57.9324 .. 59.88  count one
+   line 2  [before] true.qx  rel -0.44 (-2.483 .. -0.1748)  t 59.84  band 57.8767 .. 59.88  count one
+   line 3  [before] imu.q [deg/s]  rel -0.96 (-4.119 .. -0.3348)  t 59.32  band 56.2412 .. 59.72  count one
+   folded: cannotTell: imu.p [deg/s], ctrl.aileron [deg], nav.pitch [deg], true.q [deg/s], imu.r [deg/s], ctrl.rudder [deg], true.roll [deg], true.yaw [deg], air.beta [deg], imu.ay [m/s/s], imu.az [m/s/s]
+## 25  nav_fault_3  nav.status  pointed at 39.44
+   jump state 0 -> 1  t 39.44  band 39.42 .. 39.44
+   headline: {"said": "chance"}
+   line 1  [before] nav.q [deg/s]  rel -0.72 (-1.18 .. -0.7)  t 38.72  band 38.26 .. 38.72  count one
+   folded: 
+## 26  nav_fault_3  true.q [deg/s]  pointed at 60.73
+   jump ramp 33.15 -> 357.6  t 61.4  band 57.947 .. 61.56
+   headline: {"said": "untold"}
+   line 1  [cannotTell] nav.pitch [deg]  rel 0 (-3.608 .. 3.613)  t 61.4  band 57.9517 .. 61.56  count one
+   line 2  [cannotTell] imu.p [deg/s]  rel -0.14 (-1.676 .. 3.433)  t 61.26  band 59.8841 .. 61.38  count one
+   line 3  [cannotTell] ctrl.aileron [deg]  rel -0.14 (-1.676 .. 3.433)  t 61.26  band 59.8841 .. 61.38  count one
+   folded: cannotTell: imu.q [deg/s], true.qx, imu.ax [m/s/s], air.beta [deg], imu.ay [m/s/s], imu.az [m/s/s], true.pitch [deg], ctrl.throttle [%], imu.r [deg/s], ctrl.rudder [deg], true.qy
+## 27  nav_fault_3  ctrl.throttle [%]  pointed at 61.49
+   jump ramp 67.86 -> 91.77  t 61.68  band 60.0079 .. 61.76
+   headline: {"said": "untold"}
+   line 1  [cannotTell] true.yaw [deg]  rel -0.08 (-0.18 .. 1.592)  t 61.6  band 61.58 .. 61.6  count one
+   line 2  [cannotTell] nav.pitch [deg]  rel -0.28 (-3.808 .. 1.552)  t 61.4  band 57.9517 .. 61.56  count one
+   line 3  [cannotTell] true.roll [deg]  rel -0.08 (-0.18 .. 1.592)  t 61.6  band 61.58 .. 61.6  count one
+   folded: cannotTell: imu.q [deg/s], true.qx, imu.p [deg/s], ctrl.aileron [deg], true.q [deg/s], imu.ax [m/s/s], air.beta [deg], imu.ay [m/s/s], imu.az [m/s/s], true.pitch [deg], imu.r [deg/s], ctrl.rudder [deg], true.qy, true.qw
+## 28  param_change_1  pump.flow [l/min]  pointed at 8.14
+   jump step 2.005 -> 14.68  t 8.14  band 6.99029 .. 8.74971
+   headline: {"said": "nothing"}
+   folded: 
+## 29  param_change_1  cmd.current [A]  pointed at 6.5
+   jump step 0 -> 28  t 6.5  band 6.48 .. 6.5
+   headline: {"said": "with", "name": "motor.torque [N*m]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] motor.torque [N*m]  rel 0 (-0.02 .. 0.02)  t 6.5  band 6.48 .. 6.5  count one
+   folded: cannotTell: shaft.speed [rad/s]
+## 30  param_change_1  shaft.speed [rad/s]  pointed at 7.78
+   jump ramp 1.288 -> 201.2  t 6.52  band 4.84 .. 6.58
+   headline: {"said": "untold"}
+   line 1  [cannotTell] cmd.current [A]  rel -0.02 (-0.1 .. 1.66)  t 6.5  band 6.48 .. 6.5  count one
+   line 2  [cannotTell] motor.torque [N*m]  rel -0.02 (-0.1 .. 1.66)  t 6.5  band 6.48 .. 6.5  count one
+   folded: 
+## 31  param_change_2  cmd.current [A]  pointed at 7.3
+   jump step 0 -> 28  t 7.3  band 7.25 .. 7.3
+   headline: {"said": "with", "name": "motor.torque [N*m]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] motor.torque [N*m]  rel 0 (-0.05 .. 0.05)  t 7.3  band 7.25 .. 7.3  count one
+   folded: 
+## 32  param_change_2  motor.torque [N*m]  pointed at 7.3
+   jump step 0 -> 1.568  t 7.3  band 7.25 .. 7.3
+   headline: {"said": "with", "name": "cmd.current [A]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] cmd.current [A]  rel 0 (-0.05 .. 0.05)  t 7.3  band 7.25 .. 7.3  count one
+   folded: 
+## 33  param_change_3  cmd.current [A]  pointed at 6.7
+   jump step 0 -> 28  t 6.7  band 6.69 .. 6.7
+   headline: {"said": "withMany", "name": "motor.torque [N*m]", "s": 0.0, "k": 0, "n": 2, "same": 2, "extra": 0, "none": 0}
+   line 1  [with] motor.torque [N*m]  rel 0 (-0.01 .. 0.01)  t 6.7  band 6.69 .. 6.7  count none
+   folded: 
+## 34  param_change_3  motor.torque [N*m]  pointed at 28.9
+   jump step 0.36 -> 1.62  t 28.9  band 28.89 .. 28.9
+   headline: {"said": "withMany", "name": "cmd.current [A]", "s": 0.0, "k": 0, "n": 2, "same": 2, "extra": 0, "none": 0}
+   line 1  [with] cmd.current [A]  rel 0 (-0.01 .. 0.01)  t 28.9  band 28.89 .. 28.9  count none
+   folded: 
+## 35  param_change_4  motor.torque [N*m]  pointed at 7.1
+   jump step 0 -> 1.456  t 7.1  band 7.08 .. 7.1
+   headline: {"said": "with", "name": "cmd.current [A]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] cmd.current [A]  rel 0 (-0.02 .. 0.02)  t 7.1  band 7.08 .. 7.1  count one
+   folded: cannotTell: shaft.speed [rad/s]
+## 36  param_change_4  shaft.speed [rad/s]  pointed at 7.1
+   jump step 14.03 -> 182.4  t 8.56  band 5.70629 .. 9.09371
+   headline: {"said": "nothing"}
+   folded: 
+## 37  param_change_4  cmd.current [A]  pointed at 7.1
+   jump step 0 -> 28  t 7.1  band 7.08 .. 7.1
+   headline: {"said": "with", "name": "motor.torque [N*m]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] motor.torque [N*m]  rel 0 (-0.02 .. 0.02)  t 7.1  band 7.08 .. 7.1  count one
+   folded: cannotTell: shaft.speed [rad/s]
+## 38  param_change_5  cmd.current [A]  pointed at 7.4
+   jump step 0 -> 36  t 7.4  band 7.36 .. 7.4
+   headline: {"said": "with", "name": "motor.torque [N*m]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] motor.torque [N*m]  rel 0 (-0.04 .. 0.04)  t 7.4  band 7.36 .. 7.4  count one
+   folded: 
+## 39  param_change_5  motor.torque [N*m]  pointed at 7.4
+   jump step 0 -> 1.728  t 7.4  band 7.36 .. 7.4
+   headline: {"said": "with", "name": "cmd.current [A]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] cmd.current [A]  rel 0 (-0.04 .. 0.04)  t 7.4  band 7.36 .. 7.4  count one
+   folded: 
+## 40  sim_vs_flight_1  ATT.DesPitch  pointed at 7.71
+   jump ramp 16.04 -> -13.78  t 7.63  band 7.61 .. 7.63
+   headline: {"said": "chance"}
+   line 1  [with] RATE.PDes  rel -0.02 (-0.04 .. 0)  t 7.61  band 7.59 .. 7.61  count one
+   folded: cannotTell: RATE.P, ATT.Pitch; after: IMU.GyrY
+## 41  sim_vs_flight_1  IMU.GyrY  pointed at 7.7747
+   jump ramp -0.005772 -> -1.262  t 7.686  band 7.65299 .. 7.686
+   headline: {"said": "chance"}
+   line 1  [before] ATT.DesPitch  rel -0.056 (-0.076 .. -0.02299)  t 7.63  band 7.61 .. 7.63  count one
+   line 2  [before] RATE.PDes  rel -0.076 (-0.096 .. -0.04299)  t 7.61  band 7.59 .. 7.61  count one
+   folded: cannotTell: RATE.P, ATT.Pitch
+## 42  sim_vs_flight_1  RATE.PDes  pointed at 7.63
+   jump ramp -0.234 -> -223.6  t 7.61  band 7.59 .. 7.61
+   headline: {"said": "chance"}
+   line 2  [before] RATE.P  rel -1.22 (-1.245 .. -0.96)  t 6.39  band 6.36526 .. 6.63  count one
+   line 1  [with] ATT.DesPitch  rel 0.02 (0 .. 0.04)  t 7.63  band 7.61 .. 7.63  count one
+   folded: cannotTell: ATT.Pitch; after: IMU.GyrY
+## 43  sim_vs_flight_2  IMU.GyrX  pointed at 18.818
+   jump ramp -2.207 -> 1.219  t 18.522  band 18.314 .. 18.538
+   headline: {"said": "chance"}
+   line 1  [before] ATT.DesRoll  rel -0.352 (-0.408 .. -0.144)  t 18.17  band 18.13 .. 18.17  count one
+   line 2  [before] RATE.RDes  rel -0.392 (-0.448 .. -0.184)  t 18.13  band 18.09 .. 18.13  count one
+   line 3  [before] RATE.R  rel -0.752 (-0.8068 .. -0.344)  t 17.77  band 17.7312 .. 17.97  count one
+   folded: cannotTell: ATT.Roll
+## 44  sim_vs_flight_2  ATT.Roll  pointed at 39.03
+   jump ramp 22.23 -> -25.26  t 38.81  band 38.53 .. 38.85
+   headline: {"said": "chance"}
+   line 1  [before] IMU.GyrX  rel -0.88 (-0.9483 .. -0.576)  t 37.93  band 37.9017 .. 37.954  count one
+   folded: cannotTell: ATT.DesRoll, RATE.RDes, RATE.R
+## 45  sim_vs_flight_2  ATT.DesPitch  pointed at 8.27
+   jump ramp 22.06 -> -20.09  t 8.21  band 8.17 .. 8.21
+   headline: {"said": "chance"}
+   line 1  [with] RATE.PDes  rel -0.04 (-0.08 .. 0)  t 8.17  band 8.13 .. 8.17  count one
+   folded: cannotTell: IMU.GyrY, RATE.P, ATT.Pitch
+## 46  sim_vs_flight_3  RATE.R  pointed at 7.53
+   jump ramp -82.52 -> 10.22  t 7.39  band 7.09 .. 7.39
+   headline: {"said": "chance"}
+   line 1  [before] ATT.DesRoll  rel -0.44 (-0.46 .. -0.14)  t 6.95  band 6.93 .. 6.95  count one
+   line 2  [before] RATE.RDes  rel -0.46 (-0.48 .. -0.16)  t 6.93  band 6.91 .. 6.93  count one
+   line 3  [before] IMU.GyrX  rel -0.384 (-0.455 .. -0.076)  t 7.006  band 6.93497 .. 7.014  count one
+   folded: cannotTell: ATT.Roll
+## 47  sim_vs_flight_3  IMU.GyrX  pointed at 7.512
+   jump ramp -1.495 -> 0.1848  t 7.422  band 7.35413 .. 7.426
+   headline: {"said": "chance"}
+   line 1  [before] ATT.DesRoll  rel -0.472 (-0.496 .. -0.4041)  t 6.95  band 6.93 .. 6.95  count one
+   line 2  [before] RATE.RDes  rel -0.492 (-0.516 .. -0.4241)  t 6.93  band 6.91 .. 6.93  count one
+   line 3  [before] ATT.Roll  rel -0.392 (-0.456 .. -0.2241)  t 7.03  band 6.97 .. 7.13  count one
+   folded: before: RATE.R
+## 48  sim_vs_flight_3  RATE.PDes  pointed at 37.1
+   jump ramp -0.1055 -> -316.7  t 37.09  band 37.07 .. 37.09
+   headline: {"said": "chance"}
+   line 2  [before] RATE.P  rel -0.72 (-0.8153 .. -0.66)  t 36.37  band 36.2747 .. 36.41  count count
+   line 1  [with] ATT.DesPitch  rel 0.02 (0 .. 0.04)  t 37.11  band 37.09 .. 37.11  count none
+   folded: cannotTell: IMU.GyrY, ATT.Pitch
+## 49  sim_vs_flight_4  IMU.GyrY  pointed at 17.284
+   jump ramp -1.62 -> 0.8961  t 16.814  band 16.5344 .. 16.814
+   headline: {"said": "chance"}
+   line 1  [before] ATT.DesPitch  rel -0.404 (-0.424 .. -0.1244)  t 16.41  band 16.39 .. 16.41  count one
+   line 2  [before] RATE.PDes  rel -0.424 (-0.444 .. -0.1444)  t 16.39  band 16.37 .. 16.39  count one
+   line 3  [before] RATE.P  rel -0.344 (-0.4081 .. -0.02436)  t 16.47  band 16.4059 .. 16.51  count one
+   folded: cannotTell: ATT.Pitch
+## 50  sim_vs_flight_4  RATE.PDes  pointed at 16.41
+   jump ramp -0.3012 -> -307.5  t 16.39  band 16.37 .. 16.39
+   headline: {"said": "chance"}
+   line 1  [with] ATT.DesPitch  rel 0.02 (0 .. 0.04)  t 16.41  band 16.39 .. 16.41  count none
+   folded: cannotTell: RATE.P, IMU.GyrY, ATT.Pitch
+## 51  sim_vs_flight_4  RATE.RDes  pointed at 28.5
+   jump ramp -0.5619 -> -316.9  t 28.49  band 28.47 .. 28.49
+   headline: {"said": "chance"}
+   line 2  [before] IMU.GyrX  rel -1.008 (-1.276 .. -0.98)  t 27.482  band 27.214 .. 27.49  count count
+   line 1  [with] ATT.DesRoll  rel 0.02 (0 .. 0.04)  t 28.51  band 28.49 .. 28.51  count none
+   folded: cannotTell: RATE.R, ATT.Roll
+## 52  can_bus_1  Drive.vehicle_speed  pointed at 13.573
+   jump ramp 45 -> 74.99  t 10.9  band 10.8 .. 10.9
+   headline: {"said": "chance"}
+   line 1  [with] Drive.accel_pedal  rel 0 (-0.1 .. 0.1)  t 10.9  band 10.8 .. 10.9  count one
+   folded: cannotTell: Motor.speed, Motor.torque_cmd, Motor.torque, Battery.voltage, Battery.current, WheelSpeeds.fr, WheelSpeeds.fl, WheelSpeeds.rl, WheelSpeeds.rr
+## 53  can_bus_1  Brake.pedal  pointed at 37.27
+   jump ramp 30.11 -> -0.04937  t 37.12  band 37.1 .. 37.12
+   headline: {"said": "chance"}
+   line 1  [with] Brake.pressure  rel 0 (-0.02 .. 0.02)  t 37.12  band 37.1 .. 37.12  count one
+   folded: cannotTell: Battery.voltage, Battery.current; after: Motor.torque_cmd, Motor.torque
+## 54  can_bus_1  Brake.wss_fault  pointed at 18.28
+   jump state 0 -> 1  t 18.28  band 18.26 .. 18.28
+   headline: {"said": "with", "name": "Brake.abs_state", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 2  [before] WheelSpeeds.fl  rel -0.12 (-0.14 .. -0.1)  t 18.16  band 18.14 .. 18.16  count one
+   line 1  [with] Brake.abs_state  rel 0 (-0.02 .. 0.02)  t 18.28  band 18.26 .. 18.28  count one
+   folded: 
+## 55  can_bus_2  WheelSpeeds.fl  pointed at 17.68
+   jump step 75.12 -> 0  t 17.68  band 17.64 .. 17.68
+   headline: {"said": "chance"}
+   folded: after: Brake.abs_state, Brake.wss_fault
+## 56  can_bus_2  WheelSpeeds.rl  pointed at 10.4
+   jump ramp 45 -> 75.01  t 8.84  band 8.28 .. 8.88
+   headline: {"said": "untold"}
+   line 1  [cannotTell] Drive.accel_pedal  rel -0.04 (-0.28 .. 0.52)  t 8.8  band 8.6 .. 8.8  count one
+   line 2  [cannotTell] Drive.vehicle_speed  rel -0.04 (-0.28 .. 0.52)  t 8.8  band 8.6 .. 8.8  count one
+   line 3  [cannotTell] Motor.speed  rel -0.16 (-0.24 .. 0.4)  t 8.68  band 8.64 .. 8.68  count one
+   folded: cannotTell: Motor.torque_cmd, Motor.torque, WheelSpeeds.rr, WheelSpeeds.fr, Battery.voltage, Battery.current, WheelSpeeds.fl
+## 57  can_bus_2  Drive.accel_pedal  pointed at 9.2
+   jump ramp 4.048 -> 85.93  t 8.8  band 8.6 .. 8.8
+   headline: {"said": "chance"}
+   line 1  [with] Drive.vehicle_speed  rel 0 (-0.2 .. 0.2)  t 8.8  band 8.6 .. 8.8  count one
+   folded: cannotTell: Motor.speed, Motor.torque_cmd, Motor.torque, WheelSpeeds.rr, WheelSpeeds.fr, Battery.voltage, Battery.current, WheelSpeeds.fl, WheelSpeeds.rl, Battery.soc
+## 58  can_bus_3  WheelSpeeds.rl  pointed at 12.527
+   jump ramp 44.95 -> 74.93  t 9.88  band 9.74697 .. 10.06
+   headline: {"said": "untold"}
+   line 1  [cannotTell] Drive.vehicle_speed  rel 0.02 (-0.26 .. 0.153)  t 9.9  band 9.8 .. 9.9  count one
+   line 2  [cannotTell] Motor.speed  rel -0.02 (-0.22 .. 0.113)  t 9.86  band 9.84 .. 9.86  count one
+   line 3  [cannotTell] Motor.torque_cmd  rel -0.02 (-0.22 .. 0.113)  t 9.86  band 9.84 .. 9.86  count one
+   folded: cannotTell: Motor.torque, Drive.accel_pedal, Battery.voltage, Battery.current, WheelSpeeds.rr, WheelSpeeds.fl, WheelSpeeds.fr
+## 59  can_bus_3  Motor.torque  pointed at 37.528
+   jump ramp 13.13 -> -97.69  t 37.16  band 37.1 .. 37.16
+   headline: {"said": "chance"}
+   line 1  [with] Motor.speed  rel -0.02 (-0.04 .. 0.04)  t 37.14  band 37.12 .. 37.14  count one
+   line 2  [with] Motor.torque_cmd  rel -0.02 (-0.04 .. 0.04)  t 37.14  band 37.12 .. 37.14  count one
+   folded: cannotTell: Drive.accel_pedal, Drive.vehicle_speed, Battery.voltage, Battery.current, WheelSpeeds.fl, WheelSpeeds.rl, WheelSpeeds.fr, WheelSpeeds.rr
+## 60  can_bus_3  Motor.speed  pointed at 12.57
+   jump ramp 3255 -> 5430  t 9.86  band 9.84 .. 9.86
+   headline: {"said": "chance"}
+   line 1  [with] Motor.torque_cmd  rel 0 (-0.02 .. 0.02)  t 9.86  band 9.84 .. 9.86  count one
+   line 2  [with] Motor.torque  rel 0.02 (-0.04 .. 0.04)  t 9.88  band 9.82 .. 9.88  count one
+   folded: cannotTell: Drive.accel_pedal, Drive.vehicle_speed, Battery.voltage, Battery.current, WheelSpeeds.rr, WheelSpeeds.fl, WheelSpeeds.fr, WheelSpeeds.rl
+## 61  can_bus_4  WheelSpeeds.rr  pointed at 37.489
+   jump ramp 64.81 -> 39.95  t 36.62  band 36.4079 .. 36.62
+   headline: {"said": "untold"}
+   line 1  [cannotTell] Drive.accel_pedal  rel -0.02 (-0.12 .. 0.1921)  t 36.6  band 36.5 .. 36.6  count one
+   line 2  [cannotTell] Motor.torque_cmd  rel -0.1 (-0.12 .. 0.1121)  t 36.52  band 36.5 .. 36.52  count one
+   line 3  [cannotTell] Motor.speed  rel -0.1 (-0.1769 .. 0.2121)  t 36.52  band 36.4431 .. 36.62  count one
+   folded: cannotTell: Motor.torque, Battery.current, WheelSpeeds.fl, WheelSpeeds.rl, Battery.voltage
+## 62  can_bus_4  Drive.accel_pedal  pointed at 11.4
+   jump ramp 4.048 -> 58.08  t 11  band 10.9 .. 11
+   headline: {"said": "chance"}
+   line 1  [with] Drive.vehicle_speed  rel 0.1 (0 .. 0.2)  t 11.1  band 11 .. 11.1  count one
+   line 2  [with] Battery.current  rel 0.1 (-0.2 .. 0.2)  t 11.1  band 10.8 .. 11.1  count one
+   line 3  [with] Battery.voltage  rel 0.1 (-0.2 .. 0.2)  t 11.1  band 10.8 .. 11.1  count one
+   folded: cannotTell: Motor.torque_cmd, Motor.torque, WheelSpeeds.fl, Motor.speed, WheelSpeeds.rl, WheelSpeeds.fr, WheelSpeeds.rr, Battery.soc
+## 63  can_bus_4  WheelSpeeds.rl  pointed at 37.48
+   jump ramp 64.9 -> 40.08  t 36.66  band 36.4501 .. 36.66
+   headline: {"said": "untold"}
+   line 1  [cannotTell] Drive.accel_pedal  rel -0.06 (-0.16 .. 0.1499)  t 36.6  band 36.5 .. 36.6  count one
+   line 2  [cannotTell] Motor.torque_cmd  rel -0.14 (-0.16 .. 0.06989)  t 36.52  band 36.5 .. 36.52  count one
+   line 3  [cannotTell] WheelSpeeds.fl  rel -0.02 (-0.28 .. 0.1899)  t 36.64  band 36.38 .. 36.64  count one
+   folded: cannotTell: Motor.torque, Battery.current, WheelSpeeds.rr, Battery.voltage
+## 64  dyno_1  Coolant_C  pointed at 29.6
+   jump ramp 88.35 -> 90.64  t 29.1  band 28.5781 .. 29.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] RPM  rel 0 (-0.5 .. 0.5219)  t 29.1  band 29 .. 29.1  count one
+   line 2  [cannotTell] Throttle_pct  rel 0 (-0.5 .. 0.5219)  t 29.1  band 29 .. 29.1  count one
+   line 3  [cannotTell] Power_kW  rel 0 (-0.7 .. 0.5219)  t 29.1  band 28.8 .. 29.1  count one
+   folded: cannotTell: Torque_Nm, BSFC_g_kWh
+## 65  dyno_1  Torque_Nm  pointed at 29.55
+   jump ramp 54.65 -> 249  t 29.1  band 28.9109 .. 29.1
+   headline: {"said": "chance"}
+   line 1  [with] RPM  rel 0 (-0.1 .. 0.1891)  t 29.1  band 29 .. 29.1  count one
+   line 2  [with] Throttle_pct  rel 0 (-0.1 .. 0.1891)  t 29.1  band 29 .. 29.1  count one
+   folded: cannotTell: Power_kW, BSFC_g_kWh, Coolant_C
+## 66  dyno_1  Vibration_g  pointed at 39.3
+   jump spike 0.3621 -> 0.9117  t 39.3  band 39.2 .. 39.3
+   headline: {"said": "chance"}
+   line 1  [before] RPM  rel -0.2 (-0.3 .. -0.1)  t 39.1  band 39 .. 39.1  count one
+   line 2  [before] Throttle_pct  rel -0.2 (-0.3 .. -0.1)  t 39.1  band 39 .. 39.1  count one
+   folded: cannotTell: Torque_Nm, Power_kW, BSFC_g_kWh, Coolant_C
+## 67  dyno_2  Coolant_C  pointed at 28.4
+   jump step 88.58 -> 91.35  t 28.4  band 28.1 .. 28.4
+   headline: {"said": "untold"}
+   line 1  [cannotTell] RPM  rel 0 (-0.1 .. 0.3)  t 28.4  band 28.3 .. 28.4  count one
+   line 2  [cannotTell] Throttle_pct  rel 0 (-0.1 .. 0.3)  t 28.4  band 28.3 .. 28.4  count one
+   line 3  [cannotTell] Power_kW  rel 0 (-0.1 .. 0.3)  t 28.4  band 28.3 .. 28.4  count one
+   folded: cannotTell: Torque_Nm
+## 68  dyno_2  Vibration_g  pointed at 14.2
+   jump step 0.325 -> 0.8786  t 14.2  band 14 .. 14.2
+   headline: {"said": "with", "name": "RPM", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] RPM  rel 0 (-0.1 .. 0.2)  t 14.2  band 14.1 .. 14.2  count one
+   line 2  [with] Throttle_pct  rel 0 (-0.1 .. 0.2)  t 14.2  band 14.1 .. 14.2  count one
+   line 3  [with] Power_kW  rel 0 (-0.1 .. 0.2)  t 14.2  band 14.1 .. 14.2  count one
+   folded: with: Torque_Nm
+## 69  dyno_2  Torque_Nm  pointed at 28.4
+   jump step 117.1 -> 225.7  t 28.4  band 28.3 .. 28.4
+   headline: {"said": "withSteady", "name": "RPM", "s": 0.0, "k": 0, "n": 2, "same": 1, "extra": 0, "none": 1}
+   line 1  [with] RPM  rel 0 (-0.1 .. 0.1)  t 28.4  band 28.3 .. 28.4  count none
+   line 2  [with] Throttle_pct  rel 0 (-0.1 .. 0.1)  t 28.4  band 28.3 .. 28.4  count none
+   line 3  [with] Power_kW  rel 0 (-0.1 .. 0.1)  t 28.4  band 28.3 .. 28.4  count none
+   folded: cannotTell: Coolant_C
+## 70  dyno_3  Torque_Nm  pointed at 23.6
+   jump ramp 106.6 -> 234.4  t 23.2  band 22.8853 .. 23.2
+   headline: {"said": "chance"}
+   line 1  [with] RPM  rel 0 (-0.2 .. 0.3147)  t 23.2  band 23 .. 23.2  count one
+   line 2  [with] Throttle_pct  rel 0 (-0.2 .. 0.3147)  t 23.2  band 23 .. 23.2  count one
+   line 3  [with] Power_kW  rel 0 (-0.4 .. 0.3147)  t 23.2  band 22.8 .. 23.2  count one
+   folded: cannotTell: BSFC_g_kWh
+## 71  dyno_3  Vibration_g  pointed at 11.6
+   jump step 0.8495 -> 0.2991  t 11.6  band 11.4 .. 11.6
+   headline: {"said": "chance"}
+   line 1  [before] Power_kW  rel -0.4 (-1 .. -0.2)  t 11.2  band 10.6 .. 11.2  count one
+   folded: cannotTell: RPM, Throttle_pct, Torque_Nm, Coolant_C, BSFC_g_kWh
+## 72  dyno_3  BSFC_g_kWh  pointed at 47.9
+   jump ramp 253.3 -> 325.5  t 47.8  band 47.6 .. 47.8
+   headline: {"said": "chance"}
+   line 1  [before] Power_kW  rel -0.6 (-1.2 .. -0.4)  t 47.2  band 46.6 .. 47.2  count one
+   line 2  [before] Coolant_C  rel -0.8 (-1.185 .. -0.2)  t 47  band 46.6152 .. 47.4  count one
+   folded: cannotTell: RPM, Throttle_pct, Torque_Nm
+## 73  dyno_4  Vibration_g  pointed at 11.5
+   jump step 0.3291 -> 0.9367  t 11.5  band 11.3 .. 11.5
+   headline: {"said": "chance"}
+   line 1  [before] Throttle_pct  rel -0.4 (-0.5 .. -0.2)  t 11.1  band 11 .. 11.1  count both
+   line 2  [before] Power_kW  rel -0.4 (-0.5721 .. -0.1)  t 11.1  band 10.9279 .. 11.2  count both
+   line 3  [before] Torque_Nm  rel -0.4 (-0.6415 .. -0.2)  t 11.1  band 10.8585 .. 11.1  count both
+   folded: cannotTell: RPM
+## 74  dyno_4  RPM  pointed at 47.65
+   NO JUMP: none  nearest 47.5
+## 75  dyno_4  Torque_Nm  pointed at 35.55
+   jump ramp 233.4 -> 53.23  t 35.1  band 34.8853 .. 35.1
+   headline: {"said": "untold"}
+   line 1  [cannotTell] RPM  rel 0 (-0.1 .. 0.2147)  t 35.1  band 35 .. 35.1  count one
+   line 2  [cannotTell] Throttle_pct  rel 0 (-0.1 .. 0.2147)  t 35.1  band 35 .. 35.1  count one
+   line 3  [cannotTell] Power_kW  rel 0 (-0.2798 .. 0.2147)  t 35.1  band 34.8202 .. 35.1  count one
+   folded: cannotTell: BSFC_g_kWh
+## 76  servo_1  cmd.pos_cmd  pointed at 1.19
+   jump step 0 -> 8  t 1.19  band 1.185 .. 1.19
+   headline: {"said": "alone"}
+   folded: 
+## 77  servo_1  plant.pos  pointed at 1.574
+   jump ramp 0.0578 -> 8.866  t 1.188  band 0.929708 .. 1.288
+   headline: {"said": "untold"}
+   line 1  [cannotTell] cmd.pos_cmd  rel 0.002 (-0.103 .. 0.2603)  t 1.19  band 1.185 .. 1.19  count one
+   folded: 
+## 78  servo_1  drive.current  pointed at 10.185
+   jump ramp 60.48 -> -59.55  t 10.15  band 10.115 .. 10.155
+   headline: {"said": "chance"}
+   line 1  [before] cmd.pos_cmd  rel -0.555 (-0.565 .. -0.52)  t 9.595  band 9.59 .. 9.595  count count
+   folded: 
+## 79  servo_2  cmd.pos_cmd  pointed at 4.46
+   jump step -4 -> 4  t 4.46  band 4.45 .. 4.46
+   headline: {"said": "alone"}
+   folded: 
+## 80  servo_2  plant.pos  pointed at 4.806
+   jump ramp -3.971 -> 4.837  t 4.46  band 4.292 .. 4.532
+   headline: {"said": "untold"}
+   line 1  [cannotTell] cmd.pos_cmd  rel 0 (-0.082 .. 0.168)  t 4.46  band 4.45 .. 4.46  count one
+   folded: 
+## 81  servo_2  drive.current  pointed at 5.005
+   jump ramp 59.49 -> -60.49  t 4.97  band 4.96 .. 4.97
+   headline: {"said": "chance"}
+   line 1  [before] cmd.pos_cmd  rel -0.51 (-0.52 .. -0.5)  t 4.46  band 4.45 .. 4.46  count count
+   folded: 
+## 82  servo_3  cmd.pos_cmd  pointed at 4
+   jump step -6 -> 2  t 4  band 3.995 .. 4
+   headline: {"said": "alone"}
+   folded: 
+## 83  servo_3  plant.pos  pointed at 4.377
+   jump ramp -5.952 -> 2.728  t 3.998  band 3.75171 .. 4.1
+   headline: {"said": "untold"}
+   line 1  [cannotTell] cmd.pos_cmd  rel 0.002 (-0.105 .. 0.2483)  t 4  band 3.995 .. 4  count one
+   folded: 
+## 84  servo_3  drive.current  pointed at 4.55
+   jump ramp 60.55 -> -59.47  t 4.515  band 4.485 .. 4.52
+   headline: {"said": "chance"}
+   line 1  [before] cmd.pos_cmd  rel -0.515 (-0.525 .. -0.485)  t 4  band 3.995 .. 4  count one
+   folded: 
+## 85  servo_4  plant.pos  pointed at 9.847
+   jump ramp -13.92 -> -3.356  t 9.48  band 9.38892 .. 9.542
+   headline: {"said": "untold"}
+   line 1  [cannotTell] cmd.pos_cmd  rel 0.005 (-0.062 .. 0.09608)  t 9.485  band 9.48 .. 9.485  count one
+   folded: 
+## 86  servo_4  drive.current  pointed at 10.065
+   jump ramp 60.51 -> -58.89  t 10.035  band 10.025 .. 10.035
+   headline: {"said": "chance"}
+   line 1  [before] cmd.pos_cmd  rel -0.55 (-0.555 .. -0.54)  t 9.485  band 9.48 .. 9.485  count count
+   folded: 
+## 87  servo_4  cmd.pos_cmd  pointed at 9.485
+   jump step -14 -> -4  t 9.485  band 9.48 .. 9.485
+   headline: {"said": "alone"}
+   folded: 
+## 88  homework_1  meas.y  pointed at 1.7421
+   jump ramp -0.001627 -> 1.178  t 1.5  band 1.41 .. 1.53
+   headline: {"said": "untold"}
+   line 1  [cannotTell] sim.u  rel -0.04 (-0.072 .. 0.05)  t 1.46  band 1.458 .. 1.46  count one
+   line 2  [cannotTell] meas.u  rel -0.04 (-0.08 .. 0.05)  t 1.46  band 1.45 .. 1.46  count one
+   line 3  [cannotTell] sim.y  rel -0.038 (-0.07 .. 0.052)  t 1.462  band 1.46 .. 1.462  count one
+   folded: 
+## 89  homework_1  sim.y  pointed at 1.726
+   jump ramp 1.11e-16 -> 1.053  t 1.462  band 1.46 .. 1.462
+   headline: {"said": "with", "name": "sim.u", "s": 0.0020000000000000018, "k": 1, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] sim.u  rel -0.002 (-0.004 .. 0)  t 1.46  band 1.458 .. 1.46  count one
+   folded: cannotTell: meas.u, meas.y
+## 90  homework_1  meas.u  pointed at 1.46
+   jump state 0 -> 1  t 1.46  band 1.45 .. 1.46
+   headline: {"said": "untold"}
+   line 1  [cannotTell] sim.u  rel 0 (-0.002 .. 0.01)  t 1.46  band 1.458 .. 1.46  count one
+   line 2  [cannotTell] sim.y  rel 0.002 (0 .. 0.012)  t 1.462  band 1.46 .. 1.462  count one
+   line 3  [cannotTell] meas.y  rel 0.04 (-0.05 .. 0.08)  t 1.5  band 1.41 .. 1.53  count one
+   folded: 
+## 91  report_demo_1  ctrl.roll [deg]  pointed at 151.4
+   jump ramp 8.971 -> 4.199  t 151.1  band 150.6 .. 151.2
+   headline: {"said": "untold"}
+   line 1  [cannotTell] sim.att.roll [deg]  rel -0.1 (-0.431 .. 0.5)  t 151  band 150.769 .. 151.1  count none
+   folded: 
+## 92  report_demo_1  sim.att.roll [deg]  pointed at 151.4
+   jump ramp 9.325 -> 4.042  t 151  band 150.769 .. 151.1
+   headline: {"said": "chance"}
+   line 1  [before] ctrl.roll [deg]  rel -1 (-1.189 .. -0.569)  t 150  band 149.911 .. 150.2  count one
+   folded: 
+## 93  report_demo_2  ctrl.roll [deg]  pointed at 144.4
+   jump step 2.237 -> 5.822  t 144.4  band 143 .. 148.8
+   headline: {"said": "untold"}
+   line 1  [cannotTell] sim.att.roll [deg]  rel 3.6 (-1.051 .. 5.2)  t 148  band 147.749 .. 148.2  count none
+   folded: 
+## 94  report_demo_2  sim.att.roll [deg]  pointed at 148.3
+   jump ramp 3.823 -> 8.731  t 148  band 147.749 .. 148.2
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.roll [deg]  rel -3.6 (-5.2 .. 1.051)  t 144.4  band 143 .. 148.8  count none
+   folded: 
+## 95  press_1  ctrl.valve_cmd  pointed at 2.73
+   jump step 0 -> 1  t 2.73  band 2.72 .. 2.73
+   headline: {"said": "chance"}
+   line 1  [with] ctrl.pos_cmd [mm]  rel 0 (-0.01 .. 0.01)  t 2.73  band 2.72 .. 2.73  count one
+   folded: cannotTell: valve.spool, valve.p_a [bar], valve.p_supply [bar], ram.pos [mm], valve.p_b [bar]; after: ram.vel [mm/s]
+## 96  press_1  ram.pos [mm]  pointed at 10.935
+   NO JUMP: none  nearest 10.025
+## 97  press_1  valve.spool  pointed at 11.171
+   jump ramp 0.9979 -> 0.01629  t 10.51  band 10.4847 .. 10.654
+   headline: {"said": "chance"}
+   line 1  [before] ctrl.pos_cmd [mm]  rel -0.62 (-0.774 .. -0.5947)  t 9.89  band 9.88 .. 9.89  count one
+   line 2  [before] ram.force [kN]  rel -0.365 (-0.5503 .. -0.3347)  t 10.145  band 10.1037 .. 10.15  count one
+   line 3  [before] valve.p_supply [bar]  rel -0.618 (-0.772 .. -0.5927)  t 9.892  band 9.882 .. 9.892  count one
+   folded: before: valve.p_a [bar], pump.current [A], ram.vel [mm/s]; cannotTell: ram.pos [mm], valve.p_b [bar]
+## 98  press_2  valve.p_supply [bar]  pointed at 24.464
+   jump spike 164.7 -> 153.9  t 24.464  band 24.462 .. 24.464
+   headline: {"said": "untold"}
+   line 1  [cannotTell] valve.p_b [bar]  rel -4.428 (-6.116 .. 2.46)  t 20.036  band 18.3477 .. 26.922  count none
+   folded: 
+## 99  press_2  valve.p_a [bar]  pointed at 17.429
+   jump ramp 81.54 -> 143.1  t 16.606  band 14.5414 .. 16.666
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel 0.054 (-0.016 .. 2.119)  t 16.66  band 16.65 .. 16.66  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.079 (-2.08 .. 2.199)  t 16.685  band 14.5863 .. 16.74  count one
+   line 3  [cannotTell] ram.vel [mm/s]  rel 0.059 (-0.0118 .. 2.124)  t 16.665  band 16.6542 .. 16.665  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], valve.p_supply [bar]
+## 100  press_2  valve.spool  pointed at 16.668
+   jump ramp -0.003738 -> 0.9464  t 16.662  band 16.6582 .. 16.662
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel -0.002 (-0.012 .. 0.001792)  t 16.66  band 16.65 .. 16.66  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.023 (-2.076 .. 0.08179)  t 16.685  band 14.5863 .. 16.74  count one
+   line 3  [cannotTell] ram.vel [mm/s]  rel 0.003 (-0.0078 .. 0.006792)  t 16.665  band 16.6542 .. 16.665  count one
+   folded: cannotTell: valve.p_a [bar], valve.p_b [bar], valve.p_supply [bar]
+## 101  press_3  ram.pos [mm]  pointed at 24.733
+   jump ramp 150.1 -> 219  t 24.03  band 23.96 .. 24.08
+   headline: {"said": "chance"}
+   line 1  [before] ctrl.valve_cmd  rel -0.09 (-0.16 .. -0.02)  t 23.94  band 23.92 .. 23.94  count one
+   folded: cannotTell: valve.spool, ram.vel [mm/s], valve.p_a [bar], ctrl.pos_cmd [mm], valve.p_b [bar], valve.p_supply [bar]
+## 102  press_3  ctrl.pos_cmd [mm]  pointed at 24.573
+   jump ramp 150.3 -> 219.9  t 23.96  band 23.9173 .. 24.02
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.02 (-0.1 .. 0.02271)  t 23.94  band 23.92 .. 23.94  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.07 (-0.06 .. 0.1627)  t 24.03  band 23.96 .. 24.08  count one
+   line 3  [cannotTell] valve.p_a [bar]  rel 0.048 (-0.1365 .. 0.09871)  t 24.008  band 23.8835 .. 24.016  count one
+   folded: cannotTell: valve.spool, ram.vel [mm/s], valve.p_b [bar], valve.p_supply [bar]
+## 103  press_3  valve.p_supply [bar]  pointed at 17.34
+   jump ramp 163.4 -> 61.46  t 17.292  band 17.268 .. 17.292
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel 0.008 (-0.012 .. 0.032)  t 17.3  band 17.28 .. 17.3  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.008 (-0.002 .. 0.032)  t 17.3  band 17.29 .. 17.3  count one
+   line 3  [cannotTell] valve.spool  rel 0 (-0.012 .. 0.024)  t 17.292  band 17.28 .. 17.292  count one
+   folded: cannotTell: valve.p_b [bar], ctrl.pos_cmd [mm], ram.vel [mm/s], pump.current [A], valve.p_a [bar]
+## 104  press_4  ram.pos [mm]  pointed at 3.0825
+   jump ramp 100.7 -> 360  t 2.345  band 1.72011 .. 2.43
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.005 (-0.1 .. 0.6199)  t 2.34  band 2.33 .. 2.34  count one
+   line 2  [cannotTell] ctrl.pos_cmd [mm]  rel -0.005 (-0.1 .. 0.6199)  t 2.34  band 2.33 .. 2.34  count one
+   line 3  [cannotTell] ram.force [kN]  rel 0.265 (-1.181 .. 0.9599)  t 2.61  band 1.24927 .. 2.68  count one
+   folded: cannotTell: valve.spool, valve.p_supply [bar], valve.p_b [bar], valve.p_a [bar], ram.vel [mm/s]
+## 105  press_4  ctrl.valve_cmd  pointed at 2.34
+   jump state 0 -> 1  t 2.34  band 2.33 .. 2.34
+   headline: {"said": "with", "name": "ctrl.pos_cmd [mm]", "s": 0.0, "k": 0, "n": 1, "same": 1, "extra": 0, "none": 0}
+   line 1  [with] ctrl.pos_cmd [mm]  rel 0 (-0.01 .. 0.01)  t 2.34  band 2.33 .. 2.34  count one
+   folded: cannotTell: valve.spool, valve.p_supply [bar], ram.pos [mm], valve.p_b [bar], valve.p_a [bar], ram.force [kN], ram.vel [mm/s]
+## 106  press_4  valve.p_a [bar]  pointed at 3.1725
+   jump ramp 87.18 -> 160.1  t 2.382  band 2.27389 .. 2.642
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.042 (-0.312 .. 0.06611)  t 2.34  band 2.33 .. 2.34  count one
+   line 2  [cannotTell] ctrl.pos_cmd [mm]  rel -0.042 (-0.312 .. 0.06611)  t 2.34  band 2.33 .. 2.34  count one
+   line 3  [cannotTell] ram.pos [mm]  rel -0.037 (-0.9219 .. 0.1561)  t 2.345  band 1.72011 .. 2.43  count one
+   folded: cannotTell: valve.spool, valve.p_supply [bar], valve.p_b [bar], ram.force [kN], ram.vel [mm/s]
+## 107  press_5  ram.pos [mm]  pointed at 16.965
+   jump ramp 125 -> 96.4  t 16.695  band 16.69 .. 16.695
+   headline: {"said": "chance"}
+   line 1  [with] ram.vel [mm/s]  rel 0 (-0.005 .. 0.005)  t 16.695  band 16.69 .. 16.695  count one
+   folded: cannotTell: ctrl.pos_cmd [mm], ctrl.valve_cmd, valve.spool, valve.p_supply [bar], pump.current [A], valve.p_b [bar], valve.p_a [bar]
+## 108  press_5  pump.current [A]  pointed at 16.74
+   jump ramp 2.819 -> 2.081  t 16.7  band 16.68 .. 16.7
+   headline: {"said": "chance"}
+   line 1  [with] ctrl.valve_cmd  rel -0.01 (-0.02 .. 0.01)  t 16.69  band 16.68 .. 16.69  count one
+   line 2  [with] ctrl.pos_cmd [mm]  rel -0.01 (-0.02 .. 0.01)  t 16.69  band 16.68 .. 16.69  count one
+   folded: cannotTell: valve.spool, valve.p_supply [bar], ram.pos [mm], ram.vel [mm/s], valve.p_b [bar], valve.p_a [bar]
+## 109  press_5  valve.p_supply [bar]  pointed at 16.748
+   jump ramp 163.8 -> 42.86  t 16.692  band 16.69 .. 16.692
+   headline: {"said": "chance"}
+   line 1  [with] valve.spool  rel 0 (-0.002 .. 0.002)  t 16.692  band 16.69 .. 16.692  count one
+   folded: cannotTell: ctrl.pos_cmd [mm], ctrl.valve_cmd, ram.pos [mm], ram.vel [mm/s], pump.current [A], valve.p_b [bar], valve.p_a [bar]
+## 110  press_6  valve.spool  pointed at 17.666
+   jump ramp 0.008379 -> 0.9392  t 17.664  band 17.659 .. 17.664
+   headline: {"said": "chance"}
+   line 1  [with] valve.p_a [bar]  rel 0 (-0.008 .. 0.005036)  t 17.664  band 17.656 .. 17.664  count one
+   line 2  [with] valve.p_b [bar]  rel 0 (-0.008 .. 0.005036)  t 17.664  band 17.656 .. 17.664  count one
+   folded: cannotTell: ctrl.pos_cmd [mm], ctrl.valve_cmd, ram.vel [mm/s], valve.p_supply [bar], ram.pos [mm], ram.force [kN]
+## 111  press_6  ctrl.valve_cmd  pointed at 17.66
+   jump step -9.645e-14 -> 1  t 17.66  band 17.64 .. 17.66
+   headline: {"said": "withMany", "name": "ctrl.pos_cmd [mm]", "s": 0.0, "k": 0, "n": 2, "same": 2, "extra": 0, "none": 0}
+   line 1  [with] ctrl.pos_cmd [mm]  rel 0 (-0.02 .. 0.02)  t 17.66  band 17.64 .. 17.66  count none
+   folded: cannotTell: valve.spool, valve.p_a [bar], valve.p_b [bar], valve.p_supply [bar], ram.pos [mm], ram.force [kN]; after: ram.vel [mm/s]
+## 112  press_6  valve.p_supply [bar]  pointed at 17.668
+   jump step 163.6 -> 161.4  t 17.668  band 17.648 .. 17.672
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel -0.008 (-0.032 .. 0.012)  t 17.66  band 17.64 .. 17.66  count none
+   line 2  [cannotTell] ctrl.valve_cmd  rel -0.008 (-0.032 .. 0.012)  t 17.66  band 17.64 .. 17.66  count none
+   line 3  [cannotTell] ram.pos [mm]  rel 0.012 (-0.062 .. 0.042)  t 17.68  band 17.61 .. 17.69  count none
+   folded: cannotTell: valve.spool, valve.p_a [bar], valve.p_b [bar], ram.vel [mm/s], ram.force [kN]
+## 113  press_7  valve.p_supply [bar]  pointed at 3.384
+   jump ramp 163.3 -> 60.89  t 3.336  band 3.32205 .. 3.34
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel 0.004 (-0.02 .. 0.01795)  t 3.34  band 3.32 .. 3.34  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.004 (-0.03 .. 0.01795)  t 3.34  band 3.31 .. 3.34  count one
+   line 3  [cannotTell] ctrl.pos_cmd [mm]  rel 0.004 (-0.02 .. 0.01795)  t 3.34  band 3.32 .. 3.34  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], ram.vel [mm/s], valve.p_a [bar], pump.current [A]
+## 114  press_7  ctrl.pos_cmd [mm]  pointed at 16.72
+   jump step 165 -> 6e+06  t 16.72  band 16.7 .. 16.72
+   headline: {"said": "chance"}
+   line 1  [with] ctrl.valve_cmd  rel 0 (-0.02 .. 0.02)  t 16.72  band 16.7 .. 16.72  count one
+   folded: cannotTell: valve.spool, valve.p_a [bar], valve.p_b [bar], ram.pos [mm], ram.force [kN], valve.p_supply [bar]; after: ram.vel [mm/s]
+## 115  press_7  valve.p_a [bar]  pointed at 16.966
+   jump ramp 83.56 -> 125.4  t 16.724  band 16.696 .. 16.728
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel -0.004 (-0.028 .. 0.024)  t 16.72  band 16.7 .. 16.72  count one
+   line 2  [cannotTell] ctrl.valve_cmd  rel -0.004 (-0.028 .. 0.024)  t 16.72  band 16.7 .. 16.72  count one
+   line 3  [cannotTell] ram.pos [mm]  rel 0.006 (-0.01699 .. 0.044)  t 16.73  band 16.711 .. 16.74  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], ram.vel [mm/s], ram.force [kN], valve.p_supply [bar]
+## 116  press_8  valve.p_supply [bar]  pointed at 9.826
+   jump step 163.7 -> 161.9  t 9.826  band 9.816 .. 9.826
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.006 (-0.016 .. 0.004)  t 9.82  band 9.81 .. 9.82  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.004 (-0.006 .. 0.014)  t 9.83  band 9.82 .. 9.83  count one
+   line 3  [cannotTell] valve.spool  rel -0.004 (-0.01 .. 0.006)  t 9.822  band 9.816 .. 9.822  count one
+   folded: cannotTell: ctrl.pos_cmd [mm], valve.p_a [bar], valve.p_b [bar], ram.force [kN], ram.vel [mm/s]
+## 117  press_8  ram.vel [mm/s]  pointed at 9.825
+   jump step -3.297 -> -145.9  t 9.825  band 9.82 .. 9.825
+   headline: {"said": "chance"}
+   line 1  [before] ctrl.valve_cmd  rel -0.005 (-0.015 .. 0)  t 9.82  band 9.81 .. 9.82  count one
+   line 3  [before] ctrl.pos_cmd [mm]  rel -0.005 (-0.015 .. 0)  t 9.82  band 9.81 .. 9.82  count one
+   line 2  [with] ram.pos [mm]  rel 0.005 (-0.005 .. 0.01)  t 9.83  band 9.82 .. 9.83  count one
+   folded: cannotTell: valve.spool, valve.p_a [bar], valve.p_b [bar], valve.p_supply [bar], ram.force [kN]
+## 118  press_8  valve.p_a [bar]  pointed at 9.824
+   jump ramp 85.78 -> 79.93  t 9.822  band 9.81832 .. 9.822
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.002 (-0.012 .. 0.001683)  t 9.82  band 9.81 .. 9.82  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.008 (-0.002 .. 0.01168)  t 9.83  band 9.82 .. 9.83  count one
+   line 3  [cannotTell] valve.spool  rel 0 (-0.006 .. 0.003683)  t 9.822  band 9.816 .. 9.822  count one
+   folded: cannotTell: ctrl.pos_cmd [mm], valve.p_b [bar], valve.p_supply [bar], ram.force [kN], ram.vel [mm/s]
+## 119  press_9  ctrl.pos_cmd [mm]  pointed at 17.11
+   jump step 210 -> 6e+06  t 17.11  band 17.1 .. 17.11
+   headline: {"said": "chance"}
+   line 1  [with] ctrl.valve_cmd  rel 0 (-0.01 .. 0.01)  t 17.11  band 17.1 .. 17.11  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], ram.vel [mm/s], valve.p_a [bar], valve.p_supply [bar], ram.force [kN], ram.pos [mm]
+## 120  press_9  pump.current [A]  pointed at 3.09
+   jump ramp 2.813 -> 2.026  t 3.02  band 2.97771 .. 3.06
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel 0.01 (-0.04 .. 0.05229)  t 3.03  band 3.02 .. 3.03  count one
+   line 2  [cannotTell] ctrl.valve_cmd  rel 0.01 (-0.04 .. 0.05229)  t 3.03  band 3.02 .. 3.03  count one
+   line 3  [cannotTell] ram.pos [mm]  rel 0.02 (-0.06 .. 0.06229)  t 3.04  band 3 .. 3.04  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], ram.vel [mm/s], valve.p_a [bar], valve.p_supply [bar]
+## 121  press_9  ram.force [kN]  pointed at 17.667
+   jump ramp 18.22 -> 61.19  t 17.13  band 16.5969 .. 17.13
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.pos_cmd [mm]  rel -0.02 (-0.03 .. 0.5131)  t 17.11  band 17.1 .. 17.11  count one
+   line 2  [cannotTell] ctrl.valve_cmd  rel -0.02 (-0.03 .. 0.5131)  t 17.11  band 17.1 .. 17.11  count one
+   line 3  [cannotTell] ram.pos [mm]  rel -0.01 (-0.1063 .. 0.5581)  t 17.12  band 17.0237 .. 17.155  count one
+   folded: cannotTell: valve.spool, valve.p_b [bar], ram.vel [mm/s], valve.p_a [bar], valve.p_supply [bar]
+## 122  press_10  valve.p_a [bar]  pointed at 9.024
+   jump step 79.87 -> 87.73  t 9.024  band 9.016 .. 9.024
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.004 (-0.014 .. 0.004)  t 9.02  band 9.01 .. 9.02  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.006 (-0.024 .. 0.014)  t 9.03  band 9 .. 9.03  count one
+   line 3  [cannotTell] ctrl.pos_cmd [mm]  rel -0.004 (-0.014 .. 0.004)  t 9.02  band 9.01 .. 9.02  count one
+   folded: cannotTell: valve.spool, ram.vel [mm/s], valve.p_b [bar]
+## 123  press_10  valve.p_supply [bar]  pointed at 2.998
+   jump step 160.8 -> 171.1  t 2.998  band 2.988 .. 2.998
+   headline: {"said": "nothing"}
+   folded: 
+## 124  press_10  valve.spool  pointed at 9.027
+   jump ramp -0.0007455 -> 0.8756  t 9.022  band 9.01895 .. 9.022
+   headline: {"said": "untold"}
+   line 1  [cannotTell] ctrl.valve_cmd  rel -0.002 (-0.012 .. 0.001052)  t 9.02  band 9.01 .. 9.02  count one
+   line 2  [cannotTell] ram.pos [mm]  rel 0.008 (-0.022 .. 0.01105)  t 9.03  band 9 .. 9.03  count one
+   line 3  [cannotTell] ctrl.pos_cmd [mm]  rel -0.002 (-0.012 .. 0.001052)  t 9.02  band 9.01 .. 9.02  count one
+   folded: cannotTell: valve.p_a [bar], ram.vel [mm/s], valve.p_b [bar]
+## 125  battery_1  pump.duty [%]  pointed at 14.25
+   jump ramp 62.1 -> 99.66  t 11  band 10.25 .. 11
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.22 (-0.24 .. 0.53)  t 10.78  band 10.76 .. 10.78  count one
+   line 2  [cannotTell] pump.flow [l/min]  rel 0.25 (-0.5 .. 1.25)  t 11.25  band 10.5 .. 11.5  count one
+   line 3  [cannotTell] pump.rpm [rpm]  rel 0.25 (-0.5 .. 1.25)  t 11.25  band 10.5 .. 11.5  count one
+   folded: cannotTell: pack.current [A], pack.power [kW], pack.voltage [V], heat.heat [W]
+## 126  battery_1  bms.limit [A]  pointed at 30.15
+   jump ramp 250.4 -> 112.7  t 25.8  band 25.5236 .. 25.9
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pack.voltage [V]  rel -0.62 (-1.399 .. 0.0164)  t 25.18  band 24.5013 .. 25.54  count one
+   folded: 
+## 127  battery_1  pack.current [A]  pointed at 25.203
+   jump ramp 100 -> 160  t 23.7  band 23.4086 .. 23.92
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.04 (-0.3034 .. 0.2714)  t 23.66  band 23.6166 .. 23.68  count one
+   line 2  [cannotTell] heat.heat [W]  rel 0.3 (-1.17 .. 0.5914)  t 24  band 22.75 .. 24  count one
+   line 3  [cannotTell] pack.power [kW]  rel 0.02 (-0.9227 .. 0.4914)  t 23.72  band 22.9973 .. 23.9  count one
+   folded: 
+## 128  battery_2  heat.cell [degC]  pointed at 20.007
+   jump ramp 32.62 -> 50.66  t 11.75  band 10.25 .. 14
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel -0.25 (-4.5 .. 1.75)  t 11.5  band 9.5 .. 12  count one
+   line 2  [cannotTell] load.demand [A]  rel -0.73 (-3.034 .. 0.85)  t 11.02  band 10.9658 .. 11.1  count one
+   line 3  [cannotTell] pump.flow [l/min]  rel -0.25 (-5 .. 2.25)  t 11.5  band 9 .. 12.5  count one
+   folded: cannotTell: pack.current [A], pack.power [kW], pack.voltage [V], heat.heat [W], pump.rpm [rpm]
+## 129  battery_2  pack.current [A]  pointed at 12.294
+   jump ramp 40.12 -> 129.4  t 11.16  band 10.86 .. 11.32
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel 0.34 (-1.82 .. 1.14)  t 11.5  band 9.5 .. 12  count one
+   line 2  [cannotTell] load.demand [A]  rel -0.14 (-0.3542 .. 0.24)  t 11.02  band 10.9658 .. 11.1  count one
+   line 3  [cannotTell] heat.cell [degC]  rel 0.59 (-1.07 .. 3.14)  t 11.75  band 10.25 .. 14  count one
+   folded: cannotTell: pack.power [kW], pack.voltage [V], heat.heat [W], pump.flow [l/min], pump.rpm [rpm]
+## 130  battery_2  pump.flow [l/min]  pointed at 14.5
+   jump ramp 10.8 -> 19.93  t 11.5  band 9 .. 12.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel 0 (-3 .. 3)  t 11.5  band 9.5 .. 12  count one
+   line 2  [cannotTell] load.demand [A]  rel -0.48 (-1.534 .. 2.1)  t 11.02  band 10.9658 .. 11.1  count one
+   line 3  [cannotTell] heat.cell [degC]  rel 0.25 (-2.25 .. 5)  t 11.75  band 10.25 .. 14  count one
+   folded: cannotTell: pack.current [A], pack.power [kW], pack.voltage [V], heat.heat [W], pump.rpm [rpm]
+## 131  battery_3  load.demand [A]  pointed at 10.44
+   jump step 40 -> 160  t 10.44  band 10.4 .. 10.44
+   headline: {"said": "chance"}
+   line 1  [with] pack.voltage [V]  rel 0 (-0.04 .. 0.04)  t 10.44  band 10.4 .. 10.44  count none
+   folded: cannotTell: pack.current [A], pack.power [kW], heat.heat [W], pump.duty [%], pump.rpm [rpm], pump.flow [l/min]; after: heat.cell [degC]
+## 132  battery_3  heat.cell [degC]  pointed at 15.75
+   jump ramp 32.83 -> 54.35  t 11  band 10.5 .. 11
+   headline: {"said": "chance"}
+   line 3  [before] pack.current [A]  rel -0.56 (-0.68 .. -0.06)  t 10.44  band 10.32 .. 10.44  count one
+   line 1  [with] pump.duty [%]  rel -0.5 (-1 .. 0)  t 10.5  band 10 .. 10.5  count one
+   line 2  [with] heat.heat [W]  rel -0.5 (-1 .. 0)  t 10.5  band 10 .. 10.5  count one
+   folded: before: load.demand [A], pack.voltage [V], pack.power [kW]; cannotTell: pump.rpm [rpm], pump.flow [l/min]
+## 133  battery_3  pump.duty [%]  pointed at 11
+   jump ramp 54.61 -> 99.59  t 10.5  band 10 .. 10.5
+   headline: {"said": "chance"}
+   line 1  [with] heat.cell [degC]  rel 0.5 (0 .. 1)  t 11  band 10.5 .. 11  count one
+   line 2  [with] heat.heat [W]  rel 0 (-0.5 .. 0.5)  t 10.5  band 10 .. 10.5  count one
+   folded: cannotTell: load.demand [A], pack.current [A], pack.voltage [V], pack.power [kW], pump.rpm [rpm], pump.flow [l/min]
+## 134  battery_4  bms.limit [A]  pointed at 24.25
+   jump ramp 250.4 -> 115.5  t 19.8  band 14.9057 .. 20.2
+   headline: {"said": "nothing"}
+   folded: 
+## 135  battery_4  pump.duty [%]  pointed at 13.375
+   jump ramp 53.86 -> 99.84  t 11  band 10 .. 11
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.3 (-0.3553 .. 0.74)  t 10.7  band 10.6447 .. 10.74  count one
+   line 2  [cannotTell] heat.cell [degC]  rel 0.5 (-0.5 .. 4.25)  t 11.5  band 10.5 .. 14.25  count one
+   line 3  [cannotTell] pump.rpm [rpm]  rel 0.25 (-2.75 .. 2.5)  t 11.25  band 8.25 .. 12.5  count one
+   folded: cannotTell: heat.heat [W], pack.current [A], pack.power [kW], pack.voltage [V], pump.flow [l/min]
+## 136  battery_4  pump.flow [l/min]  pointed at 13.75
+   jump ramp 10.86 -> 19.88  t 11.5  band 8.75 .. 12.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel -0.5 (-2.5 .. 2.25)  t 11  band 10 .. 11  count one
+   line 2  [cannotTell] load.demand [A]  rel -0.8 (-1.855 .. 1.99)  t 10.7  band 10.6447 .. 10.74  count one
+   line 3  [cannotTell] heat.cell [degC]  rel 0 (-2 .. 5.5)  t 11.5  band 10.5 .. 14.25  count one
+   folded: cannotTell: heat.heat [W], pack.current [A], pack.power [kW], pack.voltage [V]
+## 137  battery_5  heat.cell [degC]  pointed at 21.5
+   jump step 40.69 -> 45.08  t 21.5  band 19.25 .. 22.25
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pack.power [kW]  rel -0.14 (-0.9164 .. 2.15)  t 21.36  band 21.3336 .. 21.4  count one
+   line 2  [cannotTell] pack.current [A]  rel 0.6 (-0.15 .. 2.89)  t 22.1  band 22.1 .. 22.14  count one
+   line 3  [cannotTell] pack.voltage [V]  rel -0.14 (-0.9164 .. 2.15)  t 21.36  band 21.3336 .. 21.4  count one
+   folded: cannotTell: load.demand [A], heat.heat [W]
+## 138  battery_5  load.demand [A]  pointed at 48.56
+   jump step 250 -> 380  t 48.56  band 48.54 .. 48.56
+   headline: {"said": "nothing"}
+   folded: 
+## 139  battery_5  pump.duty [%]  pointed at 11.75
+   jump ramp 55.06 -> 99.65  t 10  band 9.25 .. 10
+   headline: {"said": "chance"}
+   line 1  [with] heat.heat [W]  rel -0.25 (-0.5 .. 0.5)  t 9.75  band 9.5 .. 9.75  count one
+   folded: cannotTell: load.demand [A], pack.current [A], pack.power [kW], pack.voltage [V], pump.rpm [rpm], pump.flow [l/min]
+## 140  battery_6  heat.cell [degC]  pointed at 46
+   jump ramp 31.22 -> 38.13  t 41.5  band 37 .. 42.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.58 (-1.62 .. 3.92)  t 40.92  band 40.88 .. 40.92  count one
+   line 2  [cannotTell] pump.duty [%]  rel -0.5 (-2 .. 4)  t 41  band 40.5 .. 41  count one
+   line 3  [cannotTell] pack.current [A]  rel -0.58 (-1.7 .. 3.92)  t 40.92  band 40.8 .. 40.92  count one
+   folded: cannotTell: pack.voltage [V], pack.power [kW], heat.heat [W], pump.rpm [rpm], pump.flow [l/min], pump.coolant [degC]
+## 141  battery_6  pump.flow [l/min]  pointed at 43.5
+   jump ramp 7.731 -> 17.45  t 41.5  band 38 .. 41.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.58 (-0.62 .. 2.92)  t 40.92  band 40.88 .. 40.92  count one
+   line 2  [cannotTell] pump.duty [%]  rel -0.5 (-1 .. 3)  t 41  band 40.5 .. 41  count one
+   line 3  [cannotTell] pack.current [A]  rel -0.58 (-0.7 .. 2.92)  t 40.92  band 40.8 .. 40.92  count one
+   folded: cannotTell: pack.voltage [V], pack.power [kW], heat.heat [W], pump.rpm [rpm], heat.cell [degC], pump.coolant [degC]
+## 142  battery_6  pack.power [kW]  pointed at 40.98
+   jump ramp 5.749 -> 38.89  t 40.92  band 40.8 .. 40.92
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel 0 (-0.04 .. 0.12)  t 40.92  band 40.88 .. 40.92  count one
+   line 2  [cannotTell] pump.duty [%]  rel 0.08 (-0.42 .. 0.2)  t 41  band 40.5 .. 41  count one
+   line 3  [cannotTell] pack.current [A]  rel 0 (-0.12 .. 0.12)  t 40.92  band 40.8 .. 40.92  count one
+   folded: cannotTell: pack.voltage [V], heat.heat [W], pump.rpm [rpm], pump.flow [l/min], heat.cell [degC], pump.coolant [degC]
+## 143  battery_7  pack.voltage [V]  pointed at 23.76
+   jump ramp 379.9 -> 370.9  t 23.7  band 23.6702 .. 23.74
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel 0.02 (-0.04 .. 0.04982)  t 23.72  band 23.7 .. 23.72  count count
+   line 2  [cannotTell] pump.duty [%]  rel 0.3 (-0.49 .. 0.3298)  t 24  band 23.25 .. 24  count count
+   line 3  [cannotTell] heat.cell [degC]  rel 0.1357 (-3.811 .. 1.33)  t 23.8357  band 19.9287 .. 25  count none
+   folded: cannotTell: pack.current [A], pack.power [kW], heat.heat [W], pump.rpm [rpm], pump.flow [l/min]
+## 144  battery_7  heat.heat [W]  pointed at 23.875
+   jump ramp 109.7 -> 2034  t 23.75  band 23.5 .. 23.75
+   headline: {"said": "chance"}
+   line 1  [with] pump.duty [%]  rel 0.25 (-0.5 .. 0.5)  t 24  band 23.25 .. 24  count one
+   folded: cannotTell: load.demand [A], pack.current [A], pack.power [kW], pack.voltage [V], pump.rpm [rpm], pump.flow [l/min], heat.cell [degC]
+## 145  battery_7  heat.cell [degC]  pointed at 28.25
+   jump ramp 33.25 -> 52.61  t 23.8357  band 19.9287 .. 25
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.1157 (-1.3 .. 3.791)  t 23.72  band 23.7 .. 23.72  count one
+   line 2  [cannotTell] pump.duty [%]  rel 0.1643 (-1.75 .. 4.071)  t 24  band 23.25 .. 24  count one
+   line 3  [cannotTell] pump.rpm [rpm]  rel -0.08571 (-2 .. 4.071)  t 23.75  band 23 .. 24  count one
+   folded: cannotTell: pack.current [A], pack.power [kW], pack.voltage [V], heat.heat [W], pump.flow [l/min]
+## 146  battery_8  heat.heat [W]  pointed at 28
+   jump ramp 145.7 -> 2281  t 27  band 25.75 .. 27
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel 0.25 (-1.75 .. 1.75)  t 27.25  band 25.25 .. 27.5  count one
+   line 2  [cannotTell] heat.cell [degC]  rel 0.5 (-0.5 .. 3.25)  t 27.5  band 26.5 .. 29  count one
+   line 3  [cannotTell] pack.current [A]  rel -0.4 (-0.5445 .. 0.95)  t 26.6  band 26.4555 .. 26.7  count one
+   folded: cannotTell: load.demand [A], pack.power [kW], pack.voltage [V], pump.rpm [rpm], pump.flow [l/min], pump.coolant [degC]
+## 147  battery_8  pack.power [kW]  pointed at 27.607
+   jump ramp 15.22 -> 62.16  t 26.66  band 26.3867 .. 26.78
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel 0.59 (-1.53 .. 1.113)  t 27.25  band 25.25 .. 27.5  count one
+   line 2  [cannotTell] heat.cell [degC]  rel 0.84 (-0.28 .. 2.613)  t 27.5  band 26.5 .. 29  count one
+   line 3  [cannotTell] heat.heat [W]  rel 0.34 (-1.03 .. 0.6133)  t 27  band 25.75 .. 27  count one
+   folded: cannotTell: load.demand [A], pack.current [A], pack.voltage [V], pump.rpm [rpm], pump.flow [l/min], pump.coolant [degC]
+## 148  battery_8  bms.limit [A]  pointed at 35.317
+   jump ramp 250.8 -> 119  t 31.7  band 31.5101 .. 31.8
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.coolant [degC]  rel -3.95 (-5.123 .. 1.49)  t 27.75  band 26.677 .. 33  count one
+   folded: 
+## 149  battery_9  pump.rpm [rpm]  pointed at 48.5
+   jump ramp 4980 -> 366  t 48  band 47.25 .. 48
+   headline: {"said": "untold"}
+   line 2  [with] pump.flow [l/min]  rel 0 (0 .. 0)  t 48  band 47.25 .. 48  count one
+   line 1  [cannotTell] load.demand [A]  rel -0.1 (-0.12 .. 0.65)  t 47.9  band 47.88 .. 47.9  count one
+   line 3  [cannotTell] bms.limit [A]  rel 1.9 (-0.3 .. 3.45)  t 49.9  band 47.7 .. 50.7  count one
+   folded: cannotTell: pack.current [A], heat.heat [W]
+## 150  battery_9  bms.limit [A]  pointed at 34.55
+   jump ramp 249.5 -> 121.7  t 28.4  band 28.1371 .. 28.7
+   headline: {"said": "nothing"}
+   folded: 
+## 151  battery_9  heat.heat [W]  pointed at 22
+   jump step 140.5 -> 1349  t 22  band 21.75 .. 22
+   headline: {"said": "beforeFew", "name": "load.demand [A]", "s": 0.26000000000000156, "k": 1, "n": 3, "same": 0, "extra": 1, "none": 2}
+   line 1  [before] load.demand [A]  rel -0.26 (-0.28 .. -0.01)  t 21.74  band 21.72 .. 21.74  count count
+   folded: cannotTell: pack.current [A], pack.voltage [V], pack.power [kW], pump.duty [%], pump.rpm [rpm], pump.flow [l/min]
+## 152  battery_10  pack.current [A]  pointed at 21.82
+   jump ramp 102.3 -> 188.9  t 21.8  band 21.7496 .. 21.8
+   headline: {"said": "chance"}
+   line 1  [with] load.demand [A]  rel -0.04 (-0.08 .. 0.01036)  t 21.76  band 21.72 .. 21.76  count one
+   line 2  [with] pack.power [kW]  rel -0.04 (-0.08 .. 0.05036)  t 21.76  band 21.72 .. 21.8  count one
+   folded: cannotTell: pack.voltage [V], heat.heat [W], heat.cell [degC]
+## 153  battery_10  pump.duty [%]  pointed at 14.5
+   jump ramp 54.82 -> 100  t 10.5  band 10 .. 10.5
+   headline: {"said": "untold"}
+   line 1  [cannotTell] load.demand [A]  rel -0.42 (-0.5124 .. 0.2)  t 10.08  band 9.98758 .. 10.2  count one
+   line 2  [cannotTell] pump.flow [l/min]  rel 0.5 (-1.29 .. 2)  t 11  band 9.20957 .. 12  count one
+   line 3  [cannotTell] pack.current [A]  rel -0.3 (-1.312 .. 0.56)  t 10.2  band 9.1885 .. 10.56  count one
+   folded: cannotTell: pack.power [kW], heat.heat [W], pump.rpm [rpm]
+## 154  battery_10  pump.flow [l/min]  pointed at 14
+   jump ramp 11.03 -> 17.66  t 11  band 9.20957 .. 12
+   headline: {"said": "untold"}
+   line 1  [cannotTell] pump.duty [%]  rel -0.5 (-2 .. 1.29)  t 10.5  band 10 .. 10.5  count one
+   line 2  [cannotTell] load.demand [A]  rel -0.92 (-2.012 .. 0.9904)  t 10.08  band 9.98758 .. 10.2  count one
+   line 3  [cannotTell] pack.current [A]  rel -0.8 (-2.812 .. 1.35)  t 10.2  band 9.1885 .. 10.56  count one
+   folded: cannotTell: pack.power [kW], heat.heat [W], pump.rpm [rpm]

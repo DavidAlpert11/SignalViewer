@@ -60,3 +60,16 @@ No question was chosen or dropped by hand or by its truth.
 > **Limits: at most 1 in 5 wrong of all, and at most 1 in 10 of those with an order, at least 30 of them.** If it fails, those questions are spent.
 
 > **The yardstick of a beginning** (the manager): the true start is the one without noise. A mark off it is wrong when it is more than 8 px off and the true start is outside the band - but for what moved less than one standard deviation of the signal's own noise by the near edge of the band: nobody can see that.
+
+## How it is judged (the manager, 2027-01-02, written after the questions were asked and before anybody read an answer beside its truth)
+The engine was asked once, at b4f17ff5c, by `ask.py`: the 154 committed questions, never another list (with today's finder `make.py` would choose a slightly different one; the committed one stands). Its answers: `answers.txt`.
+A question whose answer shows at least one line beside the asked signal is a **story**. What is judged is what the page would say: the headline, the lines in their order, *before / after*, the bands, the counts. A story is **wrong** when any one of these holds:
+- **W1, a false order.** A line says *before* or *after* the jump, and by the truth the two began in the same recorded sample of the slower of the two, or the other way round. One sample apart said as *before* is wrong; said as *with, one sample earlier* it is right. An order between two lines is claimed
+  only where their bands do not overlap.
+- **W2, a stranger.** The headline names a signal (or says *more often than chance* of it) that by the truth does not belong to the event that moved the asked signal and does not drive it. A stranger on a line under a headline that says *nothing can be told from chance* or *cannot be told* is counted apart (S), not wrong.
+- **W3, a beginning outside its band**, by the yardstick above; the asked jump's too. With a view of a tenth of the recording 1,040 px wide.
+- **W4, a headline against its lines.**
+- *There is no jump here* where the truth has one of the size asked about is wrong too, and counts as a story.
+The event that is judged is the one that moved the asked signal at the pointed time (*The truth*). A later move of the same signal within one event (its way back, its settling) has its own beginning: read it from the noise-free twin (`twins.npz`), not from `first_t`.
+Counted apart: S; *cannot be told* where the twins give an order of more than two samples of the slower (lost, L); the true driver recorded and on no line (M).
+Two judges, neither sees the other's verdicts before both are done. Where they part: the manager, with both reasons written down.
