@@ -92,6 +92,7 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-02, 2.0 session 3: where no order can be told the three nearest are shown (`jump_short.py`, WhyHere.tsx, the command line). The port held while starting was tried and reverted (`NEXT.md`, *failed*). e2e: the whole check.
 - 2027-01-02, 2.0 session 3: *Why did this jump here?* no longer gives an order the data has not (`svcore/jump_begins.py`, `jumps.py`, `jump_here.py`): two builders' rounds, three readings, 13 worlds more in row 16, 4 misses written down. e2e: test_why_here, test_story_what_changed, the whole check.
 - 2027-01-01, 2.0 session 3, MAP M3: a track under the ground is dashed and one line says so (`svcore/under.py`, `globe/hidden.ts`); limits set first, judged on places never used. e2e: 14 map files and the whole check. The app holds its port while starting (`run.py take_port`).
 - 2027-01-01, 2.0 session 3: a bridge of the landscape is given whole by one tile, so no order of answers leaves half of it; room round a live vehicle with no holes. Three readings; the whole check on GitHub (53181825175).

@@ -13,7 +13,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - **מה בולט:** המשפט שמעל הקלטה מוצא כמעט כל תקלה ששתלנו, סופר כמה פעמים היא חזרה, ופותח בשינוי רמה שנשאר במקום "שום דבר לא בולט".
 - **הדקה הראשונה:** לפתוח קובץ, להקליד נתיב ו-Enter; "להראות את התוצאה" בדוגמה פותח את הדוח עצמו, והעריכה בלחיצה אחת.
 - **המפה במבט ראשון:** לפתוח הקלטה עם מסלול (למשל הדוגמה של הרחפן, לשונית 3D): הגובה נראה מיד, הרקע רגוע, והנוף בלחיצה על Map.
-- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה. מ-2027-01-02 הוא לא ממציא סדר: מה שזז באותה דגימה נאמר כ"יחד", ומה שאין לו התחלה ברורה נאמר כך. אפשר להצביע בכל מקום לאורך עלייה ארוכה. עוד לא גמור: ב-28% מהשאלות הוא אומר שאי אפשר לדעת, בלי להראות אף סיגנל.
+- **למה הסיגנל הזה קפץ כאן?** לסמן קפיצה בגרף ולשאול (בתפריט של הקו, או בלשונית חקירה): מה זז לפניה, יחד איתה ואחריה. מ-2027-01-02 הוא לא ממציא סדר: מה שזז באותה דגימה נאמר כ"יחד", ומה שאין לו התחלה ברורה נאמר כך. אפשר להצביע בכל מקום לאורך עלייה ארוכה. כשאי אפשר לדעת מה זז קודם (בערך ברבע מהשאלות על הדוגמאות), מוצגים שלושת הסיגנלים הקרובים, בלי סדר.
 - **העולם מכללים:** מפה בתלת-ממד > Map > נוף: בתים, עצים וגשרים לפי כללים, בלי אינטרנט, בכל מקום בעולם. השורה מתחת למפה אומרת שהם אינם אמיתיים. **חשוב לנסות במחשב עם כרטיס מסך:** האם התנועה חלקה (כאן אין כזה, ולא נמדד).
 
 ## State
@@ -23,11 +23,10 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 
 ## Next step: in this order
 1. **The spread, screen B** (`LEAP.md`; a first drawing: `agent/spread` e300a49b0, to be taken up, not merged as it is). Its trial stopped it at 25 wrong of 102, and the engine was mended (`../reviews/2_0/why_times_adi.md`, `why_times_result.md`; on main): of the same 102 one is wrong.
-   Now, in this order: (a) under *it cannot be told* the three nearest, with no order (today no line at all, in 28 % of the questions); a clearly larger move in the moment of the jump leads over an earlier small one; two with the very same band are *with*.
-   (b) The trial again, as the contract says: new recordings made by another than the mender, the truth committed before the answers, two judges; the 102 are spent. (c) The screen: `agent/spread`'s brief, stage 2, is in LEAP.md (B) and in the contract's *Rules decided*.
-   The recordings and the questions of (b) are made and never asked: `agent/spread-trial-2` (da8686713; whoever mends the engine does not read them).
-   (a) is in work: `agent/why-nearest` (Tal).
-   **In work beside it:** `agent/map-gap-far-2` (Tal: M4, the largest gap said from the first look; mended after a reading that found 3 musts in `agent/map-gap-far`).
+   (a) The three nearest under *it cannot be told*: on main. (b) **The trial again, in work:** `agent/spread-2` (engine frozen at b4f17ff5c; 154 new questions asked once, `docs/dev/reviews/2_0/spread_trial2.md` there; two judges read the answers, neither sees the other's). Limits: 1 in 5 wrong of all, 1 in 10 of those with an order.
+   (c) The screen, if it holds: take up the drawing of `agent/spread`; what it must do: `LEAP.md` (B), the contract's *Rules decided*. If it fails: what failed goes to the engine, those questions are spent, and no order is drawn from one jump alone until then.
+   For the engine's next change: `ACCURACY.md`, end of the last row 16 (a command that steps twice; three copies). Small, not the engine: the command line's short row leaves out the earlier move (`investigation.py` `_near`); a long name is cut beside its band (`features.css:409`); `results.schema.json:221` says *with untold* only.
+   **In work beside it:** `agent/map-gap-far-2` (M4, the largest gap said from the first look): read three times, its whole check runs (53242716229); merge it when green.
    Each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read.
 2. (B is 1.)
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
