@@ -22,11 +22,12 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 **The last commit wholly green: 1b65bac35** (`agent/map-never-vanish`, M3: run 53200149020, 21 of 21, one job on its second run); main has that and the port mend (test_run_port on three systems). Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
-1. **In work now (session 3): the times of *Why did this jump here?*.** Screen B's own trial stopped it (`agent/spread` e300a49b0, a first drawing, NOT to be merged): 25 of 102 stories wrong, where an order is drawn 25 of 40. The engine is at fault, and **the card on main says the same *x s before***.
-   First mend: `agent/why-times` (false orders 15 - 35 % -> about 1.5; NOT to be merged: Adi found that it denies real steps in a loud stretch, hides a predecessor that moves twice, and is late on a growth with no clear start). Second round: `agent/why-times-2` (Tal), with three more worlds.
-   The contract, the worlds, the limits and how the picture is tried again (new recordings made by another than the mender, two judges): `../reviews/2_0/why_times_adi.md`. Then the screen.
+1. **The spread, screen B** (`LEAP.md`; a first drawing: `agent/spread` e300a49b0, to be taken up, not merged as it is). Its trial stopped it at 25 wrong of 102, and the engine was mended (`../reviews/2_0/why_times_adi.md`, `why_times_result.md`; on main): of the same 102 one is wrong.
+   Now, in this order: (a) under *it cannot be told* the three nearest, with no order (today no line at all, in 28 % of the questions); a clearly larger move in the moment of the jump leads over an earlier small one; two with the very same band are *with*.
+   (b) The trial again, as the contract says: new recordings made by another than the mender, the truth committed before the answers, two judges; the 102 are spent. (c) The screen: `agent/spread`'s brief, stage 2, is in LEAP.md (B) and in the contract's *Rules decided*.
+   **In work beside it:** `agent/map-gap-far` (Tal: M4, the largest gap said from the first look).
    Each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read.
-2. **Screen B, the spread** (`LEAP.md`, `leap/2_spread.html`): the face of `why-here`; begins when that is on main. Done when: drawn for every example, at most 1 in 5 tells a wrong story; an order not known is a band.
+2. (B is 1.)
 3. **A, is it gone** (`LEAP.md`, `leap/1_gone.html`): after B. Stops at one false *gone* over planted pairs.
 4. **The map, M4 and M5** (`MAP_2_0.md`): the largest gap from far; labels off the panels. (M3 is on main; its misses, mostly drives in steep country: `../reviews/2_0/map_under_ground.md`.)
    Then **M6**, `agent/map-stands` (00f04938d, nobody on it): real buildings by one press, by the five conditions in `MAP_2_0.md`. Put after M3 - M5 by the manager (2027-01-01): it needs the internet and the owner's last word is *entirely offline*; M7 gave the look. Undo: take it up first.

@@ -1263,3 +1263,24 @@ What misses, the smallest example:
 **What the bursts' mend costs (the senior reviewer, other seeds, 200 each; before the mend -> after):** *more often than chance* is now also left unsaid where it was true. A true cause among 30 busy unrelated signals: 3 jumps 193 -> 85, 5 jumps 200 -> 189,
 7 jumps 200 -> 198. Where 20 of 30 signals truly lead the jump: 3 jumps 195 -> 49, 5 jumps 199 -> 14, 7 jumps 200 -> 9. The kinds above have rare neighbours and do not show this. Accepted: silence rather than a false *more often than chance*;
 the count (*before 7 of 7 of its jumps, never without one*) is on the screen all the same. One of the twelve expected answers on the real files was corrected after its run (the roll at 46.4 s was still coming back; read again and found right).
+
+### 2027-01-01, commit 70d2af1ff, rows 16 (by the builder; in pieces, with tools/accuracy_why.py and accuracy_why_times.py)
+
+Scored once, on the seeds from 9500000, after the second mend of *when did it begin*: 130 kinds, **4 misses**; the engine was not changed after it. It was the fifth scored run of the ten worlds (four of the first mend, each with changes between).
+All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md).
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 16 | one step of one loop, noise 1 %: an order, 1.65 % (33 of 2,000; 27 % before) | 1 % | **MISS** |
+| 16 | one step of one loop, noise 3 %: an order, 1.15 % (23 of 2,000) | 1 % | **MISS** |
+| 16 | a growth with no clear start, noise 3 %: before, 1.05 % (21 of 2,000) | 1 % | **MISS** |
+| 16 | found: smooth starts, noise 3 %: 54.7 % (the price of *less than a sample between two bands cannot be told*) | 60 % | **MISS** |
+| 16 | the other worlds of *when did it begin*: at most 0.5 %; a step in a stretch 5 times louder, denied: 0.35 / 2.5 / 9.35 % at 8 / 5.5 / 4 times the noise | 1 %; 2 / 5 / 10.55 % | ok |
+| 16 | the 102 older lines: at most 0.85 %; each *found* limit held (the worst 95.3 %) | 1 %; as written | ok |
+| 16 | 60 signals of 1 M samples: 1.21 s | 2 s | ok |
+
+Read again by another (Adi, with worlds and seeds of their own): 246 tests pass, no new false order found; of the 102 stories of the trial 1 is wrong (25 before). To know beside the numbers:
+- Most of the loops' misses are an earlier move of the same signal, which truly came first; but the larger one, in the moment of the jump, then stands behind it.
+- ***It cannot be told* is said of 28 % of the questions over the examples (16 % before).** Of 17 stories that lost their lines 13 had been wrong and 4 right.
+- *Before* is said less often, by more than the 5 points allowed: a slow process -7.3, ramps in 10 % noise -5.3 (true losses); a lag with its command -16.0, an event log in the very sample -6.0 (the rule *one sample apart is one moment*).
+- Two that are logged at different rates are ordered by the record: one logged a slow sample late is told *after*, and a slope logged at 5 Hz *before* its 100 Hz source.
