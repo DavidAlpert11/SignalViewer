@@ -16,7 +16,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
-from svcore.closed import FileClosed
+from svcore.closed import FileClosed, OpenRuns
 from svcore.moving import vehicle_of
 from svcore import shape as sh
 from svcore.naming import SignalNameError, resolve_signal_name
@@ -202,7 +202,7 @@ def spark_of(t: np.ndarray, y: np.ndarray, points: int = 40) -> Optional[dict]:
 class Store:
     def __init__(self):
         self._lock = threading.RLock()
-        self.runs: Dict[str, LoadedRun] = {}
+        self.runs: Dict[str, LoadedRun] = OpenRuns()
         from app import names as _names                 # REV-S3: the pair finders read this store's names files
         _names.install(self)
         self.order: List[str] = []
