@@ -171,8 +171,9 @@ def test_stop_now_on_a_farm_cancels_and_ends_the_round(tmp_path):
     s = _farm(tmp_path, mode="round", submit_returns="queued", status={"settle_s": 0.2},
               cancel=[sys.executable, "-c", APPEND, str(said), "scancel", "--name", "{{run_id}}"])
     L.submit(s, wait=True)
-    time.sleep(0.5)
-    L.status(S.load(s.path))                                            # the runs back so far marked done
+    until = time.time() + 30
+    while L.status(S.load(s.path))["counts"]["done"] < 3 and time.time() < until:      # the three that come back are marked done (half a second was not always enough)
+        time.sleep(0.1)
     out = L.stop_now(S.load(s.path))
     assert out["cancelled"] == 1                                       # only a = 3 still waits
     lost = next(p.run_id for p in s.history[-1].proposals if p.values["a"] == 3)
