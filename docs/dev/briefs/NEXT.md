@@ -15,7 +15,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **4 of at most 12** (the moment it begins). Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) **done 2027-01-02**; **stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit wholly green: a3c285bfb** (`agent/no-answer` with main in it: run 53274428285, 21 of 21); main has the same code. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
+**The last commit wholly green: 07f89aabc** (main itself: run 53287564814, 21 of 21), with all of round 1. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order (Or's opinion at the end of round 1, adopted: [`../reviews/2_0/or_round1.md`](../reviews/2_0/or_round1.md))
 1. **Four faults first, each with a test that fails today:** A. one jump gets two opposite answers by how widely it was marked (`jump_here.py`, the window `w`; on main; the engine: row 16 is scored again, seeds from 10,000,000). B. Story on mission_run.csv, *Takeoff*: a purple mark over 80 % of the map (the object `wp`).
