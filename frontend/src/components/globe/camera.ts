@@ -10,10 +10,13 @@ import { pairOf } from "../../relation";
 import { depthOf, sideOf, sideRange } from "../../relief";
 import { actions, useApp, type MapObject } from "../../store";
 import { pathThin } from "../../thin";
-import { fitRange, heightAt, reducedMotion, terrainAt, type Track3 } from "../globe3dParts";
+import { fitRange, heightAt, reducedMotion, terrainAt, type C, type Track3 } from "../globe3dParts";
 import { arrive, fly } from "./flight";
 import { sitAt } from "./follow";
+import { panelBoxes, roomFit, type Seen3 } from "./room";
 import type { GlobeView, Seen } from "./view";
+
+type Cart = import("cesium").Cartesian3;
 
 /** P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view, a typed position. A flight
  *  leaves On the object for Free (the user then looks around). */
@@ -70,39 +73,98 @@ export function useFlights({ cz, widgetRef, live, plot }: GlobeView) {
 export function useFit(v: GlobeView, placesKey: string) {
   const { cz, widgetRef, scene3, live, plot, objects, tracks } = v;
   const fitView = useRef<import("cesium").Matrix4 | null>(null);
+  /* M5: the panels come after the first picture (the numbers, the relation, the words below). While nobody has touched the view since a fit, it is made
+     again for what stands over it then; a person's press, drag or key ends that. */
+  const held = useRef<{ again: () => void; panels: string; time: string } | null>(null);
+  const viewRef = useRef(v);
+  viewRef.current = v;
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || scene3.current.fitted) return;
-    const pts = pointsToFit(v);
-    if (!pts.length) { live.framed ||= live.tracksRead; return; }
-    const bs = cz.BoundingSphere.fromPoints(pts);
-    // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
-    // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
-    // floor left a small flight a speck
-    // WA-7: a run read in space is seen from its side, low - its heights and its curtain show; from the south otherwise
-    // - and any track by the bar's Side view, nearly level: its heights are read as on paper
-    const flat = live.seen === "side";
-    const refTrack = plot.relief || flat ? tracks[pairOf(plot).primary ?? ""] ?? (flat ? Object.values(tracks)[0] : undefined) : undefined, side = refTrack ? sideOf(refTrack) : null;
-    // the owner, 2026-12-24: every map can be seen from above (north up) - by the bar's camera, and so opens one saved flat
-    // XY-1: on a plain ground it opens as a drawing on paper, close on the tracks (a run the app opened itself: from its side)
-    const paper = plot.ground === "grid" && !plot.relief;
-    if (paper && !live.fitFlies) live.seen = "above";
-    const above = live.seen === "above";
-    const offset = new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
-      above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side)));
-    fly(live, w.camera, live.fitFlies && !reducedMotion() ? 1.2 : 0, (f) => w.camera.flyToBoundingSphere(bs, { ...f, offset }));
+    const frame = (duration: number) => {
+      const pts = pointsToFit(viewRef.current);
+      if (!pts.length) return false;
+      const bs = cz.BoundingSphere.fromPoints(pts);
+      // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
+      // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
+      // floor left a small flight a speck
+      // WA-7: a run read in space is seen from its side, low - its heights and its curtain show; from the south otherwise
+      // - and any track by the bar's Side view, nearly level: its heights are read as on paper
+      const flat = live.seen === "side";
+      const refTrack = plot.relief || flat ? tracks[pairOf(plot).primary ?? ""] ?? (flat ? Object.values(tracks)[0] : undefined) : undefined, side = refTrack ? sideOf(refTrack) : null;
+      // the owner, 2026-12-24: every map can be seen from above (north up) - by the bar's camera, and so opens one saved flat
+      // XY-1: on a plain ground it opens as a drawing on paper, close on the tracks (a run the app opened itself: from its side)
+      const paper = plot.ground === "grid" && !plot.relief;
+      if (paper && !live.fitFlies) live.seen = "above";
+      const above = live.seen === "above";
+      const heading = above ? 0 : side ?? 0, pitch = cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24);
+      const range = above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side));
+      const room = roomFor(cz, w, pts, bs.center, heading, pitch, range);
+      const offset = new cz.HeadingPitchRange(heading, pitch, room.range);
+      const at = new cz.BoundingSphere(room.center, bs.radius);
+      fly(live, w.camera, duration, (f) => w.camera.flyToBoundingSphere(at, { ...f, offset, complete: () => { fitView.current = cz.Matrix4.clone(w.camera.viewMatrix); f.complete?.(); } }));
+      if (!duration) fitView.current = cz.Matrix4.clone(w.camera.viewMatrix);
+      w.scene.requestRender();
+      return true;
+    };
+    fitView.current = null;
+    if (!frame(live.fitFlies && !reducedMotion() ? 1.2 : 0)) { live.framed ||= live.tracksRead; return; }
     scene3.current.fitted = live.framed = true;
-    fitView.current = cz.Matrix4.clone(w.camera.viewMatrix);
     live.fitFlies = true;                              // P9: every later Fit flies there
-    w.scene.requestRender();
+    held.current = { again: () => { frame(0); }, panels: boxesKey(w), time: timeKey() };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objects.length ? "" : placesKey]);
+
+  useEffect(() => {
+    const w = widgetRef.current, root = w?.canvas.closest(".globe3d");
+    if (!cz || !w || !root) return;
+    let timer = 0;
+    const look = () => {
+      timer = 0;
+      const h = held.current;
+      if (!h || w.isDestroyed()) return;
+      const now = boxesKey(w);
+      if (now === h.panels) return;
+      if (viewRef.current.live.flight) { timer = window.setTimeout(look, 300); return; }      // (still on its way)
+      if (!fitView.current) return;
+      h.panels = now;
+      w.scene.requestRender();                         // the words keep off them too (names.ts)
+      if (h.time === timeKey() && !viewRef.current.plot.followObject && cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, fitView.current, 1e-3)) h.again();
+    };
+    const later = () => { timer ||= window.setTimeout(look, 150); };
+    const touched = () => { held.current = null; };
+    const seen = new MutationObserver(later), sized = new ResizeObserver(later);
+    seen.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    sized.observe(root);
+    for (const e of ["pointerdown", "wheel", "keydown"]) root.addEventListener(e, touched, { capture: true, passive: true });
+    later();
+    return () => { window.clearTimeout(timer); seen.disconnect(); sized.disconnect(); for (const e of ["pointerdown", "wheel", "keydown"]) root.removeEventListener(e, touched, { capture: true }); };
+  }, [cz, widgetRef]);
   return fitView;
 }
 
-function pointsToFit({ objects, tracks, live, ...v }: GlobeView): import("cesium").Cartesian3[] {
+const boxesKey = (w: import("cesium").CesiumWidget) => [w.canvas.clientWidth, w.canvas.clientHeight, ...panelBoxes(w.canvas).flatMap((b) => [b.x, b.y, b.w, b.h])].map((x) => Math.round(x / 8)).join();
+const timeKey = () => { const c = useApp.getState().cursor; return `${c.on} ${c.t1}`; };
+
+/** Where the fit's camera looks and from how far, so that no place of the tracks is under a panel (room.ts): the sphere's middle and `range` where
+ *  none is anyway. */
+function roomFor(cz: C, w: import("cesium").CesiumWidget, pts: Cart[], middle: Cart, heading: number, pitch: number, range: number): { center: Cart; range: number } {
+  const enu = cz.Transforms.eastNorthUpToFixedFrame(middle), inv = cz.Matrix4.inverseTransformation(enu, new cz.Matrix4()), q = new cz.Cartesian3();
+  const sh = Math.sin(heading), ch = Math.cos(heading), sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const right = [ch, -sh, 0], up = [-sh * sp, -ch * sp, cp], on = [sh * cp, ch * cp, sp];
+  const along = (a: number[]) => a[0] * q.x + a[1] * q.y + a[2] * q.z;
+  const seen = pts.map((p): Seen3 => { cz.Matrix4.multiplyByPoint(inv, p, q); return [along(right), along(up), along(on)]; });
+  const W = w.canvas.clientWidth, H = w.canvas.clientHeight;
+  // (Cesium's angle of 60° is the wider side's)
+  const got = roomFit(seen, { w: W, h: H, f: Math.max(W, H) / 2 / Math.tan(cz.Math.toRadians(30)), range }, panelBoxes(w.canvas));
+  if (!got) return { center: middle, range };
+  const move = new cz.Cartesian3(got.a * right[0] + got.b * up[0], got.a * right[1] + got.b * up[1], got.a * right[2] + got.b * up[2]);
+  return { center: cz.Matrix4.multiplyByPoint(enu, move, new cz.Cartesian3()), range: got.range };
+}
+
+function pointsToFit({ objects, tracks, live, ...v }: GlobeView): Cart[] {
   const cz = v.cz!;
-  const pts: import("cesium").Cartesian3[] = [];
+  const pts: Cart[] = [];
   for (const o of objects) {
     const tr = tracks[o.id];
     if (!tr) continue;
