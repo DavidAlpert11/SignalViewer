@@ -105,11 +105,15 @@ def test_the_program_folder_the_results_folder_and_save_as_in_hebrew(pg, tmp_pat
     assert os.path.basename(folder) in starts.locator("option:checked").inner_text()
     word = "window.__svStudy.state().study.launcher.submit[1]"
     assert pg.evaluate(word) == "sim.py"
-    starts.select_option("round")                                # the round's folder: the script keeps being found
+    starts.select_option("round")                                # the round's folder: the script by its whole path
     pg.wait_for_function(f"!{STUDY}.launcher.workdir && {word}.replace(/\\\\/g, '/') === {(folder + '/sim.py').replace(os.sep, '/')!r}")
-    pg.wait_for_selector(".rn-program[data-found='1']")
+    # its results go beside the program, and now no folder is the program's: said, with the way out (the tick of the answer before stood here for 0.3 s, and
+    # who looked later waited for it for ever)
+    pg.locator(".rn-program", has_text="it is not known which").wait_for()
+    pg.wait_for_selector(".rn-program[data-found='']")
     starts.select_option("program")
     pg.wait_for_function(f"{word} === 'sim.py' && !!{STUDY}.launcher.workdir.folder")
+    pg.wait_for_selector(".rn-program[data-found='1']")
     other = tmp_path / "work"
     other.mkdir()
     starts.select_option("pick")
