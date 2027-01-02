@@ -81,7 +81,8 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
     # nothing to name: what is said must not say more than is known of those that could not be ordered, nor of those left out
     if first:
         return "chance"
-    if answer["cannotTell"]:
+    # (of one whose larger move may be in the jump's moment, a smaller one was surely before it: then something was)
+    if answer["cannotTell"] and not any(a["group"] == "before" for x in answer["cannotTell"] for a in x["also"]):
         return "untold"
     if any(answer[g] for g in GROUPS):
         return "chance"

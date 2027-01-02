@@ -8,7 +8,7 @@ from svcore.jump_short import brief
 
 
 def cand(name, group="with", kind="ramp", scatter=5.0, rel=0.0, more=False, written=False, t=30.0, lo=29.9, hi=30.0, run="r", k=0, n=1, steady=False, same=0, either=None, why=""):
-    return {"id": f"{run}/{name}", "name": name, "group": group, "rel": rel, "scatter": scatter, "written": written, "why": why,
+    return {"id": f"{run}/{name}", "name": name, "group": group, "rel": rel, "scatter": scatter, "written": written, "why": why, "also": [],
             "change": {"kind": kind, "t": t, "lo": lo, "hi": hi}, "count": {"more": more, "k": k, "n": n, "steady": steady, "same": same, "either": max(k, same) if either is None else either}}
 
 

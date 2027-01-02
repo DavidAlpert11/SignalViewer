@@ -23,6 +23,7 @@ SURE = .01              # chance, over all the candidates together
 STEADY = .25            # gaps scattered under this share of the usual one: a cycle
 BUSY = .5               # a change in the seconds before at this share of all moments: it says nothing
 NEAR = 5                # times the seconds looked back: a jump's own surroundings
+CLEARLY = 1.5           # times the largest that was surely before: what may be in the jump's own moment is then what there is to say of it
 TIE = .1                # of a sample time: two that are so near each other are one
 HIDDEN = .5             # of a sample time: for so long before the last sample that seems still, noise may hide the first of a move
 CLOSER = 3              # ... the closer ones, over all the signals together
@@ -401,13 +402,20 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
 
 def speaks(f: Jumps, near: Dict[int, Jump], told: Dict[int, Tuple[str, str]]) -> Tuple[int, List[int]]:
     """(the change that speaks for a candidate, its large ones). Of its large ones (a spike counts half): the one in the very moment of the jump, else the last that surely came before it -
-    one that only may be in its moment does not hide that, and is told beside it -, else one that cannot be told; else the first after."""
+    one that only may be in its moment does not hide that, and is told beside it, unless it is clearly the larger: then it is the other way round -, else one that cannot be told; else the first after."""
     weight = {q: abs(x.size) * (.5 if x.kind == "spike" else 1) for q, x in near.items()}
     large = [q for q in near if weight[q] >= .5 * max(weight.values())]
-    lead = next((ks for g in ("with", "before", "cannotTell") if (ks := [q for q in large if told[q][0] == g])), [])
+    by = {g: [q for q in large if told[q][0] == g] for g in ("with", "before", "cannotTell")}
+    clearly = [q for q in by["cannotTell"] if by["before"] and weight[q] >= CLEARLY * max(weight[z] for z in by["before"])]
+    lead = by["with"] or clearly or by["before"] or by["cannotTell"]
     q = lead[-1] if lead else large[0]
     leap = leap_of(f, q)
-    return leap if leap in near else q, large                              # type: ignore[return-value]
+    if leap is None or leap not in near:
+        return q, large
+    # (a kick's way back is told with the kick; but one that goes clearly farther than it went, in the jump's moment, is a move of its own, and the kick is told beside it)
+    if told[leap][0] == "before" and told[q][0] in ("with", "cannotTell") and weight[q] >= CLEARLY * weight[leap]:
+        return q, sorted({*large, leap})
+    return leap, large
 
 
 def like_jumps(f: Jumps, k: int) -> Tuple[List[int], int]:

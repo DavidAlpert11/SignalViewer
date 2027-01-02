@@ -327,3 +327,33 @@ def test_the_command_is_among_the_three_of_the_first_trials_questions():
         st, rid = opened(f)
         r = H.why_here(st._source(), H.Asked(f"{rid}/{name}", at - half, at + half, at, runs=[rid]))
         assert r["short"]["said"] == "untold" and want in [x["name"] for x in r["cannotTell"] if x["lead"]], name
+
+
+def moves(*steps, rise=0.0):
+    """Steps (the sample, how much) and then, from K on, a soft rise of 10."""
+    n = np.arange(len(T))
+    return sum((size * (n >= k) for k, size in steps), np.zeros(len(T))) + (10 * W.soft(T, 60, 0, rise) if rise else 10.0 * (n >= K))
+
+
+@pytest.mark.parametrize("small, leads", ((6, "cannotTell"), (-6, "cannotTell"), (-8, "before"), (-9, "before")))
+def test_a_clearly_larger_move_in_the_jumps_moment_leads_and_the_small_one_before_is_said_beside_it(small, leads):
+    """(it was told by the small one, *3.4 s before*, and the far larger one stood behind *it also moved*. 1.5 times is clearly; 1.1 and 1.25 are not: then what was surely before leads)"""
+    r = np.random.default_rng(6)
+    ans = ask({"S": moves(rise=1.5) + r.normal(0, .3, len(T)), "P": moves((K - 20, small), rise=1.5) + r.normal(0, .3, len(T))}, 57, 62, at=60.5)
+    g, x = stands(ans)["P"]
+    assert g == leads and x["line"] == 1
+    beside = [(a["group"], round(a["rel"])) for a in x["also"]]
+    assert beside == ([("before", -2)] if leads == "cannotTell" else [("cannotTell", 0)])
+    # something was surely before it: the first sentence does not say that this cannot be told
+    assert ans["short"]["said"] == "chance"
+
+
+def test_a_step_back_that_goes_clearly_farther_is_no_way_back_of_the_step_before_it():
+    """(down by 6, and up by 10 in the very sample of the jump: it was told by its step down, 0.5 s before)"""
+    for small, want in ((-6, "with"), (-4, "with"), (-9, "before")):
+        y = moves((K - 5, small))
+        ans = ask({"S": moves() * .7, "P": y}, 59, 61, at=60)
+        g, x = stands(ans)["P"]
+        assert g == want, small
+        if want == "with":
+            assert [a["group"] for a in x["also"]] == ["before"]
