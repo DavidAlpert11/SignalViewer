@@ -1,5 +1,11 @@
 # When did it begin: what was measured (Tal, 2027-01-01)
 
+**Two mends. The first (below, as it was written) was not merged: it brought three faults that were worse. What stands now is *The second mend*, at the end.**
+
+Two lines of the yardstick prove less than they seem to:
+- *The last digit of what creeps* leaves out whole numbers: nothing was asked of a value that creeps in steps of 1.
+- *All begin with the recording* is hardly judged: about nine in ten are answered "too little before it to know what is usual" or "no jump", and no order can be false there.
+
 The contract is `why_times_adi.md`, committed first (f56087e58). The worlds are `tools/accuracy_why_times.py`, asked through the app's own route.
 Seeds from 8,500,000 are for tuning; the scored ones are named under *After*.
 
@@ -102,3 +108,54 @@ Known and left: a soft start out of a slow wave, no noise, can still be told lat
 **Looked at after the first mend:** the 12 true steps, the ten cases named in the contract, and the recordings of `test_why_here_real.py`. Case 33 (`vehicle.log`, the battery's 0.5 degree) was looked at once, before the mend. No other question of the trial, and no signal 4 - 6.
 
 **Expected values that changed** (`test_why_here_real.py`): the pump's phase beside its speed, its flow and its command, *before* -> *with* (30.00: 1 and 0; 30.02: 0.967); five of the roll's ten jumps in `copter_flight.bin`, read raw in the test. Two questions were added (135, and `nav.q` of 110).
+
+# The second mend (Tal, 2027-01-02)
+
+The contract's *Three more worlds* and their limits were committed first (4a2a38705), then a commit for each mend; tuned on seeds from 8,600,000 to 8,710,000.
+
+- **Shaking.** A level that stays moved is never taken for it (`jumps._stays`). Where there is no jump and it shakes, the answer says so: from when to when, how many times more, and that which sample came first says nothing (`jumps.burst`).
+- **Two changes of one signal** (`jump_here.speaks`): the one that was surely before the jump leads, and the one that may be in its moment is told beside it.
+- **No clear start.** The band reaches back to where the growth could have begun unseen (`jump_begins`: `_crept`, before it faster and faster; `_grew`, in noise a growth tells it better than any rise with a beginning;
+  `_turned`, a rise that follows upon a fall); never into a time in which it stood exactly still (`_stood`). Where nothing asked of a rise can say when it began, it reaches a third of the rise before the line through it.
+- **Less than a sample between two bands is *cannot tell***, as decided. One exception was added: two *steps*, each from one sample to the next. Without it steps with no noise lost 2 points of *before* (limit 1) and bursts 6 - 9 (limit 5); with it
+  the false orders of the loops, copies and growths were the same to the answer (800 each).
+- **An entry of an event log beside a ramp** that sets off in its sample: *with it, first seen one sample earlier*. Beside a step its own time stands.
+- `jumps.py` had passed 1,000 lines: what the samples of a rise say of its beginning is now `jump_begins.py`, moved as it was.
+
+## Scored once: seeds from 9,500,000, the engine of 70d2af1ff, all 130 lines of row 16 (the next unused seeds: from 9,600,000)
+
+Four misses, and they stay misses:
+
+| | Result | Limit |
+|---|---|---|
+| one step of one loop, noise 1 % | **1.65 % (33 of 2,000)** | 1 % |
+| one step of one loop, noise 3 % | **1.15 % (23 of 2,000)** | 1 % |
+| a growth with no clear start, noise 3 % | **1.05 % (21 of 2,000)** | 1 % |
+| found: smooth, half to a whole rise before, noise 3 % | **54.7 %** | 60 % |
+
+| World | False | | World | False | Limit |
+|---|---|---|---|---|---|
+| one step of one loop, no noise | 0 of 300 | | a growth with no clear start, no noise / 1 % | 0 / 0 of 300 | 1 % |
+| two smooth starts, no noise / 3 % | 0 of 300 / 1 of 2,000 | | a step that stays in a stretch 5 times louder, 8 times | 0.35 % | 2 % |
+| a copy with a slow error | 0 of 300 | | ..., 5.5 times | 2.50 % | 5 % |
+| still settling; a central difference; a leap; a burst; a phase; the last digit | 0 of 300 each | | ..., 4 times | 9.35 % | 10.55 % |
+| all begin with the recording | 0.50 % | | it moves twice, 1 jump / 3 jumps | 0.40 / 0.50 % | 2 % |
+
+Found: steps 2 and 3 apart 100 %; smooth, no noise 85.7 % (75); one sample before each of 3 / 7 jumps 100 / 100 %. The older 102 lines: every one within 1 % (the worst: a smoothed copy, 0.85 %), every *found* limit held
+(the true predecessor in its worst case 95.3 %, limit 95: nothing to spare). 60 signals of 1 M samples: 1.21 s (limit 2).
+
+**What is left in the loops.** On 2,000 answers of tuning seeds each, 25 of the 38 false ones at 1 % and 13 of 27 at 3 % are the other signal's own *earlier* move (an earlier command, 3 s before, when the sample time is 0.2 s), which truly came before; what it does
+in the jump's moment is told beside it. That is the price of *the sure one leads*: the two worlds ask for opposite answers there. It was not taken out of the judge.
+
+## What was lost, the same 150 seeds (from 8,700,000) for f56087e58 and for this engine
+Of 103 lines, over the limit of 5 points of *before*: *exactly still, then a lag, its command in the same sample* -16.0 and *an event log beside it, written in the very sample* -6.0 (both by rule: one sample earlier is *with*, and counted); *a slow process* -7.3
+and *ramps, noise 10 %* -5.3 (true losses: wider bands). Bursts and manoeuvres at most -3.4 (the first mend: -8.4). Steps with no noise: 0. *Cannot tell* over all: 6.6 -> 7.3 % (limit: 3 points).
+
+## The recordings
+- `heavy_payload.csv`: at 38 and 91 s Wind, Vibe_Z and Motor3 before the roll, more often than chance (3 of 3). At 38 s Wind (to 38.04) before Vibe_Z (from 38.07); at 91 s the two bands now overlap (to 91.04, from 90.98).
+- Of the 12 true steps 11 still step; 49+ does not, as after the first mend.
+- 108+ (`imu.p`): its band is 34.8 .. 36.3, nothing is told before it. 158+ and `uav_flight_windy` GPS.Alt, its pitch at 581 s (576.2 .. 582.4) and `mc_12` ins.lat (140.0 .. 140.8): *whether anything moved before it cannot be told*.
+- 133 (GyrX at 146.5) still has the rates' command and the roll before it, and read raw that is right: what is pointed at is the gyro's way back up, and the roll had fallen by 30 degrees since 146.2.
+- The roll at 207.092: its band begins at 206.85 and holds the sample (206.93) in which the command turns. At 60.7 it is asked to be there, and not when.
+- One expected answer changed: the plant's controller at 1,501 s, written once a second, beside the inflow at 1,500.0: *before* -> *cannot tell*.
+- A signal that only shakes more about the jump is still counted among those that *did not move*: what the answer says of a burst, it says of the signal asked about.
