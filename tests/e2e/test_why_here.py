@@ -145,16 +145,31 @@ def test_every_row_has_its_curve_and_its_band_and_no_line_goes_from_one_to_anoth
     assert p.errors == []
 
 
+# where the chart is, to the pixel - once it fills its plot beside the Inspector, and as one reading: between two there may be another chart, or none
+PLACE = """() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(), o = r('.plot .u-over'), x = r('.plot'), i = r('.inspector');
+  return window.__sv.state().busy === 0 && o && o.width > 300 && i && x.right <= i.left + 1 && o.right <= x.right && o.right > x.right - 40
+    && [x, r('.plot .u-wrap'), o].map((b) => [b.left, b.top, b.width, b.height].map(Math.round).join()).join(' | '); }"""
+
+
+def settled(p):
+    return p.wait_for_function(PLACE).json_value()
+
+
+def comes_back(p, at):
+    """The chart is where it was; a failure says where it is."""
+    try:
+        p.wait_for_function(f"(at) => ({PLACE})() === at", arg=at, timeout=15000)
+    except Exception:
+        raise AssertionError(f"the chart was at {at}, and is at {p.evaluate(PLACE)}") from None
+
+
 @pytest.mark.parametrize("how", ["Escape", "button"])
 def test_leaving_it_leaves_all_as_it_was(heavy, how):
     p = heavy
     p.evaluate("window.__sv.setState((s) => ({ inspectorOpen: true, cursor: { ...s.cursor, on: true, dual: false, t1: 37.25 } }))")
     p.wait_for_selector(".inspector")
-    size = "(() => { const r = document.querySelector('.plot .u-over')?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; })()"
-    # (the Inspector took room: the chart is made again for what is left, and its end state is a chart that fills its plot)
-    p.wait_for_function("""() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(), o = r('.plot .u-over'), x = r('.plot'), i = r('.inspector');
-      return window.__sv.state().busy === 0 && o && o.width > 300 && x.right <= i.left + 1 && o.right <= x.right && o.right > x.right - 40; }""")
-    was, at = p.evaluate(AS_IT_WAS), p.evaluate(size)
+    at = settled(p)
+    was = p.evaluate(AS_IT_WAS)
     ask_roll(p)
     assert not p.locator(".plot").first.is_visible() and p.locator(".inspector").count() == 0
     p.locator(".wh-fold").click()
@@ -163,9 +178,43 @@ def test_leaving_it_leaves_all_as_it_was(heavy, how):
     else:
         p.locator(".wh-leave").click()
     p.wait_for_selector(".why", state="detached")
-    p.wait_for_function(f"{size} === '{at}'")                               # (the plot takes its place again, to the pixel)
+    comes_back(p, at)
     p.locator(".inspector").wait_for()
     assert p.evaluate(AS_IT_WAS) == was and p.errors == []
+
+
+def test_in_whatever_order_things_come_back_the_chart_is_where_it_was(heavy):
+    """The Inspector, the fold and the chart's own data, each held to the other side of leaving: forced, never waited for."""
+    p = heavy
+    ins, off = "window.__sv.setState({ inspectorOpen: %s })", "window.__sv.setState({ why: null })"
+    why = "(() => { const id = window.__sv.state().runs[0].signals.find((x) => x.name === 'Roll').id; window.__sv.setState({ why: { about: id, a: 38, b: 39 } }); })()"
+    frame = "await new Promise((r) => requestAnimationFrame(() => r()))"
+    shut, show_it = ins % "false", ins % "true"
+    p.evaluate(show_it)
+    at = settled(p)
+    wide, narrow = {"width": 1440, "height": 900}, {"width": 1100, "height": 700}
+    held, hold = [], []
+    p.route("**/api/data", lambda r: held.append(r) if hold else r.continue_())
+
+    def free():
+        hold.clear()
+        while held:
+            held.pop().continue_()
+    for steps in (
+        [shut, f"async () => {{ {show_it}; {why}; }}", off],                                  # asked while the chart is made for the room that is left
+        [shut, f"async () => {{ {show_it}; {frame}; {why}; }}", off],
+        [shut, why, show_it, off],                                                            # the Inspector opened under it
+        [shut, why, f"async () => {{ {off}; {show_it}; }}"],                                  # both come back at once, and one a frame after the other
+        [shut, why, f"async () => {{ {off}; {frame}; {show_it}; }}"],
+        [f"async () => {{ {why}; {frame}; {off}; {frame}; {why}; {frame}; {off}; }}"],
+        [why, narrow, wide, off], [why, narrow, off, wide],                                   # the side panel folds and comes back, before it is left and after
+        [lambda: hold.append(1), shut, show_it, why, free, off],                              # the chart's data comes while it is hidden
+        [lambda: hold.append(1), why, off, free],                                             # ... and after it is shown again
+    ):
+        for x in steps:
+            x() if callable(x) else p.set_viewport_size(x) if isinstance(x, dict) else p.evaluate(x)
+        comes_back(p, at)
+    assert p.errors == []
 
 
 def test_by_keyboard_and_the_text_is_met_in_the_order_of_time(heavy):
@@ -439,6 +488,8 @@ def test_a_sample_between_two_gaps_is_painted(pg):  # noqa: F811
     csv(p, "alone.csv", "Time,S", t[keep], y[keep])
     open_files(p, "alone.csv")
     ask(p, "S", 29, 31, 30)
+    # (the band of the jump is drawn in the same ink, and its edge passes there: only the curve is looked at)
+    p.add_style_tag(content=".sp rect { display: none; }")
     x = p.locator(".sp-mine").evaluate("""(row) => { const w = document.querySelector('.sp').dataset.window.split(' ').map(Number), d = row.querySelector('.sp-draw').getBoundingClientRect();
       return { x: d.left + (30 - w[0]) / (w[1] - w[0]) * d.width, y: d.top + .08 * d.height, ink: getComputedStyle(row.querySelector('.sp-own')).stroke }; }""")
     img = np.asarray(Image.open(BytesIO(p.screenshot(clip={"x": x["x"] - 4, "y": x["y"] - 4, "width": 8, "height": 8}))).convert("RGB")).astype(int)
