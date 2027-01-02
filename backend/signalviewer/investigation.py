@@ -483,7 +483,7 @@ def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str
     inv = {"file": a.file, "name": rec.name, "from": a.t0, "to": a.t1, **{k: _bare(v) for k, v in res.items()}}
     doc = _doc("jumped", [a.file], rows, settings, command, inv)
     doc["investigation"]["caveat"] = CAVEAT_ABOUT
-    t: Sequence[float] = st.signal(sid)[0] if res["none"] == "nodata" else ()
+    t: Any = st.signal(sid)[0] if res["none"] == "nodata" else ()
     return (0 if jump else 3), doc, about_lines(doc["investigation"], one=len(t) == 1 and a.t0 <= t[0] <= a.t1)
 
 
