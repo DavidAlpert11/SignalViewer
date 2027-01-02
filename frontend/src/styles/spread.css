@@ -10,7 +10,6 @@
 .why .wh-rel { margin-inline-start: 0; }
 .why .wh-list .wh-rel { margin-inline-start: auto; }
 .why .wh-list { max-width: 900px; }
-.why .wh-jumps .btn { min-height: 24px; }
 
 .sp { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--plot-bg); }
 .sp-rows { list-style: none; margin: 0; padding: 0; }
