@@ -4,7 +4,7 @@ import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, stillSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupKey, GROUPS, groupSaid, joinedSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, stillSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
@@ -112,7 +112,7 @@ export default function WhyHere() {
         {rest && others.map(({ group, rows }) => {
           const g = groupSaid(t, lang, r, rows);
           return <div key={group} className="wh-group" data-group={group}>
-            <h4 className="eyebrow">{t(GROUP_KEY[group])}</h4>
+            <h4 className="eyebrow">{t(groupKey(group, rows))}</h4>
             {g.notes.map((s, i) => <p key={i} className="hint wh-note">{s}</p>)}
             <ul className="wh-list">{rows.map((x) => plain(x, g.why[x.id]))}</ul>
           </div>;

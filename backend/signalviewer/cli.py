@@ -2177,8 +2177,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--compare", help="another recording: the same analysis on it against its own usual level, a column "
                                      "beside each signal (lined up from its start, or by --state)")
     p.add_argument("--state", help="with --compare: line it up from the start of the same occurrence of this state signal")
-    p.add_argument("--about", metavar="NAME", help="why did THIS signal jump here: its jump between --from and --to, the others by when they moved (before / with / "
-                                                   "after / cannot tell), before how many of its jumps; exit 3: it does not jump here")
+    p.add_argument("--about", metavar="NAME", help="why did THIS signal jump here: its jump between --from and --to, the others by when each was first seen (before / with / "
+                                                   "after / cannot tell), at how many of its jumps it was seen first; exit 3: it does not jump here")
     p.add_argument("--signals", help="the signals looked at: comma-separated names or globs (default: every signal of the file)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout (docs/results.schema.json)")
     p.set_defaults(fn=cmd_changed)

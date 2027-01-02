@@ -168,7 +168,7 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_the_command_among_th
     p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name.startsWith('ctrl.elevator')).id;
       window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 6.12, b: 6.38, at: 6.25 } }); }""")
     answered(p)
-    assert plain(p.locator(".wh-first").inner_text()) == "Whether anything moved before it cannot be told."
+    assert plain(p.locator(".wh-first").inner_text()) == "Whether anything came before it cannot be told."
     assert plain(p.locator(".wh-top h4").inner_text()).lower() == "moved about the same time; which came first cannot be told"
     top = p.locator(".wh-top > ul > .wh-row")
     assert top.count() == 3 and p.locator(".wh-top .wh-note").count() == 0 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")

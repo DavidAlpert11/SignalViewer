@@ -319,7 +319,7 @@ def test_what_could_not_be_ordered_is_shown_by_the_command_line_with_its_bands_a
     _code, out = told_by_the_command_line(tmp_path, capsys, sig, 59, 62)
     lines = out.splitlines()
     i = lines.index("Moved about the same time; which came first cannot be told:")
-    assert "Whether anything moved before it cannot be told." in lines[:i]
+    assert "Whether anything came before it cannot be told." in lines[:i]
     assert lines[i + 1].startswith("  Cmd: ") and lines[i + 1].endswith("; a mode or a state changed") and lines[i + 2].startswith("  Other: ") and "times its usual scatter" in lines[i + 2]
     assert all(" s of it;" in x or " s before and " in x for x in lines[i + 1:i + 3])
 

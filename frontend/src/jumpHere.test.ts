@@ -4,7 +4,7 @@ import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, stillSaid, togetherSaid, topKey, topLines, whySaid } from "./jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupKey, groupSaid, joinedSaid, jumpNotes, jumpSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, stillSaid, togetherSaid, topKey, topLines, whySaid } from "./jumpHere";
 
 const tr = (lang: Lang) => ((k: TKey, p?: Record<string, string | number>) => translate(lang, k, p)) as Parameters<typeof countSaid>[0];
 const t = tr("en");
@@ -43,30 +43,30 @@ describe("why did this jump here, in words", () => {
     expect(countSaid(t, cand({}, { n: 1, k: 1, said: "one" }))).toBe("");
     expect(countSaid(t, cand({ group: "with", earlier: true }))).toBe("Seen first at 3 of its 3 jumps, more often than chance; never without one");
     expect(countSaid(t, cand())).toBe("Before all 3 of its jumps, more often than chance; never without one");
-    expect(countSaid(t, cand({}, { said: "count", every: false, more: false, without: 2 }))).toBe("Before 3 of its 3 jumps; 2 times with no jump after");
-    expect(countSaid(t, cand({}, { said: "both", n: 2, k: 2, without: 1 }))).toBe("Before both of its jumps; once with no jump after");
+    expect(countSaid(t, cand({}, { said: "count", every: false, more: false, without: 2 }))).toBe("Seen first at 3 of its 3 jumps; 2 times with no jump after");
+    expect(countSaid(t, cand({}, { said: "both", n: 2, k: 2, without: 1, every: false, more: false }))).toBe("Seen first at both of its jumps; once with no jump after");
     // (none before, and "never without one", contradict each other)
     expect(countSaid(t, cand({}, { said: "none", n: 2, k: 0, without: 0 }))).toBe("");
     expect(relSaid(t, "en", cand({ group: "with", rel: 0, relLo: -0.02, relHi: 0.03 }))).toBe("within 0.03 s of it");
     expect(relSaid(t, "en", cand({ group: "with", rel: 0, relLo: 0, relHi: 0 }))).toBe("at the same moment");
     expect(relSaid(t, "en", cand({ group: "cannotTell", why: "noise", rel: 0, relLo: -0.12, relHi: 0.04 }))).toBe("within 0.12 s of it");
-    expect(alsoSaid(t, "en", cand({ also: [{ t: 30.1, rel: 0.1, size: -3, group: "after" }] }))).toBe("It also moved by -3, 0.1 s after.");
+    expect(alsoSaid(t, "en", cand({ also: [{ t: 30.1, rel: 0.1, size: -3, group: "after" }] }))).toBe("It also moved by -3, first seen 0.1 s after it.");
     // what is at one time with the jump is said to be with it, never before or after by 0 s
     expect(alsoSaid(t, "en", cand({ also: [{ t: 30, rel: 0, size: 2, group: "cannotTell" }, { t: 29.96, rel: -0.04, size: 1, group: "with" }] }))).toBe("It also moved by 2, with it; by 1, with it.");
     expect(togetherSaid(t, cand({ together: ["Q", "R"] }))).toBe("Whether it came before Q, R or after cannot be told.");
   });
   it("says first what was found, and nothing it does not know", () => {
     const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n, same: 3, extra: 2, none: 9 } }));
-    expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
+    expect(said("more", "P", 3, 3)).toBe("Most likely worth a look: P moved before it, more often than chance.");
     expect(said("withFew")).toBe("MODE changed in the same moment; in 9 of 10 jumps like this it was not seen to change before or with it.");
     expect(said("moreWith")).toBe("Most likely worth a look: MODE moved with it, and was seen first at 1 of 10 jumps like this, more often than chance.");
     expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and it was seen first at 2 more.");
     expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
-    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, seen first at 2 more; once with no jump after");
     expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1, close: 1 }))).toBe("With 3 of its 10 jumps, seen first at 2 more; once with no jump after");
-    expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
+    expect(said("before")).toBe("Most likely worth a look: MODE changed, first seen 0.5 s before it; one jump only, so it may be chance.");
     expect(said("withSteady")).not.toContain("worth a look");
-    expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");
+    expect(said("untold", null)).toBe("Whether anything came before it cannot be told.");
     expect(said("alone", null)).toBe("Nothing else to set beside it.");
     expect(firstSaid(t, "en", answer({ jump: null, none: "none" }))).toBe("There is no jump in S here.");
   });
@@ -78,13 +78,13 @@ describe("why did this jump here, in words", () => {
     const r = answer({ with: [at("b", 2, true), at("a", 1, true), at("a2", 1, false), at("a3", 1, false), at("x", 0, false), at("y", 0, false)],
       cannotTell: [at("c", 3, true, "cannotTell"), at("u", 0, false, "cannotTell")], after: [at("v", 0, false, "after"), at("w", 0, false, "after")] });
     expect(topLines(r).map((l) => [l.head.name, l.more.map((x) => x.name)])).toEqual([["a", ["a2", "a3"]], ["b", []], ["c", []]]);
-    expect(foldSaid(t, folded(r))).toBe("Show the rest: 2 more moved with it, 1 cannot be told, 2 moved after it");
+    expect(foldSaid(t, folded(r))).toBe("Show the rest: 2 more moved with it, 1 cannot be told, 2 first seen after it");
     expect(foldSaid(tr("he"), folded(r))).toContain("לגבי אחד אי אפשר לדעת");
     // every candidate is on a line or in the fold, once
     const shown = [...topLines(r).flatMap((l) => [l.head, ...l.more]), ...folded(r).flatMap((g) => g.rows)].map((x) => x.name);
     expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "c", "u", "v", "w", "x", "y"]);
     expect([joinedSaid(t, 1, "MODE.Mode"), joinedSaid(t, 2, "MODE.Mode [x]")]).toEqual(["1 more from MODE", "2 more from MODE"]);
-    expect(countSaid(t, cand({}, { said: "none", k: 0, n: 10, without: 12 }), true)).toBe("Before 0 of its 10 jumps; 12 times with no jump after");
+    expect(countSaid(t, cand({}, { said: "none", k: 0, n: 10, without: 12 }), true)).toBe("Seen first at 0 of its 10 jumps; 12 times with no jump after");
   });
   it("shows the nearest of what cannot be ordered with the band between the two, and never says a side that would be an order", () => {
     const near = (relLo: number, relHi: number, o: Partial<JumpCandidate> = {}) => cand({ group: "cannotTell", why: "noise", rel: 0, relLo, relHi, line: 1, lead: true, tier: 3, ...o });
@@ -111,7 +111,7 @@ describe("why did this jump here, in words", () => {
   it("says of two that are too near that they are, once, and counts one that was only seen first as that", () => {
     const near = (name: string, line: number) => cand({ id: name, name, group: "cannotTell", why: "near", rel: -0.3, relLo: -0.4, relHi: -0.1, line, lead: true, tier: 3 }, { n: 1, k: 1, said: "one" });
     const r = answer({ cannotTell: [near("P", 1), near("Q", 2)], short: { said: "untold", name: null, s: null, k: null, n: null, same: null, extra: null, none: null } });
-    const said = "Too near to order: no more than two samples of the slower of the two lie between them, and a beginning is often seen a sample or two late.";
+    const said = "Too near to order for how they were recorded there: a beginning is often seen a sample or two late.";
     expect([nearOnly(r), nearWhy(t, "en", r).notes, nearWhy(t, "en", r).on(r.cannotTell[0])]).toEqual([true, [said], ""]);
     expect(groupSaid(t, "en", r, r.cannotTell)).toEqual({ notes: [said], why: {} });
     expect(bandSaid(t, "en", r.cannotTell[0])).toBe("within 0.4 s of it");
@@ -127,7 +127,7 @@ describe("why did this jump here, in words", () => {
     expect(jumpNotes(t, "en", r(true, { jump: { ...r(true).jump!, size: -5 } }))[0]).toContain("of a fall");
     expect([stillSaid(t, r(true)), stillSaid(t, answer({ still: 2 })), movingSaid(t, r(true))]).toEqual(["2 signals did not move just before it began.", "2 signals did not move.", "Moved just before it began, but did not set off then: m"]);
     for (const said of ["nothing", "moving"] as const) expect(firstSaid(t, "en", r(true, { short: { said, name: null, s: null, k: null, n: null, same: null, extra: null, none: null } }))).toContain("just before it began");
-    expect(firstSaid(t, "en", answer({ short: { said: "moreSeen", name: "P", s: 1, k: 3, n: 3, same: 0, extra: 3, none: 0 } }))).toBe("Most likely worth a look: P moved before it, and was seen first at 3 of 3 jumps like this, more often than chance.");
+    expect(firstSaid(t, "en", answer({ short: { said: "moreSeen", name: "P", s: 1, k: 3, n: 3, same: 0, extra: 3, none: 0 } }))).toBe("Most likely worth a look: P was first seen before it, here and at 3 of 3 jumps like this in all, more often than chance.");
   });
   it("says no other moved only where none did, and names the ones that were on their way", () => {
     const moving = (n: number) => answer({ moving: Array.from({ length: n }, (_, i) => ({ id: `r/m${i}`, name: `m${i}` })) });
@@ -156,6 +156,50 @@ describe("why did this jump here, in words", () => {
     // overlapping bands: one list for those that are joined by them
     const o = groupSaid(t, "en", answer(), [cand({ id: "A", name: "A", together: ["B"] }), cand({ id: "B", name: "B", together: ["A", "C"] }), cand({ id: "C", name: "C", together: ["B"] }), cand({ id: "D", name: "D", together: ["E"] }), cand({ id: "E", name: "E", together: ["D"] })]);
     expect(o.notes).toEqual(["Some of these are too near each other to be ordered: A, B, C", "Which of these came first cannot be told: D, E"]);
+  });
+  it("says that one moved before it only of what came before every one of 3 jumps or more", () => {
+    const at = (o: Partial<JumpCandidate>, c: Partial<JumpCandidate["count"]> = {}) => relSaid(t, "en", cand(o, c));
+    expect([at({}), at({}, { close: 0 })]).toEqual(["moved 0.3 s before it", "moved 0.3 s before it"]);
+    // one jump; two of two; four of five, more than chance; three of three that may be chance; every one of them, at one only seen first
+    for (const c of [{ k: 1, n: 1, every: false, more: false, said: "one" }, { k: 2, n: 2, every: false, more: false, said: "both" }, { k: 4, n: 5, every: false, said: "more" }, { every: false, more: false, said: "count" }, { close: 1 }] as Partial<JumpCandidate["count"]>[])
+      expect(at({}, c)).toBe("first seen 0.3 s before it");
+    expect(at({ group: "after", rel: 0.3 })).toBe("first seen 0.3 s after it");
+    expect(relSaid(tr("he"), "he", cand({}, { every: false }))).toMatch(/^נראה לראשונה .* ש׳ לפני הקפיצה$/);
+    // the heading says what is true of all its rows; the headline too
+    const one = cand({ id: "r/Q" }, { k: 1, n: 1, every: false, more: false, said: "one" });
+    expect([t(groupKey("before", [cand()])), t(groupKey("before", [cand(), one])), t(groupKey("after", [one])), foldSaid(t, [{ group: "before", rows: [cand(), one] }]), foldSaid(t, [{ group: "before", rows: [cand(), cand()] }])])
+      .toEqual(["Moved before it", "First seen before it", "First seen after it", "Show the rest: 2 more first seen before it", "Show the rest: 2 more moved before it"]);
+    expect(firstSaid(t, "en", answer({ short: { said: "more", name: "P", s: 1, k: 4, n: 5, same: 0, extra: 4, none: 1 } }))).toBe("Most likely worth a look: P was first seen before it, here and at 4 of 5 jumps like this in all, more often than chance.");
+  });
+  it("never says of one jump that something moved before it: every sentence the page can make of it, in both languages", () => {
+    const ORDER = { en: /moved (\S+ s )?before/i, he: /(?<![א-ת])זזו? (\S+ ש׳ )?לפני/ };
+    // (the words this test is about are caught where they are allowed)
+    for (const lang of ["en", "he"] as const) expect(relSaid(tr(lang), lang, cand()).replace(/[\u2066-\u2069\u200e\u200f]/g, "")).toMatch(ORDER[lang]);
+    const said: string[] = [];
+    const SAID = Object.keys(en).filter((k) => k.startsWith("whFirst_")).map((k) => k.slice(8)) as NonNullable<JumpHere["short"]>["said"][];
+    for (const lang of ["en", "he"] as const) {
+      const T = tr(lang), before = said.length;
+      for (const group of ["before", "with", "cannotTell", "after"] as const) for (const why of ["", "sample", "gap", "noise", "clock", "smoothed", "near"] as const) for (const kind of ["step", "ramp", "spike", "state"] as const)
+        for (const tier of [0, 2, 3] as const) for (const o of [{}, { earlier: true }, { itself: true }, { scatter: null }, { together: ["Z"] }, { rel: 0 }] as Partial<JumpCandidate>[]) for (const same of [undefined, 0, 1]) {
+          const x = cand({ group, why, tier, line: 1, lead: true, change: change({ kind, t: 29.7 }), also: [{ t: 29, rel: -1, size: 2, group: "before" }, { t: 31, rel: 1, size: 2, group: "after" }], ...o },
+            { k: group === "after" ? 0 : 1, n: 1, every: false, more: false, said: "one", ...(same === undefined ? {} : { same, either: 1 }) });
+          const y = { ...x, id: "r/Y", name: "Y", line: 0, lead: false };
+          for (const key of tier && same === undefined && (kind === "step" || kind === "state") ? SAID.filter((k) => !/^more|Few|Many|Same|Steady/.test(k)) : []) {
+            const r = answer({ [group]: [x, y], still: 1, moving: [{ id: "r/m", name: "m" }], others: { n: 1, against: 0, steady: false, byChance: 0.2, jumps: [] },
+              short: { said: key, name: /^(with|before)$/.test(key) ? "P" : null, s: 0.3, k: 1, n: 1, same: 0, extra: 1, none: 0 } });
+            const near = nearWhy(T, lang, r), g = groupSaid(T, lang, r, [x, y]);
+            said.push(firstSaid(T, lang, r), T(topKey(r)), T(groupKey(group, [x, y])), foldSaid(T, folded(r)), factSaid(T, lang, r, "S"), ...near.notes, near.on(x), ...g.notes, ...Object.values(g.why), movingSaid(T, r), stillSaid(T, r));
+          }
+          if (why === "" || group === "cannotTell") said.push(relSaid(T, lang, x), bandSaid(T, lang, x), whySaid(T, lang, answer(), x), countSaid(T, x), countSaid(T, x, true), alsoSaid(T, lang, x), togetherSaid(T, x), reasonSaid(T, lang, x));
+        }
+      // ... and what the page says of one jump with no function of its own
+      for (const k of ["whAskHint", "whOnly", "whByChance", "whUnseen", "whOthersOne", "whTitle"] as const) said.push(T(k, { p: 1, s: 1, name: "S" }));
+      for (const s of new Set(said.slice(before))) expect(s.replace(/[\u2066-\u2069\u200e\u200f]/g, "")).not.toMatch(ORDER[lang]);
+    }
+    // the words stand nowhere but where every one of 3 jumps or more is spoken of
+    const where = (words: Record<string, unknown>, re: RegExp) => Object.entries(words).filter(([k, v]) => /^wh[A-Z]/.test(k) && typeof v === "string" && re.test(v)).map(([k]) => k).sort();
+    const ALLOWED = ["whBeforeAll", "whFirst_more", "whFoldBeforeAll", "whFoldBeforeAllOne", "whRelMoved"];
+    expect([where(en, ORDER.en), where(he, ORDER.he)]).toEqual([ALLOWED, ALLOWED]);
   });
   it("never says that one did it", () => {
     for (const [k, v] of Object.entries(en).filter(([x]) => x.startsWith("wh"))) if (k !== "whUnseen") expect(v, k).not.toMatch(/\b(caused?|because|led|leads|due to)\b/i);
