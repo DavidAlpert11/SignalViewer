@@ -5,6 +5,7 @@ settled, and no longer once a person's pointer is on the map; after that only Fi
 
     python -m pytest tests/e2e/test_map_room.py -q
 """
+import math
 import os
 import shutil
 
@@ -146,6 +147,30 @@ def test_fit_leaves_an_open_card_where_it_is(pg):
     was = [chip.bounding_box(), card.bounding_box()]
     _fit(pg)
     assert [chip.bounding_box(), card.bounding_box()] == was
+
+
+def _many(pg):
+    """19 vehicles and a hundred points aimed at, on one map"""
+    names = [f"v{i}" for i in range(19)]
+    with open(os.path.join(pg.env["data"], "many.csv"), "w") as f:
+        f.write("Time," + ",".join(f"{n}.{c}" for n in [*names, "w"] for c in ("lat", "lon", "alt")) + "\n")
+        for i in range(600):
+            k = i / 599
+            row = [f"{32.70 + 0.03 * k + 0.0006 * j:.6f},{35.50 + 0.03 * math.sin(3 * k + j / 9):.6f},{100 + 5 * j + 40 * k:.1f}" for j in range(19)]
+            row.append(f"{32.70 + 0.04 * (i // 6) / 99:.6f},{35.52 + 0.01 * ((i // 6) % 2):.6f},150")
+            f.write(f"{i * 0.5}," + ",".join(row) + "\n")
+    open_files(pg, "many.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'many.csv').id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
+      const o = (n, k) => ({ id: n, name: n, kind: 'uav', kindSet: true, color: '#1F6FC5', lat: r + '/' + n + '.lat', lon: r + '/' + n + '.lon', alt: r + '/' + n + '.alt', ...k });
+      Object.assign(p, { mode: '3d', signals: [], objects: [...Array.from({ length: 19 }, (_, i) => o('v' + i, {})), o('w', { aim: 'waypoint' })], primaryObject: 'v0' });
+      window.__sv.setState({ ws }); })()""")
+
+def test_many_objects_and_a_hundred_waypoints(pg):
+    _many(pg)
+    pg.wait_for_function("window.__svGlobe?.widget.scene.globe.tilesLoaded", timeout=150000)
+    _settled(pg)
+    until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && !t.bad; }})()", timeout=40000)
+    _words_apart(pg)
 
 
 def test_a_view_that_was_touched_stays_until_fit(pg):
