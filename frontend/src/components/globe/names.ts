@@ -81,14 +81,45 @@ export type Ranked = Label & { svPrio?: number };
 /** where each stood last (its place's number; -1: hidden) */
 const stood = new WeakMap<Label, number>();
 
+/** The cells of the screen a drawn track passes through: asked of a label's place (`covers`). */
+const CELL = 6, SAMPLES = 1500;
+export function trackCells(points: ({ x: number; y: number } | undefined)[]): (b: ScreenBox) => boolean {
+  const cells = new Set<number>(), key = (i: number, j: number) => i * 10000 + j;
+  points.forEach((p, k) => {
+    const q = points[k - 1];
+    if (!p) return;
+    const steps = q ? Math.min(200, Math.ceil(Math.hypot(p.x - q.x, p.y - q.y) / CELL)) : 0;
+    for (let s = 0; s <= steps; s++) { const u = steps ? s / steps : 1; cells.add(key(Math.floor((q ? q.x + (p.x - q.x) * u : p.x) / CELL), Math.floor((q ? q.y + (p.y - q.y) * u : p.y) / CELL))); }
+  });
+  return (b) => {
+    for (let i = Math.floor(b.x / CELL); i <= Math.floor((b.x + b.w) / CELL); i++) for (let j = Math.floor(b.y / CELL); j <= Math.floor((b.y + b.h) / CELL); j++) if (cells.has(key(i, j))) return true;
+    return false;
+  };
+}
+/** ... of the tracks as they are on the screen now (`undefined` breaks the line: a gap, the next track). */
+function tracksOn(cz: C, w: Widget, G: GlobeParts) {
+  const out: ({ x: number; y: number } | undefined)[] = [];
+  for (const d of G.drawn.values()) {
+    if (![d.full, d.part, ...(d.runs?.map((r) => r.line) ?? [])].some((l) => l?.show)) continue;
+    const step = Math.max(1, Math.ceil(d.pos.length / SAMPLES));
+    for (let i = 0; i < d.pos.length; i += step) {
+      out.push(cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.pos[i]));
+      for (let k = i; k < i + step; k++) if (d.cuts.has(k)) { out.push(undefined); break; }
+    }
+    out.push(undefined);
+  }
+  return trackCells(out);
+}
+
 /** Each label in the order of its worth takes the first place where it touches no panel, no label before it and not the window's edge - the one it
  *  had while that is free; with none it is not drawn until there is room again. `taken` gains what was placed. */
-function placeWords(cz: C, w: Widget, list: Word[], taken: ScreenBox[]): boolean {
+function placeWords(cz: C, w: Widget, list: Word[], taken: ScreenBox[], covers: (b: ScreenBox) => boolean): boolean {
   let moved = false;
   const frame = { w: w.canvas.clientWidth, h: w.canvas.clientHeight };
   const sized = list.map(({ l, prio, spots }) => {
     const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position), b = labelBox(cz, l);
-    return { l, b, x: p ? p.x : NaN, y: p ? p.y : NaN, w: b.w, h: b.h, prio, was: stood.get(l), places: spots(b.w, b.h).map(([cx, cy]) => [Math.round(cx - b.w / 2), Math.round(cy - b.h / 2)] as [number, number]) };
+    const x = p ? p.x : NaN, y = p ? p.y : NaN, places = spots(b.w, b.h).map(([cx, cy]) => [Math.round(cx - b.w / 2), Math.round(cy - b.h / 2)] as [number, number]);
+    return { l, b, x, y, w: b.w, h: b.h, prio, was: stood.get(l), places, over: places.map(([dx, dy]) => covers({ x: x + dx, y: y + dy, w: b.w, h: b.h })) };
   });
   const at = placeLabels(sized, taken, 2, frame);
   sized.forEach((s, i) => {
@@ -133,7 +164,7 @@ export function writtenBoxes(cz: C, w: Widget, labels: Label[]): ScreenBox[] {
 
 /** OR-D1: a mode's or an event's name takes the first free place around its point - right or left of it, below or above - clear of the
  *  objects' markers and names; with no place free it is hidden (its dot stays, hover names it). True: one changed */
-function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection, placed: ScreenBox[], points: Point[]): boolean {
+function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection, placed: ScreenBox[], points: Point[], covers: (b: ScreenBox) => boolean): boolean {
   const frame = { w: w.canvas.clientWidth, h: w.canvas.clientHeight };
   const obstacles = placed.map((r) => ({ ...r }));
   for (const p of points) obstacles.push({ x: p.x - 20, y: p.y - 20, w: 40, h: 40 });          // the model, at its least size
@@ -147,6 +178,7 @@ function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection,
     want.push({ x: p ? p.x : NaN, y: p ? p.y : NaN, w: wpx, h: hpx, prio: (l as unknown as { svPrio?: number }).svPrio ?? 2,
       was: stood.get(l), places: [[8, 3], [8, -hpx - 3], [-wpx - 8, 3], [-wpx - 8, -hpx - 3]] });
   }
+  for (const l of want) l.over = l.places.map(([dx, dy]) => covers({ x: l.x + dx, y: l.y + dy, w: l.w, h: l.h }));
   const at = placeLabels(want, obstacles, 2, frame);
   let changed = false;
   labels.forEach((l, i) => {
@@ -176,9 +208,9 @@ export function keepApart(view: GlobeView, w: Widget): () => void {
     // the panels first, and the marks of the points aimed at; then the words by their worth, then the distances
     const placed = panelBoxes(w.canvas);
     for (const d of G.drawn.values()) { const q = d.mark?.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.mark.position) : undefined; if (q) placed.push({ x: q.x - 9, y: q.y - 9, w: 18, h: 18 }); }
-    const all = words(G), said = placeWords(cz, w, all.filter((x) => x.prio < 6), placed), far = placeDistances(view, cz, w, G, placed, points);
-    const maps = placeWords(cz, w, all.filter((x) => x.prio === 6), placed);
+    const all = words(G), covers = tracksOn(cz, w, G), said = placeWords(cz, w, all.filter((x) => x.prio < 6), placed, covers), far = placeDistances(view, cz, w, G, placed, points);
+    const maps = placeWords(cz, w, all.filter((x) => x.prio === 6), placed, covers);
     if (moved || said || far || maps) w.scene.requestRender();
-    if (G.eventLabels?.length && placeEvents(cz, w, G.eventLabels, placed, points)) w.scene.requestRender();
+    if (G.eventLabels?.length && placeEvents(cz, w, G.eventLabels, placed, points, covers)) w.scene.requestRender();
   });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeLabels } from "../../declutter";
-import { freeRects, roomFit, type Seen3 } from "./room";
+import { chipPlaces, roomFit, type Seen3 } from "./room";
 
 const W = 1000, H = 600, view = { w: W, h: H, f: 866, range: 1000 };
 /** where the camera after the fit draws each place */
@@ -21,14 +21,30 @@ describe("M5: the fit into what the panels leave free", () => {
       expect(panels.filter((q) => p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h)).toEqual([]);
     }
   });
-  it("gives nothing where the panels cover all", () => {
-    expect(roomFit(line, view, [{ x: 0, y: 0, w: W, h: H }])).toBeNull();
+  it("never makes the track much smaller: where it cannot be clear it keeps its size and covers less", () => {
+    const panels = [{ x: 0, y: 0, w: W, h: 250 }, { x: 0, y: 330, w: W, h: 270 }];
+    const got = roomFit(line, view, panels)!;
+    const size = (pts: { x: number }[]) => Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
+    expect(size(drawn(line, got))).toBeGreaterThanOrEqual(0.8 * size(drawn(line, { range: view.range, a: 0, b: 0 })) - 1);
   });
-  it("finds the free parts around a box", () => {
-    const got = freeRects(100, 100, [{ x: 40, y: 40, w: 20, h: 20 }]);
-    expect(got).toHaveLength(4);
-    expect(got).toContainEqual({ x: 0, y: 0, w: 40, h: 100 });
-    expect(got).toContainEqual({ x: 0, y: 60, w: 100, h: 40 });
+  it("keeps an end free rather than the middle", () => {
+    const flat: Seen3[] = Array.from({ length: 41 }, (_, i) => [-500 + 25 * i, 0, 0, i < 3 ? 10 : 1]);
+    const got = roomFit(flat, view, [{ x: 0, y: 0, w: 200, h: H }, { x: 800, y: 0, w: 200, h: H }])!;
+    expect(drawn(flat, got)[0].x).toBeGreaterThan(200);
+  });
+  it("never covers more places than the picture it started from, for an end's sake", () => {
+    const flat: Seen3[] = Array.from({ length: 41 }, (_, i) => [-450 + 22.5 * i, 0, 0, i < 2 ? 60 : 1]);
+    const panels = [{ x: 0, y: 0, w: 120, h: H }, { x: 700, y: 0, w: 300, h: H }];
+    const inside = (pts: { x: number }[]) => pts.filter((p) => p.x < 120 || p.x > 700).length;
+    const got = roomFit(flat, view, panels);
+    expect(inside(drawn(flat, got ?? { range: view.range, a: 0, b: 0 }))).toBeLessThanOrEqual(inside(drawn(flat, { range: view.range, a: 0, b: 0 })));
+  });
+  it("moves the chip to the corner that covers least, the picture as it was", () => {
+    const chips = chipPlaces(W, H, { w: 200, h: 100 }, [], false);
+    const low: Seen3[] = Array.from({ length: 21 }, (_, i) => [200 + 15 * i, -270, 0]);      // along the bottom right
+    expect(chips[0]).toEqual({ x: 792, y: 471, w: 200, h: 100 });
+    expect(roomFit(low, view, [], chips)).toEqual({ range: view.range, a: 0, b: 0, chip: 1 });
+    expect(roomFit(line.slice(15, 25), view, [], chips)).toBeNull();
   });
 });
 
@@ -51,5 +67,10 @@ describe("M5: labels keep off each other and off the window's edge", () => {
     const only = { ...at(200, 100, 0, -1), places: [[10, -10]] as [number, number][] };
     expect(placeLabels([only], near, 2, frame)).toEqual([-1]);
     expect(placeLabels([{ ...only, was: 0 }], near, 2, frame)).toEqual([0]);
+  });
+  it("takes a place off the track, on it only where there is no other", () => {
+    const l = { ...at(200, 100, 0, 0), over: [true, false, true] };
+    expect(placeLabels([l], [], 2, frame)).toEqual([1]);
+    expect(placeLabels([l], [{ x: 100, y: 80, w: 50, h: 40 }], 2, frame)).toEqual([0]);
   });
 });

@@ -4,6 +4,7 @@
  *  priority order takes the first place that touches nothing kept before it nor an obstacle (an object's marker),
  *  or is hidden. Returns per label the index of its place, or -1. With a `frame` no place reaches outside it. Pure. */
 export interface PlacedLabel { x: number; y: number; w: number; h: number; prio: number; places: [number, number][];
+  /** M5: which places lie on a drawn track: taken only when no other is free */ over?: boolean[];
   /** M5: the place it had last (-1: hidden) - it keeps it while it is free, and comes back only with room to spare */ was?: number }
 export function placeLabels(labels: PlacedLabel[], obstacles: { x: number; y: number; w: number; h: number }[] = [], gap = 2, frame?: { w: number; h: number }): number[] {
   const order = labels.map((_, i) => i).sort((a, b) => labels[a].prio - labels[b].prio || a - b);
@@ -17,6 +18,7 @@ export function placeLabels(labels: PlacedLabel[], obstacles: { x: number; y: nu
     if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) continue;
     const tries = l.places.map((_, k) => k);
     if (l.was !== undefined && l.was > 0) tries.unshift(...tries.splice(l.was, 1));
+    if (l.over) tries.sort((a, b) => Number(l.over![a]) - Number(l.over![b]));      // (a stable sort: the order holds within each)
     for (const k of tries) {
       const [dx, dy] = l.places[k];
       const b = { x: l.x + dx, y: l.y + dy, w: l.w, h: l.h };

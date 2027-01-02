@@ -1,5 +1,6 @@
-"""M5: the whole track is seen between the panels over the 3D map, and what is written on it keeps off each other, off the panels and off the
-window's edge - at every size, in both languages; a view a person touched is left as it is.
+"""M5: the track between the panels over the 3D map, and what is written on it off each other, off the panels and off the window's edge.
+Where there is room (1440x900, 1100x700) no place of a track is under a panel. Where there is none (900x600: a map 130-210 px high) the track
+keeps 80 % of the size it has with no panels, and no more of it is covered than before. A view a person touched is left as it is.
 
     python -m pytest tests/e2e/test_map_room.py -q
 """
@@ -13,17 +14,21 @@ from test_features import camera_rests, env, frames, open_files, pg, until  # no
 from test_open_drawn import _drawn  # noqa: E402
 
 EXAMPLES = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
+# the share of the tracks' places under a panel or off the map at 900x600 before M5 (56b9ed7c4; en, he), measured as here
+BEFORE = {"gnc_end_to_end/mission_run.csv": (0.0, 0.0), "bridge_inspection/field_test.csv": (0.152, 0.019), "ardupilot_lanes.csv": (0.218, 0.180),
+          "report_demo/mission_gust.csv": (0.0, 0.0), "gps_nmea/city_drive.nmea": (0.095, 0.0)}
 PANELS = """const { widget: w, Cesium: C } = window.__svGlobe, me = w.canvas.getBoundingClientRect();
   const panels = [...document.querySelectorAll('.map-bar, .map-dock > *, .g3-mini, .ground-note, .map-layers-btn')].map((e) => e.getBoundingClientRect()).filter((r) => r.width)
     .map((r) => ({ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height }));
   const cross = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;"""
-# the places of the drawn tracks that are under a panel or outside the map (the curtain is taken off: its foot is no track)
-UNDER = "(() => {" + PANELS + """ let n = 0, bad = 0;
+# the places of the drawn tracks: how many are under a panel or outside the map, and how large they are drawn (the curtain is taken off: its foot is no track)
+TRACK = "(() => {" + PANELS + """ let n = 0, bad = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let i = 0; i < w.scene.primitives.length; i++) { const c = w.scene.primitives.get(i); if (!(c instanceof C.PolylineCollection)) continue;
     for (let k = 0; k < c.length; k++) { const l = c.get(k); if (!l.show || l.positions.length < 3) continue;
       for (const p of l.positions) { const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, p); if (!s) continue; n++;
+        x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
         if (s.x < 0 || s.y < 0 || s.x > me.width || s.y > me.height || panels.some((r) => cross({ x: s.x - 1, y: s.y - 1, w: 2, h: 2 }, r))) bad++; } } }
-  return n > 100 ? bad : -1; })()"""
+  return { n, bad, w: x1 - x0, h: y1 - y0 }; })()"""
 # the words with a ground of their own (how it ended, the tags, the heights) and the names: on each other, on a panel, over the edge
 WORDS = "(() => {" + PANELS + """ const pen = document.createElement('canvas').getContext('2d'), said = [], bad = [];
   for (let i = 0; i < w.scene.primitives.length; i++) { const c = w.scene.primitives.get(i); if (!(c instanceof C.LabelCollection) || !c.show) continue;
@@ -36,6 +41,7 @@ WORDS = "(() => {" + PANELS + """ const pen = document.createElement('canvas').g
     if (panels.some((r) => cross(a, r))) bad.push([a.t, 'panel']); said.slice(i + 1).forEach((b) => { if (cross(a, b)) bad.push([a.t, b.t]); }); });
   return { n: said.length, bad }; })()"""
 CAMERA = "(() => { const c = window.__svGlobe.widget.camera; return [c.positionWC.x, c.positionWC.y, c.positionWC.z, c.heading, c.pitch].map((v) => Math.round(v * 100) / 100); })()"
+HIDE = ".map-bar, .map-dock > *, .g3-mini, .g3-cam-hint, .g3-measure, .g3-own, .ground-note, .map-layers-btn, .globe3d-credits { display: none !important }"
 
 
 def _first_look(pg, path):
@@ -43,31 +49,55 @@ def _first_look(pg, path):
     shutil.copy(os.path.join(EXAMPLES, path), os.path.join(pg.env["data"], name))
     _drawn(pg, "short")
     open_files(pg, name, clear=False)
-    pg.wait_for_function("window.__svGlobe?.widget.scene.globe.tilesLoaded && document.querySelector('.ground-note .strong')", timeout=150000)
+    pg.wait_for_function("window.__svGlobe?.widget.scene.globe.tilesLoaded && document.querySelector('.ground-note')", timeout=150000)
     pg.evaluate("window.__sv.state().commit((ws) => { for (const p of ws.tabs.find((t) => t.id === ws.activeTab).plots) p.curtain = false; return ws; })")
 
 
-def _clear(pg, what):
+def _look(pg, lang, size):
+    pg.evaluate("(l) => window.__sv.setState({ lang: l })", lang)
+    pg.set_viewport_size({"width": size[0], "height": size[1]})
+    frames(pg, 4)
     camera_rests(pg)
-    until(pg, f"{UNDER} === 0", timeout=40000)
+
+
+def _words_apart(pg):
     until(pg, f"(() => {{ const got = {WORDS}; return got.n > 0 && !got.bad.length; }})()", timeout=20000)
-    assert not pg.evaluate(WORDS)["bad"], what
 
 
-@pytest.mark.parametrize("path", ["bridge_inspection/field_test.csv", "ardupilot_lanes.csv"])
-def test_the_first_look_has_the_whole_track_between_the_panels(pg, path):
+def _free_size(pg):
+    """how large the track is drawn by a fit with no panel in its way"""
+    style = pg.add_style_tag(content=HIDE)
+    pg.locator(".globe3d").focus()
+    pg.keyboard.press("0")
+    frames(pg, 4)
+    camera_rests(pg)
+    free = pg.evaluate(TRACK)
+    style.evaluate("(e) => e.remove()")
+    pg.keyboard.press("0")
+    frames(pg, 4)
+    camera_rests(pg)
+    return free
+
+
+@pytest.mark.parametrize("path", list(BEFORE))
+def test_the_first_look_has_the_track_between_the_panels(pg, path):
     _first_look(pg, path)
-    for lang in ("en", "he"):
-        pg.evaluate("(l) => window.__sv.setState({ lang: l })", lang)
-        for size in ((1440, 900), (1100, 700), (900, 600)):
-            pg.set_viewport_size({"width": size[0], "height": size[1]})
-            frames(pg)
-            _clear(pg, f"{lang} {size}")
+    for i, lang in enumerate(("en", "he")):
+        for size in ((1440, 900), (1100, 700)):
+            _look(pg, lang, size)
+            until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && !t.bad; }})()", timeout=40000)
+            _words_apart(pg)
+        _look(pg, lang, (900, 600))
+        until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && t.bad <= {BEFORE[path][i] + 0.005} * t.n; }})()", timeout=40000)
+        _words_apart(pg)
+        got, free = pg.evaluate(TRACK), _free_size(pg)
+        assert got["w"] >= 0.78 * free["w"] and got["h"] >= 0.78 * free["h"], (lang, got, free)      # (80 %, less the thinned places the fit reads)
+        print("SHARE", path, lang, round(got["bad"] / got["n"], 3), "SIZE", round(got["w"] / free["w"], 2), round(got["h"] / free["h"], 2))
 
 
 def test_a_view_that_was_touched_stays_until_fit(pg):
     _first_look(pg, "ardupilot_lanes.csv")
-    _clear(pg, "first")
+    camera_rests(pg)
     pg.locator(".globe3d-host").click(position={"x": 30, "y": 150})        # a person's press: the view is theirs from here
     camera_rests(pg)
     was = pg.evaluate(CAMERA)
@@ -76,4 +106,4 @@ def test_a_view_that_was_touched_stays_until_fit(pg):
     camera_rests(pg)
     assert pg.evaluate(CAMERA) == was
     pg.keyboard.press("0")                                                   # Fit: again between the panels there are now
-    _clear(pg, "fit")
+    until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && !t.bad; }})()", timeout=40000)

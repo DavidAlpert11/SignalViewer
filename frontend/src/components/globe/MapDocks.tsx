@@ -16,12 +16,12 @@ import { ComesDownBox } from "./ComesDownBox";
 import { DataBox, PointerBox } from "./MapBoxes";
 import PlainNote from "./PlainNote";
 import type { usePointer } from "./pointer";
-import type { GlobeView } from "./view";
+import type { ChipAt, GlobeView } from "./view";
 
 interface Props { view: GlobeView; small: boolean; readout: Readout | null; colors: Record<string, TrackColors>; kindOf: (o: MapObject) => string; arrived: boolean; onAbove: (down: boolean, flat: boolean) => void;
-  /** a square of the plain ground (m); 0: a real one */ gridStep: number; pointer: ReturnType<typeof usePointer>; dispState: Parameters<typeof FlightDisplay>[0]["s"] | null; down: Shown[]; places: number }
+  /** a square of the plain ground (m); 0: a real one */ gridStep: number; chipAt: ChipAt | null; pointer: ReturnType<typeof usePointer>; dispState: Parameters<typeof FlightDisplay>[0]["s"] | null; down: Shown[]; places: number }
 
-export default function MapDocks({ view, small, readout, colors, kindOf, arrived, onAbove, gridStep, pointer: { mouseAt, groundSeen }, dispState, down, places }: Props) {
+export default function MapDocks({ view, small, readout, colors, kindOf, arrived, onAbove, gridStep, chipAt, pointer: { mouseAt, groundSeen }, dispState, down, places }: Props) {
   const t = useT(), lang = useApp((s) => s.lang), { cz, widgetRef, plot, objects, allObjs, tracks, clean } = view, plain = plot.ground === "grid";
   const [dockOpen, setDockOpen] = useState<string | null>(null);   // R48-E1: the one card open on a small pane
   const card = { small, openId: dockOpen, setOpenId: setDockOpen };
@@ -34,6 +34,9 @@ export default function MapDocks({ view, small, readout, colors, kindOf, arrived
   // the two side by side in the relation box: the reference's own box would say the same again
   const sideBySide = !!pairNow && !plot.relPlace && !plot.relHidden && !plot.relFolded && plot.relView !== "list"
     && !readout!.rel.some((r) => r.name !== secondaryName);              // (a third object has its line there)
+  const relation = !clean && (allObjs.length > 1 || (allObjs.length > 0 && places > 0)) && <DockCard id="rel" label={pairNow && pairRange !== undefined ? <>{pairNow.p.name} · <bdi dir="ltr">{fmtDistance(pairRange, lang)}</bdi> · {pairNow.s.name}</> : t("relPanel")} {...card}>
+    <RelationPanel plot={plot} objects={allObjs} tracks={tracks} now={pairNow} /></DockCard>;
+  const away = small && !!chipAt && !!relation;
   return <>
     <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
       {!clean && objects.some((o) => colors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} {...card}><TrackKeys objects={objects} colors={colors} /></DockCard>}
@@ -46,8 +49,9 @@ export default function MapDocks({ view, small, readout, colors, kindOf, arrived
       {plain && gridStep > 0 && !clean && <PlainNote plot={plot} step={gridStep} />}
       {mouseAt && !clean && !plain && <PointerBox mouseAt={mouseAt} groundSeen={groundSeen} />}
       {dispState && !clean && <DockCard id="fd" label={t("g3Display")} {...card}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
-      {!clean && (allObjs.length > 1 || (allObjs.length > 0 && places > 0)) && <DockCard id="rel" label={pairNow && pairRange !== undefined ? <>{pairNow.p.name} · <bdi dir="ltr">{fmtDistance(pairRange, lang)}</bdi> · {pairNow.s.name}</> : t("relPanel")} {...card}>
-        <RelationPanel plot={plot} objects={allObjs} tracks={tracks} now={pairNow} /></DockCard>}
+      {!away && relation}
     </div>
+    {/* moved out of the track's way (the fit): a dock of its own, by the map's edges, so that what is opened grows away from them */}
+    {away && <div className="map-dock map-dock-away small" style={{ top: "auto", bottom: "auto", ...chipAt }}>{relation}</div>}
   </>;
 }
