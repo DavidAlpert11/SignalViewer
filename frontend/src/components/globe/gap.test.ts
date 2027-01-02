@@ -4,7 +4,7 @@ import type { TrackGap } from "../../api.gen";
 import { translate, type Lang, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { rowsOf } from "../../sky";
-import { gapHolds, gapLine, gapText } from "./gap";
+import { gapHolds, gapLine, gapText, gapWait } from "./gap";
 import { rowsIn } from "./lost";
 import { notesAt, type Note } from "./notes";
 
@@ -23,8 +23,12 @@ describe("the gap in words", () => {
   test("nothing for no gap", () => expect(say([], "en")).toBe(""));
 });
 
-test("an answer of other tracks or another pair is not said; while a recording comes in, the last one is", () => {
-  expect([gapHolds("1 x", "1 x", false), gapHolds("1 x", "2 x", false), gapHolds("1 x", "1 y", false), gapHolds("1 x", "2 x", true), gapHolds("1 x", "1 y", true), gapHolds("", "1 x", true)]).toEqual([true, false, false, true, false, false]);
+test("an answer to the same question stays until the new one is here, one to another question does not", () => {
+  expect([gapHolds("1 x", "1 x"), gapHolds("1 x", "2 x"), gapHolds("1 x", "1 y"), gapHolds("", "1 x")]).toEqual([true, true, false, false]);
+});
+
+test("while a recording comes in it is asked each few seconds, also while it goes on; never for more than a third of the time", () => {
+  expect([gapWait(false, 10, 900), gapWait(true, Infinity, 0), gapWait(true, 1000, 20), gapWait(true, 2999, 20), gapWait(true, 3500, 20), gapWait(true, 3500, 4000)]).toEqual([0, 0, 2000, 1, 0, 8500]);
 });
 
 test("the row: brief words first, then the last notes go behind the press; the gap and an illustrated ground never", () => {

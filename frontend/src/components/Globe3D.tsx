@@ -219,7 +219,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
   const low = underSaid(objects, heights.under, t, lang), apart = clean ? [] : gapLine(gaps.gaps, objects, t, lang);      // (a picture for others has no distances)
   const toGap = ({ g }: (typeof apart)[number]) => {
-    const at = g.height && g.height.all === null ? g.height.t : g.t, o = objects.find((x) => x.id === g.id), tr = tracks[g.id], i = tr ? Math.max(0, tr.t.findIndex((x) => x >= at)) : 0;
+    const at = g.go, o = objects.find((x) => x.id === g.id), tr = tracks[g.id], i = tr ? Math.max(0, tr.t.findIndex((x) => x >= at)) : 0;
     goToFinding(at, null);
     flyTo({ lat: g.lat, lon: g.lon, alt: o && tr ? heightAt(o, tr, i) : undefined, range: Math.max(150, Math.min(3000, 8 * Math.max(g.d, Math.abs(g.height?.max ?? 0)))), pitch: -50 });
   };
@@ -278,7 +278,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {cz && objects.length > 0 && !measuring && !detached && !clean && <CameraHint centred={!!plot.followObject} above={above} />}
       {measuring && <MeasureBox points={measurePts.length} measured={measured} measureCoarse={measureCoarse} />}
       {detached && ownExt && <OwnTimeBar plot={plot} own={own} ownExt={ownExt} />}
-      <MapNotes notes={notes} />
+      <MapNotes notes={notes} told={{ text: gapText(apart), of: `${lang} ${apart.map((x) => `${x.g.id} ${x.g.of}`).join(" ")}` }} />
       {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <RingTipBox ringTip={ringTip} />}
       {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}

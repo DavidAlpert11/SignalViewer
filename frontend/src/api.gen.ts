@@ -353,6 +353,8 @@ export interface GapRequest {
   compared?: string | null;
   /** a plain ground a person made: a few metres apart is two objects */
   paper?: boolean;
+  /** the thresholds set in Settings (navErr: a person's own limit), as /api/chain is asked with them */
+  limits?: Record<string, number> | null;
 }
 
 export interface GapsAnswer {
@@ -849,6 +851,10 @@ export interface TrackGap {
   scatter: number | null;
   /** farther out, in a sample or two alone */
   far: WildPlace[];
+  /** whose of those come again and again: said before the gap */
+  often: string | null;
+  /** the moment of what is said first */
+  go: number;
   shift: ClockShift | null;
   /** 0 - 1, how much of its time the two share; null: nearly all */
   shared: number | null;

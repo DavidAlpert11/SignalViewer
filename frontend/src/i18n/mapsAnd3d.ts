@@ -102,7 +102,7 @@ export const en = {
   // M4: the largest gap between navigation and truth (backend/app/gap_seen.py has the same words for the report; tests/gap_words.json)
   gapLargest: "Largest gap: {x}", gapSaid: "{name} {d} from {ref}, at {t}", gapSideways: "{name} {d} sideways from {ref}, at {t}", gapHeight: "{name} {d} {way} {ref}, at {t} (sideways {side})", gapAll: "{name} {d} {way} {ref} all along; the largest gap sideways {side}, at {t}",
   gapOdd: "{name} {d} sideways from the other solutions, at {t}", gapHigher: "higher than", gapLower: "lower than", gapMore: "{n} more", gapSecond: "{name} {d}",
-  gapWild: "one sample of {of} stands alone, {d} off, at {t}", gapWildN: "{n} samples of {of} stand alone, up to {d} off, at {t}", gapLate: "{d} if its clock is {s} s late", gapEarly: "{d} if its clock is {s} s early",
+  gapBetween: "between them {x}", gapWild: "one sample of {of} stands alone, {d} off, at {t}", gapWildN: "{n} samples of {of} stand alone, up to {d} off, at {t}", gapLate: "{d} if its clock is {s} s late", gapEarly: "{d} if its clock is {s} s early",
   gapShared: "in the {p} % of its time the two share", gapSparse: "where {ref} has samples close enough: {p} % of the time", gapScatter: "±{d} of it is {ref} itself", gapLag: "its delay of {s} s taken out",
   gapHint: "How far apart the two are is not a fault by itself: it depends on the flight. Press: to that place and that time", noGnss: "no GNSS, {s} s",
   notesMore: "{n} more notes about this map", drawnShort: "Illustrated ground, not real",

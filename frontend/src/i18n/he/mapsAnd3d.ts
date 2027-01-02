@@ -101,7 +101,7 @@ export const he: typeof en = {
   hOver_msl: "מעל פני הים", hOver_home: "מעל נקודת ההתחלה", hOver_agl: "מעל הקרקע", hOverPlain: "מעל רמה 0",
   gapLargest: "הפער הגדול ביותר: {x}", gapSaid: "{name} {d} מ־{ref}, ב{t}", gapSideways: "{name} {d} הצידה מ־{ref}, ב{t}", gapHeight: "{name} {d} {way}{ref}, ב{t} (הצידה {side})", gapAll: "{name} {d} {way}{ref} לאורך כל הדרך; הפער הגדול ביותר הצידה {side}, ב{t}",
   gapOdd: "{name} {d} הצידה משאר הפתרונות, ב{t}", gapHigher: "מעל ", gapLower: "מתחת ל־", gapMore: "ועוד {n}", gapSecond: "{name} {d}",
-  gapWild: "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", gapWildN: "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}", gapLate: "{d} אם השעון שלו מאחר ב־{s} שנ׳", gapEarly: "{d} אם השעון שלו מקדים ב־{s} שנ׳",
+  gapBetween: "ביניהן {x}", gapWild: "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", gapWildN: "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}", gapLate: "{d} אם השעון שלו מאחר ב־{s} שנ׳", gapEarly: "{d} אם השעון שלו מקדים ב־{s} שנ׳",
   gapShared: "ב־{p}% מהזמן שלו שבו יש את שניהם", gapSparse: "היכן שהדגימות של {ref} צפופות מספיק: {p}% מהזמן", gapScatter: "±{d} מזה הם של {ref} עצמו", gapLag: "אחרי הורדת האיחור שלו, {s} שנ׳",
   gapHint: "מרחק בין השניים אינו תקלה כשלעצמו: הוא תלוי בטיסה. לחיצה: אל המקום והזמן האלה", noGnss: "בלי GNSS, {s} שנ׳",
   notesMore: "עוד {n} הערות על המפה הזאת", drawnShort: "קרקע מאוירת, לא אמיתית",
