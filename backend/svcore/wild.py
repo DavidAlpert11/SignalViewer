@@ -29,7 +29,10 @@ def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float
 BLOCK = 1 << 16              # samples worked on together: in the processor's own memory, and nothing of a million of them is copied
 
 
-def _off(t: np.ndarray, cols: Sequence[np.ndarray], a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
+Rows = Union[np.ndarray, slice]
+
+
+def _off(t: np.ndarray, cols: Sequence[np.ndarray], a: Rows, i: Rows, b: Rows) -> np.ndarray:
     """How far each sample i is from the line through its a and b."""
     f = (t[i] - t[a]) / np.where(t[b] != t[a], t[b] - t[a], 1.0)
     return np.sqrt(sum((y[i] - (y[a] + (y[b] - y[a]) * f)) ** 2 for y in cols))
@@ -40,8 +43,8 @@ def _from_neighbours(t: np.ndarray, cols: Sequence[np.ndarray]) -> np.ndarray:
     out = np.zeros(len(t))
     for s in range(1, len(t) - 1, BLOCK):
         e = min(s + BLOCK, len(t) - 1)
-        i = np.s_[s:e]
-        out[i] = _off(t, cols, np.s_[s - 1:e - 1], i, np.s_[s + 1:e + 1])                                # type: ignore[arg-type]
+        before, i, after = (slice(s + k, e + k) for k in (-1, 0, 1))
+        out[i] = _off(t, cols, before, i, after)
     return out
 
 
