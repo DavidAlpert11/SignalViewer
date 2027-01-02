@@ -32,6 +32,7 @@
 - **Fixed:** after *Disconnect*, a live link could go on being shown as recording.
 - **Fixed:** *Choose this folder*, pressed while the folder was still being listed, took the one before it.
 - **Fixed:** the app could stop while starting when another program took its port at that very moment. It now holds the port from the start.
+- **Fixed:** Esc in Ctrl+K or in Help no longer closes what stands under it too.
 - **Fixed:** the first 3D map of the day stayed in the computer's memory after it was closed.
 - **Fixed:** changing the language while a map with waypoints was on the screen took the map away, with an error in its place.
 - **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.
