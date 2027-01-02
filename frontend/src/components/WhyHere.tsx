@@ -159,9 +159,12 @@ function Another({ a, b, ask }: { a: number; b: number; ask: (a: number, b: numb
   const now = useRef({ a, b });                                // (a field gives its value as it is left: at the press itself)
   const [at, setAt] = useState({ a, b });
   const [same, setSame] = useState(false);
+  const stood = useRef("");
   const put = (q: Partial<{ a: number; b: number }>) => { now.current = { ...now.current, ...q }; setAt(now.current); setSame(false); };
   return <form className="wh-another" onSubmit={(e) => { e.preventDefault(); const { a: x, b: y } = now.current; if (x === y) setSame(true); else ask(Math.min(x, y), Math.max(x, y)); }}
-    onKeyDown={(e) => { if (e.key === "Escape" && e.target instanceof HTMLInputElement) { e.stopPropagation(); e.target.blur(); } }}>
+    // Esc in a field gives back what stood in it; only then does it leave the picture
+    onFocus={(e) => { if (e.target instanceof HTMLInputElement) stood.current = e.target.value; }}
+    onKeyDown={(e) => { if (e.key === "Escape" && e.target instanceof HTMLInputElement && e.target.value !== stood.current) e.stopPropagation(); }}>
     <span>{t("spAnother")}</span>
     <label>{t("spFrom")} <MomentInput label={t("spFrom")} value={at.a} onCommit={(v) => { if (v !== null) put({ a: v }); }} /></label>
     <label>{t("spTo")} <MomentInput label={t("spTo")} value={at.b} onCommit={(v) => { if (v !== null) put({ b: v }); }} /></label>

@@ -47,7 +47,7 @@ export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: S
     const range = d && rangeOf(d, a, b);
     return <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       {r.jump ? band(r.jump.lo, r.jump.hi, "sp-asked") : band(r.stretch[0], r.stretch[1], "sp-stretch")}
-      {row?.of && band(row.change.lo, row.change.hi, "sp-band")}
+      {row?.of && band(row.change.lo, row.change.hi, row.change.lo === row.change.hi ? "sp-band at" : "sp-band")}
       {d && d.behind.map((p, k) => <path key={k} className="sp-behind" d={pathOf(p, a, b, range!, held)} />)}
       {d && <path className="sp-own" d={pathOf(d.own, a, b, range!, held)} />}
     </svg>;

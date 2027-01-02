@@ -34,6 +34,8 @@
 .sp-asked { fill: color-mix(in srgb, var(--ink-strong) 9%, transparent); stroke: var(--ink-strong); stroke-width: 1; stroke-dasharray: 2 3; }
 .sp-stretch { fill: color-mix(in srgb, var(--ink-strong) 6%, transparent); }
 .sp-band { fill: color-mix(in srgb, var(--amber) 17%, transparent); stroke: color-mix(in srgb, var(--amber) 65%, transparent); stroke-width: 1; }
+/* (written at its own moment: no width, and the whole of it is its line) */
+.sp-band.at { stroke: var(--amber); stroke-width: 3; }
 .sp-axis { min-height: 22px; border-top: 1px solid var(--line); }
 .sp-ticks { position: relative; overflow: hidden; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sp-ticks span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
@@ -44,6 +46,7 @@
 .sp-k-asked { background: color-mix(in srgb, var(--ink-strong) 9%, transparent); border: 1px dashed var(--ink-strong); }
 .sp-key .sp-k-behind { height: 0; border-top: 1px dashed var(--muted); opacity: 1; }
 .wh-another { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-s); }
+.wh-another label { display: inline-flex; align-items: center; gap: var(--sp-1); margin: 0; }
 .wh-another input { width: 11ch; min-height: 26px; }
 .why .wh-rest { display: flex; flex-direction: column; gap: var(--sp-1_5); } .why .wh-rest p { margin: 0; }
 .why .wh-top > h3, .why .wh-group h3, .why .wh-made h3 { margin: var(--sp-1) 0; }
