@@ -8,13 +8,15 @@ The rule:
   3. the rest.
 Within each: the larger against its own scatter first (no scatter at all: the largest), then the nearer in time. Names are never looked at for the order.
 
+An event or a command that surely moved before the jump and again, by more, in what may be its moment stands by the earlier move (`_before`): that it was before is known.
+
 An event is *worth a look* only with one jump to judge by (and then it is said that it may be chance). With more jumps and no more than chance it is
 told as a fact with its counts - with how many of them it changed, before how many more; with a cycle that repeats by itself, that it cannot be told
 whether it says anything.
 
 Where whether anything moved before the jump cannot be told (`untold`), the lines are the nearest of those that could not be ordered: the events and commands
-first, then the same order as above (the signal itself, written twice, before what is not known to be in its moment: it says nothing of what moved before); one that may be the asked signal itself, smoothed, after all the others. None of them is said to be before another or before
-the jump. One in another file is not among them: how far off it was is not known.
+first, then the same order as above; one that may be the asked signal itself, smoothed, after all the others. None of them is said to be before another or before
+the jump. The asked signal itself, written twice, comes last of all, here as above: it says nothing of what moved it. One in another file is not among them: how far off it was is not known.
 
 Only entries written only when they change, of one record (the same file, the same name up to its last dot), one unit and one kind, in the very same
 moment, are one thing said twice and stand as one line; sampled signals stand each alone. Entries of the asked signal's own record (written with its
@@ -47,14 +49,20 @@ def _tier(x: Dict[str, Any]) -> int:
     return 2 if x["change"]["kind"] == "state" or x["written"] or x["change"]["kind"] == "step" and x["scatter"] is None else 3
 
 
+def _before(x: Dict[str, Any]) -> Optional[float]:
+    """Seconds before the jump at which it surely moved, of one whose larger move cannot be ordered; None: it did not."""
+    at = [-a["rel"] for a in x["also"] if a["group"] == "before"] if x["group"] == "cannotTell" and x["why"] != "clock" else []
+    return min(at) if at else None
+
+
 def _strength(x: Dict[str, Any]) -> tuple:
     tier = _tier(x)
     size = float("inf") if x["scatter"] is None else x["scatter"]
-    return tier, GROUPS.index(x["group"]) if tier == 1 else 0, tier == 2 and x["change"]["kind"] != "state", -size, abs(x["rel"])
+    return bool(x.get("itself")), tier, GROUPS.index(x["group"]) if tier == 1 else 0, tier == 2 and x["change"]["kind"] != "state", -size, abs(x["rel"])
 
 
 def _untold(x: Dict[str, Any]) -> tuple:
-    return x["why"] == "smoothed", _tier(x), not x.get("itself"), *_strength(x)
+    return bool(x.get("itself")), x["why"] == "smoothed", *_strength(x)
 
 
 def _counts(c: Dict[str, Any]) -> Dict[str, int]:
@@ -67,7 +75,7 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
     """The key of the first sentence."""
     first = heads[0] if heads else None
     if first and first["tier"] == 1:
-        return {"before": "more", "with": "moreWith", "cannotTell": "moreUntold", "after": "moreAfter"}[first["group"]]
+        return {"before": "moreSeen" if first["count"].get("close") else "more", "with": "moreWith", "cannotTell": "moreUntold", "after": "moreAfter"}[first["group"]]
     if first and first["tier"] == 2:
         c, how = first["count"], "with" if first["group"] == "with" else "before"
         if c["n"] < 2:
@@ -86,7 +94,7 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
         return "untold"
     if any(answer[g] for g in GROUPS):
         return "chance"
-    return "alone" if answer["busy"] or answer["madeFrom"] else "nothing"
+    return "alone" if answer["busy"] or answer["madeFrom"] else "moving" if answer.get("moving") else "nothing"
 
 
 def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
@@ -99,7 +107,7 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
 
     def own(x: Dict[str, Any]) -> bool:
         return mine is not None and _record(x["id"]) == mine and jump["lo"] == jump["hi"] == x["change"]["lo"] == x["change"]["hi"]
-    ranked = sorted((x for x in everyone if not own(x) and (x["count"]["more"] or x["group"] in ("before", "with"))), key=_strength)
+    ranked = sorted((x for x in everyone if not own(x) and (x["count"]["more"] or x["group"] in ("before", "with") or _tier(x) == 2 and _before(x) is not None)), key=_strength)
     untold = [x for x in answer["cannotTell"] if not own(x) and x["why"] != "clock"]
     near = bool(untold) and all(x.get("itself") and not x["count"]["more"] for x in ranked)      # nothing else surely before it or with it: the nearest of what cannot be ordered
     if near:
@@ -118,4 +126,4 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
     if near or not heads or heads[0]["tier"] == 3:
         return {"said": said, "name": None, "s": None, "k": None, "n": None, "same": None, "extra": None, "none": None}
     first = heads[0]
-    return {"said": said, "name": first["name"], "s": abs(first["rel"]), "k": first["count"]["k"], "n": first["count"]["n"], **_counts(first["count"])}
+    return {"said": said, "name": first["name"], "s": abs(first["rel"]) if _before(first) is None or first["tier"] == 1 else _before(first), "k": first["count"]["k"], "n": first["count"]["n"], **_counts(first["count"])}

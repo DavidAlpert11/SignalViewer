@@ -224,3 +224,92 @@ The older lines: at most 0.90 % (a smoothed copy), then 0.75 % (bursts of 20 cha
 
 **Known and left.** A signal written twice and rounded after it was scaled can have another band, for its last digit looks finer than it is: it stays *cannot be told* (the 18 of 2,000).
 A candidate of another file is never among the three; where there is nothing else the sentence stands alone, and the fold counts it.
+
+# The fourth mend: an order needs more than two samples of the slower between the bands (Tal, 2027-01-02)
+
+Written and committed before the engine was changed. **Why:** the second trial (`spread_trial2.md`): of 42 questions in which an order was given 8 - 9 were false (limit 1 in 10), the same seven for both judges, and each of the seven rests on two samples or less of the slower signal.
+No world of row 16 shows it: theirs are recorded at one rate, or leave by steps. The questions of that trial are spent: that the seven go shows that the rule does what it says, not that it is right.
+
+**The rules**
+1. *Before* / *after* only where more than two samples of the slower of the two lie between the two bands. One sample is enough where both are steps from one sample to the next. A signal written only when it changes has no sample of its own: then the other's; two of them keep their own times. Else *with* (as the widths say today) or *cannot be told*, and a reason of its own: too near.
+2. What is counted over the jumps stays what it was: first seen, by one sample or more. But then the words say *seen first at 3 of its 3*, never *before*.
+3. Two lines beside each other are said to be in an order only by the same rule (`together`).
+4. Pointed at a later part of a climb: the climb, from where it began (the rule that `in_stretch` has). The list looks back at least to the early edge of the jump's own band.
+5. *No other signal moved in this time* only where none did: one that moved by a tenth of its range or more in that time, with no beginning of a move found in it, is named, and is not counted among those that did not move.
+6. A command that was surely moved before, and moves again and larger in the jump's moment, keeps its line and its headline (by the earlier step: *changed 1 s before it*). Copies of the asked signal come last.
+
+**Known answers of the tests** (`backend/tests/test_why_samples.py`): bands at 2 and 250 Hz with 0.5, 1, 1.5, 2 and 2.1 slow samples between them (only the last is an order; with two steps from 1 on); a soft start beside a step at one moment and two samples apart (no order); two steps one apart (*with*) and two (*before*);
+an entry of an event log one sample before a step (*with*), two (*before*), and two before a soft start (no order); one that is first seen a sample or two before each of 3 jumps (no order, and still more often than chance).
+
+**A new world**, for none has it: *one moment, two rates*: two signals that set off at the same moment, each at its own rate (2 to 250 Hz) and in its own way (a step, a line, a square, a cube, S-shaped), no noise / 3 %. False: an order. Limit 1 %.
+
+**No limit is loosened.** Expected to miss: *found* of smooth starts (75 / 60 %) and *the true predecessor* (95 %: it is asked from one sample of each on). Steps 2 and 3 apart should hold.
+
+## Scored once: seeds from 9,800,000, the engine of 0e5d3cc5d, all 137 kinds of row 16 (the next unused seeds: from 9,900,000)
+
+Tuned on seeds from 8,900,000 to 8,930,000. The engine was not changed after the score. 300 answers a kind, 2,000 where one was false. Asked kind by kind and judged by `accuracy_why.row` itself.
+
+**Four lines miss, and they stay misses.** The first two are the new world, the other two were foreseen; no old limit was loosened.
+
+| | Result | Limit | Before the change |
+|---|---|---|---|
+| one moment, two rates, no noise | **1.50 % (30 of 2,000)** | 1 % | 11 % (33 of 300, tuning seeds) |
+| one moment, two rates, noise 3 % | **1.55 % (31 of 2,000)** | 1 % | 4 % (12 of 300, tuning seeds) |
+| found: smooth, half to a whole rise before, noise 3 % | **51.3 %** | 60 % | 58.7 % |
+| found: the true predecessor, each case | **88.1 % in the worst** (ramps, a louder one beside it, no noise), 94.2 % over all | 95 % | 99.0 % in the worst |
+
+*The true predecessor* is under 95 % in nine cases: ramps with a louder one 88.1 (no noise) and 88.3 (10 %), ramps alone 90.5, 90.5 and 91.7 (0, 5, 10 %), steps with a louder one 89.8 (10 %), noise with a heavy tail 93.4, and before 2 and 7 jumps 93.2 and 93.6. It is asked from one sample of each on, and the rule asks for more.
+In the seven false ones of the new world that were looked at (tuning seeds), the soft one (a cube, or under a coarse last digit) is seen so late that its band does not hold its beginning at all: that is the finder's, not the rule's.
+
+**What had missed and holds now:** one step of one loop 0.45 / 0.60 / 0.65 % (no noise / 1 / 3 %; 1.10 and 1.05 before), a growth with no clear start, noise 3 %: 0.70 % (1.10).
+
+The other worlds: all begin with the recording 0; one signal written twice 1.00 / 0 % (limit 2); it moves twice 1.15 / 0.45 % (2); a little before and far more in the moment 0 / 0.85 % (5); the command in a crowd 0; a step in a stretch 5 times louder 0.35 / 2.60 / 9.15 % (2 / 5 / 10.55); all others 0.
+Found: steps 2 and 3 samples apart 100 / 100 %; smooth, no noise 82.0 % (75); one sample before each of 3 / 7 jumps 99.7 / 100 %; more often than chance 96.7 % of 3 jumps (85), 99.6 % of 7 (99).
+The 102 older lines: false at most 0.60 % (bursts of 20 changes, 10 others). 60 signals of 1 M samples: 1.73 s (limit 2; the machine was shared).
+
+**What was lost**, 60 tuning seeds of each older line (from 8,910,000), both engines: of all that truly came before, *before* is said of 44.9 -> 39.2 %; *cannot be told* of all that is listed, 7.35 -> 12.97 %. **Both are over what the contract allowed of the first mend** (5 points in no line; 3 points over all).
+The most: one side at 1 - 4 Hz 67 -> 4, a state at 2 Hz 53 -> 0, a lag and its command 82 -> 35, 5 Hz and 0.05 s before 23 -> 0, a mode that changes with the cause 82 -> 62, bursts up to -19, ramps with no noise 92 -> 77, steps in 20 % noise 88 -> 72.
+
+## The second trial's questions, asked again (spent: this shows that the rule does what it says)
+- The seven false orders (66, 71, 73, 101, 117, 132, 151) are gone. Questions with a line before or after: 42 -> 32.
+- Right ones that lost every order: **42, 51, 72**. Right ones that lost a line and kept another: **2, 6** (Vibe_Z before Motor3), **41** (ATT.DesPitch), **49** (RATE.P).
+- *Whether anything moved before it cannot be told*: 60 -> 68 of 154.
+- 74 was the same rule of pointing: the pointer stood on a later part of a climb, which is no jump of its own. It is now the climb, from 47.0 - 47.1 s, and its size is that of the first part (800 of 4,000). 96 was the same too (a dash of 16 mm, then the slide of 54): now from 9.88 - 9.90 s.
+- 28: the shaft had been on its way since 6.5 s: *No other signal set off in this time; some were on their way already, or moved slowly*, and it is named. 36: the command stepped inside the jump's own band, and the list began after it: it is now shown.
+- Left: where something else is surely *with* the jump, a cause that is now *cannot be told* stands in the fold and not on a line (117: both commands; 132: the current).
+
+## The first trial's, and the recordings
+Of the 12 true steps the same 11 still step; 49+ does not, as before. `heavy_payload.csv`, 38 and 91 s: Wind, Vibe_Z and Motor3 before the roll, more often than chance (3 of 3). At 38 s Wind and Vibe_Z (1.6 samples between them) are no longer in order. Of the 231 askings kept from that trial three lost their only order: 30 (and 30+) and 132.
+Expected answers that changed in the tests: Vibe_Z beside Wind at 38 s, an entry one sample before a step (*with*), a ramp two samples after an entry and steps at two rates less than a slow sample apart (*cannot be told*).
+
+## The fifth mend: the sample time there, not the usual one (Tal, 2027-01-02; after Adi's reading, before the third trial)
+
+Written and committed before the engine was changed. *Two samples of the slower* was counted in the usual (median) sample time of the whole recording: a recorder that slows down before the jump, or writes in bursts, has another one there.
+**The rule:** the largest step that was really recorded at the band of the signal (touching it) or between the two bands. The exception of two steps the same: one such step. What is counted over the jumps stays as it was.
+**Two new worlds**, false: an order; limit **1 %** each: *one moment, one of them recorded 20 times slower from 20 s before it*, and *in bursts of 3 samples* (a pause of 15, 30 or 50 samples). Every other limit as it was.
+
+**What was done**
+- The engine asks the steps themselves (`jump_here.pause`, `order_of`), for two lines beside each other too. The exception of two steps does not hold over a pause: what looks like a step there may be any part of a climb.
+- Left after the first try, in bursts: each pause hides a part of a climb, and each part was told as a step of its own, a quarter of the climb late. Now the band reaches back over every pause before which the samples were off their level already (`jumps._over_pauses`).
+- What is told of a climb pointed at past its first part says so; the list of one pointed at on its way says *just before it began*; *more often than chance* of what was at some jumps only seen first says *seen first*; nothing is said of all the others where one could not be read.
+
+**A second scored run**: seeds from 9,900,000, the engine of 7e326020e, and only the kinds that this change can touch (the next unused seeds: from 10,000,000). On 40 tuning seeds of each of the 139 kinds the whole answers of both engines were compared: besides the two new worlds only *an uneven clock, holes* differs (32 of 40); it was asked too.
+
+| | Result | Limit | The engine of 0e5d3cc5d |
+|---|---|---|---|
+| recorded 20 times slower from 20 s before it | **2.25 % (45 of 2,000), a miss** | 1 % | 7.3 % (22 of 300, tuning seeds) |
+| recorded in bursts of 3 samples | **1.75 % (35 of 2,000), a miss** | 1 % | 11.7 % (35 of 300, tuning seeds) |
+| one moment, two rates, no noise / 3 % | **1.60 / 1.25 %, misses** | 1 % | 1.50 / 1.55 % |
+| found: smooth, half to a whole rise before, noise 3 % | **47.3 %, a miss** | 60 % | 51.3 % (no answer of it differs between the two: other dice) |
+| one step of one loop, no noise / 1 / 3 % | 0.40 / 0.55 / 0.60 % | 1 % | 0.45 / 0.60 / 0.65 % |
+| a growth with no clear start, no noise / 1 / 3 % | 0 / 0 / 0 | 1 % | 0 / 0 / 0.70 % |
+| found: steps 2 and 3 apart; smooth, no noise; one sample before each of 3 / 7 | 100, 99.7; 82.7; 99.7 / 100 % | 95; 75; 85 / 99 | 100, 100; 82.0; 99.7 / 100 |
+| an uneven clock, holes | 0 of 300 | 1 % | 0 |
+
+*The true predecessor* was not asked again: no answer of its kinds differed.
+
+**What is left is not the sample time.** In nearly all of the 30 false answers of the two new worlds that were read (of 1,800 on tuning seeds) the later one had risen by 3 % or less before its band begins, and in 20 of them it is the evenly recorded one: a soft start that lasts up to 8 s, told half a second and more late.
+With BOTH recorded evenly the same starts are put in a false order in **76 of 900 (8.4 %)** at 100 Hz: two samples are then 0.02 s. No world of the list has that (*two smooth starts* rise within 1 s, or 20 samples). This is the finder's band, not this rule, and it is the largest false order that is known.
+
+**Lost:** in *an uneven clock, holes* *before* is said of 29 and not 84 of 318 that truly came before (150 tuning seeds): with its clock uneven by a third and one sample in ten missing, the largest step there is two to three usual ones.
+The second trial's questions are answered as by 0e5d3cc5d (the seven false orders gone), the same 11 of 12 true steps step, and `heavy_payload.csv` has Wind, Vibe_Z and Motor3 before the roll, more often than chance, at 38 and 91 s.

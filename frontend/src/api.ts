@@ -208,25 +208,25 @@ export interface JumpChange { t: number; lo: number; hi: number; kind: "step" | 
   rise: number; why: "sample" | "gap" | "noise"; samples: number }
 export type JumpGroup = "before" | "with" | "after" | "cannotTell";
 /** One other signal: its change beside the jump, before how many of the signal's n jumps it moved, how often with none after. */
-export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
+export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed" | /** no more than two samples of the slower lie between them */ "near"; change: JumpChange;
   rel: number; relLo: number; relHi: number; times: number; together: string[]; /** with it, and first seen in the sample before */ earlier?: boolean; /** the signal asked about, written twice: as it is, turned over or in another scale */ itself?: boolean;
   /** its change beside its own noise (null: it has none); written only when it changes */ scatter: number | null; written: boolean;
   /** what to look at first (svcore/jump_short.py): the line it stands on (0: folded), whether that line is named by it, and by which rule (1: before and more than chance, 2: an event or a command, 3: by size). Where the first sentence is `untold` the lines are the nearest of cannotTell, in no order of time */
   line: number; lead: boolean; tier: 0 | 1 | 2 | 3;
   /** its other changes near the jump */ also: { t: number; rel: number; size: number; group: JumpGroup }[];
-  count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady";
+  count: { k: number; n: number; without: number; /** of these k: first seen, and by too little to be an order */ close?: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady";
     /** of a state or a value that is set: with how many of the n jumps it changed, before or with how many */ same?: number; either?: number } }
 export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { id: string; name: string }; stretch: [number, number];
-  looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean; /** pointed at on its way: it began so long before the stretch */ ago?: number | null } | null;
+  looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean; /** pointed at on its way: it began so long before the stretch */ ago?: number | null; /** and past the end of what is told: the first part of a climb that goes on to there */ goesOn?: boolean } | null;
   jump: (JumpChange & { noise: number; times: number | null; drift: { from: number; by: number } | null; cameBack: { t: number; lo: number; hi: number; level: number } | null }) | null;
   /** why there is no jump to ask about; at: when it moved; nearest: its nearest jump elsewhere */
   none: "none" | "wrap" | "slow" | "few" | "nodata" | "shakes" | null; at?: number; /** it shakes from `at` until then, so many times more than elsewhere */ until?: number; shakes?: number; nearest?: number | null;
-  busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; still: number; noData: string[]; looked_at: number;
+  busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; /** moved in this time, and did not set off in it */ moving?: { id: string; name: string }[]; still: number; noData: string[]; looked_at: number;
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null;
   /** the first sentence */ short: { said: JumpSaid; name: string | null; s: number | null; k: number | null; n: number | null; same: number | null; extra: number | null; none: number | null } | null }
-export type JumpSaid = "more" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "withManyMore" | "beforeSame" | "beforeSameMore" | "beforeMany" | "withSteady" | "beforeSteady"
-  | "chance" | "untold" | "nothing" | "alone";
+export type JumpSaid = "more" | "moreSeen" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "withManyMore" | "beforeSame" | "beforeSameMore" | "beforeMany" | "withSteady" | "beforeSteady"
+  | "chance" | "untold" | "nothing" | "moving" | "alone";
 export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: string; best: number }
 /** Q134: who leads whom - nodes in time order, an edge when B clearly follows A. */
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }
