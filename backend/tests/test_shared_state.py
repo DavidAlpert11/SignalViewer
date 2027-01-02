@@ -310,3 +310,29 @@ def test_a_file_closed_while_its_answer_is_worked_out_is_no_fault(tmp_path, monk
         assert client.get(f"/api/runs/{rid}/history").status_code == 500
     finally:
         store.remove(rid)
+
+
+def test_a_file_closed_while_it_is_asked_about_is_no_error_of_the_server(monkeypatch):
+    """A request was let in, its file was closed, and the work began: 500 (seen on GitHub, 2027-01-02, /quaternions). Forced: it is closed just before the work."""
+    import asyncio
+
+    import numpy as np
+
+    from app.main import _closed
+    from app.routes import objects
+    from app.store import store
+    from svcore.closed import FileClosed
+    from svcore.models import Run, Signal
+    t = np.arange(200.0)
+    run = Run(file_path="c", csv_display_name="c", time=t)
+    run.signals["q"] = Signal(name="q", data=t, time=t)
+    run.compute_metadata()
+    rid = store.add_pushed("c", run)[0].id
+
+    async def late(work, *a):
+        store.remove(rid)
+        return work(*a)
+    monkeypatch.setattr(objects, "heavy", late)
+    with pytest.raises(FileClosed) as e:
+        asyncio.run(objects.run_quaternions(rid))
+    assert asyncio.run(_closed(None, e.value)).status_code == 404

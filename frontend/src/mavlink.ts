@@ -29,15 +29,17 @@ export async function mavlinkConnect(conn: string, opts: { baud?: number; reques
 
 export async function mavlinkDisconnect() {
   const st = useApp.getState();
+  stopWatch();                            // before it is asked: a status on its way, answered after it, said "running" for good
   try {
     const s = await api.mavlinkStop();
     useApp.setState({ mavlink: s });
+    if (s.running) watch();               // (its last bytes take longer: watched until it ends)
     if (s.path && opened) st.toast({ kind: "info", text: translate(st.lang, "mavSaved", { path: s.path }), ms: 12000 });
     checkRecording(s.path);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
+    watch();                              // not stopped, as far as is known: what it does is still said
   }
-  stopWatch();
 }
 
 function stopWatch() { window.clearInterval(timer); timer = 0; }
@@ -46,18 +48,19 @@ function stopWatch() { window.clearInterval(timer); timer = 0; }
 function watch() {
   stopWatch();
   let asking = false;                     // one status request at a time (a busy server answers late)
-  timer = window.setInterval(async () => {
+  const mine = timer = window.setInterval(async () => {
     if (asking) return;
     asking = true;
     try {
       let s: MavStatus;
       try { s = await api.mavlinkStatus(); } catch { return; }
+      if (timer !== mine) return;         // stopped, or another link, since it was asked
       useApp.setState({ mavlink: s });
       if (!s.running) { stopWatch(); return; }
       if (s.path && !opened && (s.written ?? 0) > 0) {
         opened = s.path;
         await openPaths([s.path]);
-        if (!useApp.getState().streaming && !useApp.getState().liveStarting) await startLive();
+        if (timer === mine && !useApp.getState().streaming && !useApp.getState().liveStarting) await startLive();
       }
     } finally { asking = false; }
   }, 1000);
