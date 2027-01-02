@@ -1,0 +1,1234 @@
+[
+ {
+  "recording": "investigate_1/recording.csv",
+  "signal": "Motor1",
+  "at": 76.50999999999999,
+  "view": 8.4,
+  "a": 76.22999999999999,
+  "b": 76.78999999999999
+ },
+ {
+  "recording": "investigate_1/recording.csv",
+  "signal": "Motor3",
+  "at": 29.759999999999998,
+  "view": 8.4,
+  "a": 29.479999999999997,
+  "b": 30.04
+ },
+ {
+  "recording": "investigate_1/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 77.71000000000001,
+  "view": 8.4,
+  "a": 77.43,
+  "b": 77.99000000000001
+ },
+ {
+  "recording": "investigate_2/recording.csv",
+  "signal": "Motor1",
+  "at": 77.65071428571429,
+  "view": 8.4,
+  "a": 77.37071428571429,
+  "b": 77.93071428571429
+ },
+ {
+  "recording": "investigate_2/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 77.94685714285714,
+  "view": 8.4,
+  "a": 77.66685714285714,
+  "b": 78.22685714285714
+ },
+ {
+  "recording": "investigate_2/recording.csv",
+  "signal": "Motor3",
+  "at": 23.505,
+  "view": 8.4,
+  "a": 23.224999999999998,
+  "b": 23.785
+ },
+ {
+  "recording": "investigate_3/recording.csv",
+  "signal": "Roll",
+  "at": 47.92,
+  "view": 8.4,
+  "a": 47.64,
+  "b": 48.2
+ },
+ {
+  "recording": "investigate_3/recording.csv",
+  "signal": "Motor1",
+  "at": 24.78,
+  "view": 8.4,
+  "a": 24.5,
+  "b": 25.060000000000002
+ },
+ {
+  "recording": "investigate_3/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 48.14,
+  "view": 8.4,
+  "a": 47.86,
+  "b": 48.42
+ },
+ {
+  "recording": "investigate_4/recording.csv",
+  "signal": "Motor3",
+  "at": 72.9,
+  "view": 8.4,
+  "a": 72.62,
+  "b": 73.18
+ },
+ {
+  "recording": "investigate_4/recording.csv",
+  "signal": "Roll",
+  "at": 28.99,
+  "view": 8.4,
+  "a": 28.709999999999997,
+  "b": 29.27
+ },
+ {
+  "recording": "investigate_4/recording.csv",
+  "signal": "Motor1",
+  "at": 29.02,
+  "view": 8.4,
+  "a": 28.74,
+  "b": 29.3
+ },
+ {
+  "recording": "investigate_5/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 53.22,
+  "view": 8.4,
+  "a": 52.94,
+  "b": 53.5
+ },
+ {
+  "recording": "investigate_5/recording.csv",
+  "signal": "Roll",
+  "at": 71.94999999999999,
+  "view": 8.4,
+  "a": 71.66999999999999,
+  "b": 72.22999999999999
+ },
+ {
+  "recording": "investigate_5/recording.csv",
+  "signal": "Wind",
+  "at": 27.119999999999997,
+  "view": 8.4,
+  "a": 26.839999999999996,
+  "b": 27.4
+ },
+ {
+  "recording": "investigate_6/recording.csv",
+  "signal": "Motor3",
+  "at": 71.27000000000001,
+  "view": 8.4,
+  "a": 70.99000000000001,
+  "b": 71.55000000000001
+ },
+ {
+  "recording": "investigate_6/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 46.7,
+  "view": 8.4,
+  "a": 46.42,
+  "b": 46.980000000000004
+ },
+ {
+  "recording": "investigate_6/recording.csv",
+  "signal": "Wind",
+  "at": 46.6,
+  "view": 8.4,
+  "a": 46.32,
+  "b": 46.88
+ },
+ {
+  "recording": "nav_fault_1/recording.csv",
+  "signal": "ctrl.aileron [deg]",
+  "at": 58.72,
+  "view": 3.2439999999999998,
+  "a": 58.611866666666664,
+  "b": 58.828133333333334
+ },
+ {
+  "recording": "nav_fault_1/recording.csv",
+  "signal": "imu.p [deg/s]",
+  "at": 58.72,
+  "view": 3.2439999999999998,
+  "a": 58.611866666666664,
+  "b": 58.828133333333334
+ },
+ {
+  "recording": "nav_fault_1/recording.csv",
+  "signal": "true.qx",
+  "at": 58.599999999999994,
+  "view": 3.2439999999999998,
+  "a": 58.49186666666666,
+  "b": 58.70813333333333
+ },
+ {
+  "recording": "nav_fault_2/recording.csv",
+  "signal": "true.yaw [deg]",
+  "at": 50.48,
+  "view": 3.372,
+  "a": 50.367599999999996,
+  "b": 50.5924
+ },
+ {
+  "recording": "nav_fault_2/recording.csv",
+  "signal": "true.qy",
+  "at": 59.620000000000005,
+  "view": 3.372,
+  "a": 59.507600000000004,
+  "b": 59.732400000000005
+ },
+ {
+  "recording": "nav_fault_2/recording.csv",
+  "signal": "true.pitch [deg]",
+  "at": 60.5,
+  "view": 3.372,
+  "a": 60.3876,
+  "b": 60.6124
+ },
+ {
+  "recording": "nav_fault_3/recording.csv",
+  "signal": "nav.status",
+  "at": 39.44,
+  "view": 3.5140000000000002,
+  "a": 39.32286666666666,
+  "b": 39.55713333333333
+ },
+ {
+  "recording": "nav_fault_3/recording.csv",
+  "signal": "true.q [deg/s]",
+  "at": 60.730000000000004,
+  "view": 3.5140000000000002,
+  "a": 60.61286666666667,
+  "b": 60.84713333333334
+ },
+ {
+  "recording": "nav_fault_3/recording.csv",
+  "signal": "ctrl.throttle [%]",
+  "at": 61.49,
+  "view": 3.5140000000000002,
+  "a": 61.37286666666667,
+  "b": 61.60713333333334
+ },
+ {
+  "recording": "param_change_1/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 8.14,
+  "view": 3.9979999999999998,
+  "a": 8.006733333333333,
+  "b": 8.273266666666668
+ },
+ {
+  "recording": "param_change_1/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 6.5,
+  "view": 3.9979999999999998,
+  "a": 6.366733333333333,
+  "b": 6.633266666666667
+ },
+ {
+  "recording": "param_change_1/recording.csv",
+  "signal": "shaft.speed [rad/s]",
+  "at": 7.78,
+  "view": 3.9979999999999998,
+  "a": 7.646733333333334,
+  "b": 7.913266666666667
+ },
+ {
+  "recording": "param_change_2/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 7.3,
+  "view": 3.995,
+  "a": 7.166833333333333,
+  "b": 7.433166666666667
+ },
+ {
+  "recording": "param_change_2/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 7.3,
+  "view": 3.995,
+  "a": 7.166833333333333,
+  "b": 7.433166666666667
+ },
+ {
+  "recording": "param_change_3/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 6.7,
+  "view": 3.999,
+  "a": 6.5667,
+  "b": 6.8333
+ },
+ {
+  "recording": "param_change_3/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 28.9,
+  "view": 3.999,
+  "a": 28.7667,
+  "b": 29.033299999999997
+ },
+ {
+  "recording": "param_change_4/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 7.1,
+  "view": 3.9979999999999998,
+  "a": 6.966733333333333,
+  "b": 7.233266666666666
+ },
+ {
+  "recording": "param_change_4/recording.csv",
+  "signal": "shaft.speed [rad/s]",
+  "at": 7.1,
+  "view": 3.9979999999999998,
+  "a": 6.966733333333333,
+  "b": 7.233266666666666
+ },
+ {
+  "recording": "param_change_4/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 7.1,
+  "view": 3.9979999999999998,
+  "a": 6.966733333333333,
+  "b": 7.233266666666666
+ },
+ {
+  "recording": "param_change_5/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 7.4,
+  "view": 3.996,
+  "a": 7.2668,
+  "b": 7.533200000000001
+ },
+ {
+  "recording": "param_change_5/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 7.4,
+  "view": 3.996,
+  "a": 7.2668,
+  "b": 7.533200000000001
+ },
+ {
+  "recording": "sim_vs_flight_1/recording.csv",
+  "signal": "ATT.DesPitch",
+  "at": 7.71,
+  "view": 4.698,
+  "a": 7.5534,
+  "b": 7.8666
+ },
+ {
+  "recording": "sim_vs_flight_1/recording.csv",
+  "signal": "IMU.GyrY",
+  "at": 7.77467415730337,
+  "view": 4.699599999999999,
+  "a": 7.618020823970037,
+  "b": 7.931327490636704
+ },
+ {
+  "recording": "sim_vs_flight_1/recording.csv",
+  "signal": "RATE.PDes",
+  "at": 7.630000000000001,
+  "view": 4.698,
+  "a": 7.473400000000001,
+  "b": 7.786600000000001
+ },
+ {
+  "recording": "sim_vs_flight_2/recording.csv",
+  "signal": "IMU.GyrX",
+  "at": 18.81834285714286,
+  "view": 4.699199999999999,
+  "a": 18.66170285714286,
+  "b": 18.97498285714286
+ },
+ {
+  "recording": "sim_vs_flight_2/recording.csv",
+  "signal": "ATT.Roll",
+  "at": 39.03,
+  "view": 4.696,
+  "a": 38.873466666666666,
+  "b": 39.18653333333334
+ },
+ {
+  "recording": "sim_vs_flight_2/recording.csv",
+  "signal": "ATT.DesPitch",
+  "at": 8.27,
+  "view": 4.696,
+  "a": 8.113466666666666,
+  "b": 8.426533333333333
+ },
+ {
+  "recording": "sim_vs_flight_3/recording.csv",
+  "signal": "RATE.R",
+  "at": 7.529999999999999,
+  "view": 4.698,
+  "a": 7.373399999999999,
+  "b": 7.686599999999999
+ },
+ {
+  "recording": "sim_vs_flight_3/recording.csv",
+  "signal": "IMU.GyrX",
+  "at": 7.5120000000000005,
+  "view": 4.699599999999999,
+  "a": 7.355346666666668,
+  "b": 7.668653333333333
+ },
+ {
+  "recording": "sim_vs_flight_3/recording.csv",
+  "signal": "RATE.PDes",
+  "at": 37.1,
+  "view": 4.698,
+  "a": 36.943400000000004,
+  "b": 37.2566
+ },
+ {
+  "recording": "sim_vs_flight_4/recording.csv",
+  "signal": "IMU.GyrY",
+  "at": 17.284,
+  "view": 4.699599999999999,
+  "a": 17.127346666666664,
+  "b": 17.440653333333334
+ },
+ {
+  "recording": "sim_vs_flight_4/recording.csv",
+  "signal": "RATE.PDes",
+  "at": 16.41,
+  "view": 4.698,
+  "a": 16.2534,
+  "b": 16.5666
+ },
+ {
+  "recording": "sim_vs_flight_4/recording.csv",
+  "signal": "RATE.RDes",
+  "at": 28.5,
+  "view": 4.698,
+  "a": 28.3434,
+  "b": 28.6566
+ },
+ {
+  "recording": "can_bus_1/recording.csv",
+  "signal": "Drive.vehicle_speed",
+  "at": 13.572857142857142,
+  "view": 4.7,
+  "a": 13.416190476190476,
+  "b": 13.729523809523808
+ },
+ {
+  "recording": "can_bus_1/recording.csv",
+  "signal": "Brake.pedal",
+  "at": 37.269999999999996,
+  "view": 4.7,
+  "a": 37.11333333333333,
+  "b": 37.42666666666666
+ },
+ {
+  "recording": "can_bus_1/recording.csv",
+  "signal": "Brake.wss_fault",
+  "at": 18.28,
+  "view": 4.7,
+  "a": 18.123333333333335,
+  "b": 18.436666666666667
+ },
+ {
+  "recording": "can_bus_2/recording.csv",
+  "signal": "WheelSpeeds.fl",
+  "at": 17.68,
+  "view": 4.7,
+  "a": 17.523333333333333,
+  "b": 17.836666666666666
+ },
+ {
+  "recording": "can_bus_2/recording.csv",
+  "signal": "WheelSpeeds.rl",
+  "at": 10.399999999999999,
+  "view": 4.7,
+  "a": 10.243333333333332,
+  "b": 10.556666666666665
+ },
+ {
+  "recording": "can_bus_2/recording.csv",
+  "signal": "Drive.accel_pedal",
+  "at": 9.2,
+  "view": 4.7,
+  "a": 9.043333333333333,
+  "b": 9.356666666666666
+ },
+ {
+  "recording": "can_bus_3/recording.csv",
+  "signal": "WheelSpeeds.rl",
+  "at": 12.52685393258427,
+  "view": 4.7,
+  "a": 12.370187265917604,
+  "b": 12.683520599250937
+ },
+ {
+  "recording": "can_bus_3/recording.csv",
+  "signal": "Motor.torque",
+  "at": 37.52771428571428,
+  "view": 4.7,
+  "a": 37.371047619047616,
+  "b": 37.68438095238095
+ },
+ {
+  "recording": "can_bus_3/recording.csv",
+  "signal": "Motor.speed",
+  "at": 12.57,
+  "view": 4.7,
+  "a": 12.413333333333334,
+  "b": 12.726666666666667
+ },
+ {
+  "recording": "can_bus_4/recording.csv",
+  "signal": "WheelSpeeds.rr",
+  "at": 37.48865168539326,
+  "view": 4.7,
+  "a": 37.33198501872659,
+  "b": 37.645318352059924
+ },
+ {
+  "recording": "can_bus_4/recording.csv",
+  "signal": "Drive.accel_pedal",
+  "at": 11.4,
+  "view": 4.7,
+  "a": 11.243333333333334,
+  "b": 11.556666666666667
+ },
+ {
+  "recording": "can_bus_4/recording.csv",
+  "signal": "WheelSpeeds.rl",
+  "at": 37.480000000000004,
+  "view": 4.7,
+  "a": 37.32333333333334,
+  "b": 37.63666666666667
+ },
+ {
+  "recording": "dyno_1/recording.csv",
+  "signal": "Coolant_C",
+  "at": 29.6,
+  "view": 4.89,
+  "a": 29.437,
+  "b": 29.763
+ },
+ {
+  "recording": "dyno_1/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 29.55,
+  "view": 4.89,
+  "a": 29.387,
+  "b": 29.713
+ },
+ {
+  "recording": "dyno_1/recording.csv",
+  "signal": "Vibration_g",
+  "at": 39.3,
+  "view": 4.89,
+  "a": 39.137,
+  "b": 39.462999999999994
+ },
+ {
+  "recording": "dyno_2/recording.csv",
+  "signal": "Coolant_C",
+  "at": 28.4,
+  "view": 3.54,
+  "a": 28.282,
+  "b": 28.517999999999997
+ },
+ {
+  "recording": "dyno_2/recording.csv",
+  "signal": "Vibration_g",
+  "at": 14.2,
+  "view": 3.54,
+  "a": 14.081999999999999,
+  "b": 14.318
+ },
+ {
+  "recording": "dyno_2/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 28.4,
+  "view": 3.54,
+  "a": 28.282,
+  "b": 28.517999999999997
+ },
+ {
+  "recording": "dyno_3/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 23.6,
+  "view": 5.88,
+  "a": 23.404,
+  "b": 23.796000000000003
+ },
+ {
+  "recording": "dyno_3/recording.csv",
+  "signal": "Vibration_g",
+  "at": 11.6,
+  "view": 5.88,
+  "a": 11.404,
+  "b": 11.796
+ },
+ {
+  "recording": "dyno_3/recording.csv",
+  "signal": "BSFC_g_kWh",
+  "at": 47.9,
+  "view": 5.88,
+  "a": 47.704,
+  "b": 48.096
+ },
+ {
+  "recording": "dyno_4/recording.csv",
+  "signal": "Vibration_g",
+  "at": 11.5,
+  "view": 5.9,
+  "a": 11.303333333333333,
+  "b": 11.696666666666667
+ },
+ {
+  "recording": "dyno_4/recording.csv",
+  "signal": "RPM",
+  "at": 47.65,
+  "view": 5.9,
+  "a": 47.45333333333333,
+  "b": 47.846666666666664
+ },
+ {
+  "recording": "dyno_4/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 35.55,
+  "view": 5.9,
+  "a": 35.35333333333333,
+  "b": 35.74666666666666
+ },
+ {
+  "recording": "servo_1/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 1.19,
+  "view": 1.1995,
+  "a": 1.1500166666666667,
+  "b": 1.2299833333333332
+ },
+ {
+  "recording": "servo_1/recording.csv",
+  "signal": "plant.pos",
+  "at": 1.5739999999999998,
+  "view": 1.1998,
+  "a": 1.5340066666666665,
+  "b": 1.6139933333333332
+ },
+ {
+  "recording": "servo_1/recording.csv",
+  "signal": "drive.current",
+  "at": 10.185,
+  "view": 1.1995,
+  "a": 10.145016666666667,
+  "b": 10.224983333333334
+ },
+ {
+  "recording": "servo_2/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 4.46,
+  "view": 1.199,
+  "a": 4.4200333333333335,
+  "b": 4.4999666666666664
+ },
+ {
+  "recording": "servo_2/recording.csv",
+  "signal": "plant.pos",
+  "at": 4.806,
+  "view": 1.1996,
+  "a": 4.766013333333333,
+  "b": 4.845986666666667
+ },
+ {
+  "recording": "servo_2/recording.csv",
+  "signal": "drive.current",
+  "at": 5.005,
+  "view": 1.199,
+  "a": 4.965033333333333,
+  "b": 5.044966666666666
+ },
+ {
+  "recording": "servo_3/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 4.0,
+  "view": 1.1995,
+  "a": 3.9600166666666667,
+  "b": 4.039983333333334
+ },
+ {
+  "recording": "servo_3/recording.csv",
+  "signal": "plant.pos",
+  "at": 4.377,
+  "view": 1.1998,
+  "a": 4.3370066666666665,
+  "b": 4.416993333333333
+ },
+ {
+  "recording": "servo_3/recording.csv",
+  "signal": "drive.current",
+  "at": 4.55,
+  "view": 1.1995,
+  "a": 4.510016666666666,
+  "b": 4.5899833333333335
+ },
+ {
+  "recording": "servo_4/recording.csv",
+  "signal": "plant.pos",
+  "at": 9.847000000000001,
+  "view": 1.1998,
+  "a": 9.807006666666668,
+  "b": 9.886993333333335
+ },
+ {
+  "recording": "servo_4/recording.csv",
+  "signal": "drive.current",
+  "at": 10.065000000000001,
+  "view": 1.1995,
+  "a": 10.025016666666668,
+  "b": 10.104983333333335
+ },
+ {
+  "recording": "servo_4/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 9.485,
+  "view": 1.1995,
+  "a": 9.445016666666666,
+  "b": 9.524983333333333
+ },
+ {
+  "recording": "homework_1/recording.csv",
+  "signal": "meas.y",
+  "at": 1.742142857142857,
+  "view": 0.5,
+  "a": 1.7254761904761904,
+  "b": 1.7588095238095236
+ },
+ {
+  "recording": "homework_1/recording.csv",
+  "signal": "sim.y",
+  "at": 1.726,
+  "view": 0.5,
+  "a": 1.7093333333333334,
+  "b": 1.7426666666666666
+ },
+ {
+  "recording": "homework_1/recording.csv",
+  "signal": "meas.u",
+  "at": 1.46,
+  "view": 0.5,
+  "a": 1.4433333333333334,
+  "b": 1.4766666666666666
+ },
+ {
+  "recording": "report_demo_1/recording.csv",
+  "signal": "ctrl.roll [deg]",
+  "at": 151.39999999999998,
+  "view": 9.49,
+  "a": 151.08366666666663,
+  "b": 151.71633333333332
+ },
+ {
+  "recording": "report_demo_1/recording.csv",
+  "signal": "sim.att.roll [deg]",
+  "at": 151.39999999999998,
+  "view": 9.49,
+  "a": 151.08366666666663,
+  "b": 151.71633333333332
+ },
+ {
+  "recording": "report_demo_2/recording.csv",
+  "signal": "ctrl.roll [deg]",
+  "at": 144.4,
+  "view": 9.48,
+  "a": 144.084,
+  "b": 144.716
+ },
+ {
+  "recording": "report_demo_2/recording.csv",
+  "signal": "sim.att.roll [deg]",
+  "at": 148.3,
+  "view": 9.48,
+  "a": 147.984,
+  "b": 148.616
+ },
+ {
+  "recording": "press_1/recording.csv",
+  "signal": "ctrl.valve_cmd",
+  "at": 2.73,
+  "view": 3.45,
+  "a": 2.6149999999999998,
+  "b": 2.845
+ },
+ {
+  "recording": "press_1/recording.csv",
+  "signal": "ram.pos [mm]",
+  "at": 10.935,
+  "view": 3.45,
+  "a": 10.82,
+  "b": 11.05
+ },
+ {
+  "recording": "press_1/recording.csv",
+  "signal": "valve.spool",
+  "at": 11.171370786516853,
+  "view": 3.45,
+  "a": 11.056370786516853,
+  "b": 11.286370786516853
+ },
+ {
+  "recording": "press_2/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 24.464,
+  "view": 3.3,
+  "a": 24.354,
+  "b": 24.573999999999998
+ },
+ {
+  "recording": "press_2/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 17.429000000000002,
+  "view": 3.3,
+  "a": 17.319000000000003,
+  "b": 17.539
+ },
+ {
+  "recording": "press_2/recording.csv",
+  "signal": "valve.spool",
+  "at": 16.668,
+  "view": 3.3,
+  "a": 16.558,
+  "b": 16.778
+ },
+ {
+  "recording": "press_3/recording.csv",
+  "signal": "ram.pos [mm]",
+  "at": 24.73252808988764,
+  "view": 3.3,
+  "a": 24.62252808988764,
+  "b": 24.84252808988764
+ },
+ {
+  "recording": "press_3/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 24.57314285714286,
+  "view": 3.3,
+  "a": 24.46314285714286,
+  "b": 24.683142857142858
+ },
+ {
+  "recording": "press_3/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 17.34,
+  "view": 3.3,
+  "a": 17.23,
+  "b": 17.45
+ },
+ {
+  "recording": "press_4/recording.csv",
+  "signal": "ram.pos [mm]",
+  "at": 3.0825,
+  "view": 3.45,
+  "a": 2.9675,
+  "b": 3.1975000000000002
+ },
+ {
+  "recording": "press_4/recording.csv",
+  "signal": "ctrl.valve_cmd",
+  "at": 2.34,
+  "view": 3.45,
+  "a": 2.2249999999999996,
+  "b": 2.455
+ },
+ {
+  "recording": "press_4/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 3.172542857142857,
+  "view": 3.45,
+  "a": 3.057542857142857,
+  "b": 3.2875428571428573
+ },
+ {
+  "recording": "press_5/recording.csv",
+  "signal": "ram.pos [mm]",
+  "at": 16.965,
+  "view": 3.3,
+  "a": 16.855,
+  "b": 17.075
+ },
+ {
+  "recording": "press_5/recording.csv",
+  "signal": "pump.current [A]",
+  "at": 16.740000000000002,
+  "view": 3.3,
+  "a": 16.630000000000003,
+  "b": 16.85
+ },
+ {
+  "recording": "press_5/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 16.747999999999998,
+  "view": 3.3,
+  "a": 16.637999999999998,
+  "b": 16.857999999999997
+ },
+ {
+  "recording": "press_6/recording.csv",
+  "signal": "valve.spool",
+  "at": 17.666,
+  "view": 2.75,
+  "a": 17.574333333333335,
+  "b": 17.757666666666665
+ },
+ {
+  "recording": "press_6/recording.csv",
+  "signal": "ctrl.valve_cmd",
+  "at": 17.66,
+  "view": 2.75,
+  "a": 17.568333333333335,
+  "b": 17.751666666666665
+ },
+ {
+  "recording": "press_6/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 17.668,
+  "view": 2.75,
+  "a": 17.576333333333334,
+  "b": 17.759666666666664
+ },
+ {
+  "recording": "press_7/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 3.384,
+  "view": 3.3,
+  "a": 3.274,
+  "b": 3.4939999999999998
+ },
+ {
+  "recording": "press_7/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 16.72,
+  "view": 3.3,
+  "a": 16.61,
+  "b": 16.83
+ },
+ {
+  "recording": "press_7/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 16.966,
+  "view": 3.3,
+  "a": 16.856,
+  "b": 17.076
+ },
+ {
+  "recording": "press_8/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 9.826,
+  "view": 2.75,
+  "a": 9.734333333333334,
+  "b": 9.917666666666667
+ },
+ {
+  "recording": "press_8/recording.csv",
+  "signal": "ram.vel [mm/s]",
+  "at": 9.825,
+  "view": 2.75,
+  "a": 9.733333333333333,
+  "b": 9.916666666666666
+ },
+ {
+  "recording": "press_8/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 9.824,
+  "view": 2.75,
+  "a": 9.732333333333333,
+  "b": 9.915666666666667
+ },
+ {
+  "recording": "press_9/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 17.11,
+  "view": 3.3,
+  "a": 17.0,
+  "b": 17.22
+ },
+ {
+  "recording": "press_9/recording.csv",
+  "signal": "pump.current [A]",
+  "at": 3.09,
+  "view": 3.3,
+  "a": 2.98,
+  "b": 3.1999999999999997
+ },
+ {
+  "recording": "press_9/recording.csv",
+  "signal": "ram.force [kN]",
+  "at": 17.667499999999997,
+  "view": 3.3,
+  "a": 17.557499999999997,
+  "b": 17.777499999999996
+ },
+ {
+  "recording": "press_10/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 9.024,
+  "view": 3.45,
+  "a": 8.908999999999999,
+  "b": 9.139
+ },
+ {
+  "recording": "press_10/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 2.998,
+  "view": 3.45,
+  "a": 2.883,
+  "b": 3.1130000000000004
+ },
+ {
+  "recording": "press_10/recording.csv",
+  "signal": "valve.spool",
+  "at": 9.027000000000001,
+  "view": 3.45,
+  "a": 8.912,
+  "b": 9.142000000000001
+ },
+ {
+  "recording": "battery_1/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 14.25,
+  "view": 7.0,
+  "a": 14.016666666666667,
+  "b": 14.483333333333333
+ },
+ {
+  "recording": "battery_1/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 30.15,
+  "view": 7.0,
+  "a": 29.916666666666664,
+  "b": 30.383333333333333
+ },
+ {
+  "recording": "battery_1/recording.csv",
+  "signal": "pack.current [A]",
+  "at": 25.20342857142857,
+  "view": 7.0,
+  "a": 24.970095238095237,
+  "b": 25.436761904761905
+ },
+ {
+  "recording": "battery_2/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 20.007142857142856,
+  "view": 6.6,
+  "a": 19.787142857142857,
+  "b": 20.227142857142855
+ },
+ {
+  "recording": "battery_2/recording.csv",
+  "signal": "pack.current [A]",
+  "at": 12.294101123595505,
+  "view": 6.6,
+  "a": 12.074101123595504,
+  "b": 12.514101123595506
+ },
+ {
+  "recording": "battery_2/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 14.5,
+  "view": 6.6,
+  "a": 14.28,
+  "b": 14.72
+ },
+ {
+  "recording": "battery_3/recording.csv",
+  "signal": "load.demand [A]",
+  "at": 10.44,
+  "view": 6.6,
+  "a": 10.219999999999999,
+  "b": 10.66
+ },
+ {
+  "recording": "battery_3/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 15.75,
+  "view": 6.6,
+  "a": 15.53,
+  "b": 15.97
+ },
+ {
+  "recording": "battery_3/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 11.0,
+  "view": 6.6,
+  "a": 10.78,
+  "b": 11.22
+ },
+ {
+  "recording": "battery_4/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 24.25,
+  "view": 5.7,
+  "a": 24.06,
+  "b": 24.44
+ },
+ {
+  "recording": "battery_4/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 13.375,
+  "view": 5.7,
+  "a": 13.185,
+  "b": 13.565
+ },
+ {
+  "recording": "battery_4/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 13.75,
+  "view": 5.7,
+  "a": 13.56,
+  "b": 13.94
+ },
+ {
+  "recording": "battery_5/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 21.5,
+  "view": 6.6,
+  "a": 21.28,
+  "b": 21.72
+ },
+ {
+  "recording": "battery_5/recording.csv",
+  "signal": "load.demand [A]",
+  "at": 48.56,
+  "view": 6.6,
+  "a": 48.34,
+  "b": 48.78
+ },
+ {
+  "recording": "battery_5/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 11.75,
+  "view": 6.6,
+  "a": 11.53,
+  "b": 11.97
+ },
+ {
+  "recording": "battery_6/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 46.0,
+  "view": 5.7,
+  "a": 45.81,
+  "b": 46.19
+ },
+ {
+  "recording": "battery_6/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 43.5,
+  "view": 5.7,
+  "a": 43.31,
+  "b": 43.69
+ },
+ {
+  "recording": "battery_6/recording.csv",
+  "signal": "pack.power [kW]",
+  "at": 40.980000000000004,
+  "view": 5.7,
+  "a": 40.790000000000006,
+  "b": 41.17
+ },
+ {
+  "recording": "battery_7/recording.csv",
+  "signal": "pack.voltage [V]",
+  "at": 23.759999999999998,
+  "view": 5.3,
+  "a": 23.583333333333332,
+  "b": 23.936666666666664
+ },
+ {
+  "recording": "battery_7/recording.csv",
+  "signal": "heat.heat [W]",
+  "at": 23.875,
+  "view": 5.3,
+  "a": 23.698333333333334,
+  "b": 24.051666666666666
+ },
+ {
+  "recording": "battery_7/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 28.25,
+  "view": 5.3,
+  "a": 28.073333333333334,
+  "b": 28.426666666666666
+ },
+ {
+  "recording": "battery_8/recording.csv",
+  "signal": "heat.heat [W]",
+  "at": 28.0,
+  "view": 5.7,
+  "a": 27.81,
+  "b": 28.19
+ },
+ {
+  "recording": "battery_8/recording.csv",
+  "signal": "pack.power [kW]",
+  "at": 27.606853932584272,
+  "view": 5.7,
+  "a": 27.41685393258427,
+  "b": 27.796853932584273
+ },
+ {
+  "recording": "battery_8/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 35.317142857142855,
+  "view": 5.7,
+  "a": 35.12714285714286,
+  "b": 35.50714285714285
+ },
+ {
+  "recording": "battery_9/recording.csv",
+  "signal": "pump.rpm [rpm]",
+  "at": 48.5,
+  "view": 6.6,
+  "a": 48.28,
+  "b": 48.72
+ },
+ {
+  "recording": "battery_9/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 34.55,
+  "view": 6.6,
+  "a": 34.33,
+  "b": 34.769999999999996
+ },
+ {
+  "recording": "battery_9/recording.csv",
+  "signal": "heat.heat [W]",
+  "at": 22.0,
+  "view": 6.6,
+  "a": 21.78,
+  "b": 22.22
+ },
+ {
+  "recording": "battery_10/recording.csv",
+  "signal": "pack.current [A]",
+  "at": 21.82,
+  "view": 7.0,
+  "a": 21.586666666666666,
+  "b": 22.053333333333335
+ },
+ {
+  "recording": "battery_10/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 14.5,
+  "view": 7.0,
+  "a": 14.266666666666667,
+  "b": 14.733333333333333
+ },
+ {
+  "recording": "battery_10/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 14.0,
+  "view": 7.0,
+  "a": 13.766666666666667,
+  "b": 14.233333333333333
+ }
+]
