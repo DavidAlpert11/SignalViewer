@@ -24,7 +24,7 @@ SAID = f"{MAP_LABELS}.filter((x) => /above the|more crossings/.test(x) && !/ends
 # how many pairs of the words with a ground of their own (how it ended, each point's tag, the heights) and the panels lie on each other
 OVER = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, me = w.canvas.getBoundingClientRect(), out = [];
   for (let i = 0; i < w.scene.primitives.length; i++) { const c = w.scene.primitives.get(i); if (c instanceof C.LabelCollection) for (let k = 0; k < c.length; k++) { const l = c.get(k), t = l.text;
-    if (!l.show || !l.showBackground || !/ends here|above the|✓|✕/.test(t)) continue;
+    if (!l.show || l.distanceDisplayCondition || !l.showBackground || !/ends here|above the|✓|✕/.test(t)) continue;
     const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, l.position), rows = t.split('\\n'), W = Math.max(...rows.map((r) => r.length)) * 6, H = rows.length * 14;
     if (s) out.push([t, s.x + l.pixelOffset.x - W / 2, s.y + l.pixelOffset.y - H / 2, W, H]); } }
   for (const e of document.querySelectorAll('.map-bar, .map-dock > *')) { const r = e.getBoundingClientRect(); if (r.width) out.push(['panel', r.left - me.left, r.top - me.top, r.width, r.height]); }

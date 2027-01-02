@@ -46,7 +46,7 @@ import { useRunMark } from "./globe/runMark";
 import { useScenery } from "./globe/scenery";
 import { referenceOf, useKinds, useTrackColors, useTracks } from "./globe/tracks";
 import { useVectorArrows } from "./globe/vectors";
-import { type GlobeParts, type GlobeView, type Live, newLive, noParts } from "./globe/view";
+import { type ChipAt, type GlobeParts, type GlobeView, type Live, newLive, noParts } from "./globe/view";
 import { onlyLight, useGlobeWidget } from "./globe/widget";
 import { heightAt, type Readout } from "./globe3dParts";
 import HeightProfile from "./HeightProfile";
@@ -181,6 +181,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const [measuring, setMeasuring] = useState(false), [measurePts, setMeasurePts] = useState<import("cesium").Cartesian3[]>([]);
   live.measuring = measuring;
   live.onLarger = setNotToScale;
+  // M5: the folded relation chip where the fit put it, out of the track's way (camera.ts); the same place again is no change
+  const [chipAt, setChipAt] = useState<ChipAt | null>(null);
+  live.onChip = (at) => setChipAt((was) => (JSON.stringify(was) === JSON.stringify(at) ? was : at));
   live.focus = () => rootRef.current?.focus({ preventScroll: true });
   const [above, setAbove] = useState(false), [level, setLevel] = useState(false);      // the camera looks straight down now, or level from the side (MapScale)
 
@@ -286,7 +289,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}
       {cz && <Background view={view} />}
       {plot.showProfile && profiled && <HeightProfile key={profiled.id} obj={profiled} plain={plain} />}
-      <MapDocks view={view} small={small} readout={readout} colors={objColors} kindOf={kindOf} arrived={arrived} gridStep={plain ? gridStep : 0} pointer={pointer} dispState={dispState} down={down} places={places.length}
+      <MapDocks view={view} small={small} chipAt={chipAt} readout={readout} colors={objColors} kindOf={kindOf} arrived={arrived} gridStep={plain ? gridStep : 0} pointer={pointer} dispState={dispState} down={down} places={places.length}
         onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />
     </div>
   );

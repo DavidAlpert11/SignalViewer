@@ -117,13 +117,14 @@ def test_the_first_map_has_few_controls(pg):
     run_on_the_map(pg)
     pg.evaluate("window.__sv.setState({ toasts: [] })"); pg.mouse.move(5, 5)
     pg.wait_for_function("[...document.querySelectorAll('.g3-cam-hint')].every((x) => getComputedStyle(x).opacity === '0')", timeout=60000)      # (what a drag does is said once, for five seconds)
+    pg.locator(".ground-note", has_text="Near Ein Gev").wait_for(timeout=60000)      # (where this is comes last of all: counted before it, 5 words were missing)
     plot, bar = (pg.evaluate(f"({COUNT})('{s}')") for s in (".plot", ".map-bar"))
     n = pg.locator(".obj-chip").count()                                           # each object: its eye, its name, ×
     print(plot["names"])
     print("plot", plot["controls"], plot["words"], "bar", bar["controls"])
     # (45: 36, and the 9 words that say where this is and that the vehicles are not to scale - three giants on one spot hid an 87 m miss)
-    # (M4, asked for by the map's plan: the largest gap between navigation and truth is said at the first look, 13 words, and a press goes there, one control: 39 -> 52, 31 -> 32)
-    assert plot["controls"] <= 17 + 3 * n and plot["words"] <= 52 and bar["controls"] <= 9, (plot, bar)
+    # (M4, asked for by the map's plan: the largest gap between navigation and truth is said at the first look, 13 words, and a press goes there, one control: 39 -> 52, 31 -> 32; with the place's own 5 words, which that count had missed: 57)
+    assert plot["controls"] <= 17 + 3 * n and plot["words"] <= 57 and bar["controls"] <= 9, (plot, bar)
     assert not any("ground" in n for n in plot["names"])                          # the predicted fall waits in Tools
     for typed, cmd in (("third object", "map-third"), ("relation", "map-relation"), ("own time", "map-owntime"), ("measure distance", "map-measure"),
                        ("events on the map", "map-events"), ("ring", "map-rings"), ("height profile", "map-profile"), ("predicted fall", "map-fall"), ("curtain", "map-curtain")):

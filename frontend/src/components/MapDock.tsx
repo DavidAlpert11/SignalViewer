@@ -12,7 +12,7 @@ export function DockCard({ id, label, small, openId, setOpenId, children }: {
   if (!small) return <>{children}</>;
   return (
     <>
-      <button type="button" className={`dock-chip${open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpenId(open ? null : id)}>
+      <button type="button" data-card={id} className={`dock-chip${open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpenId(open ? null : id)}>
         <span className="dock-chip-label">{label}</span><span className={`caret-mark${open ? " up" : ""}`} aria-hidden="true" />
       </button>
       {open && <div ref={body} className="dock-open">{children}</div>}
