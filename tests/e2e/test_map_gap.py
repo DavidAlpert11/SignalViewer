@@ -72,10 +72,9 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
         b.focus(); pg.keyboard.press("Enter")
         assert pg.locator(".ground-more li").count() == n and b.get_attribute("aria-expanded") == "true"
         pg.keyboard.press("Tab")                                     # (what it opened comes after it)
-        assert pg.evaluate("!document.querySelector('.ground-more button') || !!document.activeElement.closest('.ground-more')")
-        assert pg.evaluate("document.querySelector('.note-more').compareDocumentPosition(document.querySelector('.ground-more')) & Node.DOCUMENT_POSITION_FOLLOWING")
+        assert pg.evaluate("document.activeElement === document.querySelector('.ground-more')")       # (its plain notes take no focus: the list does)
         pg.keyboard.press("Escape")
-        assert pg.locator(".ground-more").count() == 0
+        assert pg.locator(".ground-more").count() == 0 and pg.evaluate("document.activeElement.className") == "note-more"
     set_language(pg, "en")
     pg.set_viewport_size({"width": 1440, "height": 900})
 

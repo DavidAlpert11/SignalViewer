@@ -64,7 +64,8 @@ export function gapParts(g: TrackGap, nameOf: (id: string) => string, t: TFn, la
     const mine = g.far.filter((x) => x.of === of), n = mine.reduce((k, x) => k + x.n, 0);
     return t(n > 1 ? "gapWildN" : "gapWild", { n: String(n), of: nameOf(of), d: gapSize(mine[0].d, lang), t: at(mine[0].t) });
   });
-  return [...(g.often ? [alone[0], t("gapBetween", { x: head }), ...alone.slice(1)] : [head, ...alone]),          // (what comes again and again is said first)
+  const then = g.then ? [t(g.then.side === "last" ? "gapBefore" : "gapAfter", { d: gapSize(g.then.d, lang), t: at(g.then.t) })] : [];      // (an end of the recording holds the number alone: what lasts beside it)
+  return [...(g.often ? [alone[0], t("gapBetween", { x: head }), ...then, ...alone.slice(1)] : [head, ...then, ...alone]),          // (what comes again and again is said first)
     g.shift ? t(g.shift.s > 0 ? "gapLate" : "gapEarly", { d: gapSize(g.shift.left, lang), s: secs(g.shift.s) }) : "",
     g.shared !== null ? t(g.sparse ? "gapSparse" : "gapShared", { ref, p: String(Math.round(g.shared * 100)) }) : "",
     g.scatter && g.scatter >= 0.1 * g.d ? t("gapScatter", { d: gapSize(g.scatter, lang), ref }) : "",

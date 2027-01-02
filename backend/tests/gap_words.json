@@ -18,6 +18,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -42,6 +43,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -66,6 +68,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -90,6 +93,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -114,6 +118,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -132,6 +137,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -156,6 +162,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -174,6 +181,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -192,6 +200,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -216,6 +225,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -244,6 +254,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -272,6 +283,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -315,6 +327,7 @@
       }
      ],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -325,6 +338,90 @@
    ],
    "en": "Largest gap: ins 25.9 m from 6dof, at 199.9 s; one sample of ins stands alone, 812 m off, at 110 s; 3 samples of 6dof stand alone, up to 300 m off, at 12.25 s",
    "he": "הפער הגדול ביותר: ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; דגימה אחת של ins עומדת לבדה, 812 מ׳ משם, ב־110 שנ׳; 3 דגימות של 6dof עומדות לבדן, עד 300 מ׳ משם, ב־12.25 שנ׳"
+  },
+  "an end alone": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 1994,
+     "t": 0,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [
+      {
+       "of": "a",
+       "d": 812.4,
+       "t": 110,
+       "n": 1
+      }
+     ],
+     "often": null,
+     "then": {
+      "d": 12.06,
+      "t": 200,
+      "side": "first"
+     },
+     "go": 199.9,
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "Largest gap: ins 1.99 km from 6dof, at 0 s; after it 12.1 m, at 200 s; one sample of ins stands alone, 812 m off, at 110 s",
+   "he": "הפער הגדול ביותר: ins 1.99 ק״מ מ־6dof, ב־0 שנ׳; אחריו 12.1 מ׳, ב־200 שנ׳; דגימה אחת של ins עומדת לבדה, 812 מ׳ משם, ב־110 שנ׳"
+  },
+  "the other end": {
+   "gaps": [
+    {
+     "id": "a",
+     "of": "b",
+     "d": 25.852,
+     "t": 199.9,
+     "lat": 0,
+     "lon": 0,
+     "lag": 0.0,
+     "scatter": null,
+     "far": [
+      {
+       "of": "a",
+       "d": 812.4,
+       "t": 110,
+       "n": 1
+      },
+      {
+       "of": "b",
+       "d": 300,
+       "t": 12.25,
+       "n": 2
+      },
+      {
+       "of": "b",
+       "d": 40.04,
+       "t": 13,
+       "n": 1
+      }
+     ],
+     "often": "a",
+     "then": {
+      "d": 3,
+      "t": 7,
+      "side": "last"
+     },
+     "go": 199.9,
+     "shift": null,
+     "shared": null,
+     "sparse": false,
+     "upright": true,
+     "height": null
+    }
+   ],
+   "en": "one sample of ins stands alone, 812 m off, at 110 s; between them ins 25.9 m from 6dof, at 199.9 s; before it 3 m, at 7 s; 3 samples of 6dof stand alone, up to 300 m off, at 12.25 s",
+   "he": "דגימה אחת של ins עומדת לבדה, 812 מ׳ משם, ב־110 שנ׳; ביניהן ins 25.9 מ׳ מ־6dof, ב־199.9 שנ׳; לפניו 3 מ׳, ב־7 שנ׳; 3 דגימות של 6dof עומדות לבדן, עד 300 מ׳ משם, ב־12.25 שנ׳"
   },
   "again and again": {
    "gaps": [
@@ -364,6 +461,7 @@
       }
      ],
      "often": "b",
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -382,6 +480,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -406,6 +505,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": {
       "s": 2.51,
@@ -433,6 +533,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": {
       "s": -0.4,
@@ -460,6 +561,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": 0.402,
@@ -484,6 +586,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": 0.1,
@@ -508,6 +611,7 @@
      "scatter": 4.21,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -532,6 +636,7 @@
      "scatter": 1,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -556,6 +661,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -580,6 +686,7 @@
      "scatter": null,
      "far": [],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,
@@ -611,6 +718,7 @@
       }
      ],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": 0.5,
@@ -642,6 +750,7 @@
       }
      ],
      "often": null,
+     "then": null,
      "go": 199.9,
      "shift": null,
      "shared": null,

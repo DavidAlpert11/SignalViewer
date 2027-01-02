@@ -109,8 +109,7 @@ def _each_its_own(ref: Dict[str, Any], navs: List[Any], rcv: List[Any], truths: 
     for h, tr in others:
         got = said({**ref, "obj": h, "track": tr}, mine(navs, h), mine(rcv, h))
         out["nav"] += [{"lost": got["lost"], **n, "of": h["name"], "gnss": got["gnss"], "noise": got["noise"]} for n in got["nav"]]
-    out["nav"].sort(key=lambda r: (-int(r["stands"]), -r["max"]))
-    return {"said": out, "of": of}
+    return {"said": {**out, "nav": rf.in_order(out["nav"])}, "of": of}
 
 
 def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], wp_radius: float = 50.0,

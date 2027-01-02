@@ -6,7 +6,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 W: Dict[str, Dict[str, Any]] = {
     "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally{less}, at {t}.",
            "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)", "scatter": " (about ±{n} m of it is {ref} itself)",
-           "between": "between them {x}", "alone": "one sample of {of} stands alone, {d} off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} off, at {t}",
+           "between": "between them {x}", "first": "After it up to {d} m, at {t}.", "last": "Before it up to {d} m, at {t}.", "at_first": "Its very first samples were {d} m apart, at {t}.", "at_last": "Its very last samples were {d} m apart, at {t}.", "alone": "one sample of {of} stands alone, {d} off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} off, at {t}",
            "truths": "Compared each with the true path of its own vehicle ({ref}).", "ones": "Compared each with the GNSS of its own vehicle ({ref}) - not the truth: it has an error of its own.",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
@@ -31,7 +31,7 @@ W: Dict[str, Dict[str, Any]] = {
            "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
     "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}{less}, ב{t}.",
            "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)", "scatter": " (בערך ±{n} מ׳ מזה הם של {ref} עצמו)",
-           "between": "ביניהן {x}", "alone": "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}",
+           "between": "ביניהן {x}", "first": "אחריו עד {d} מ׳, ב{t}.", "last": "לפניו עד {d} מ׳, ב{t}.", "at_first": "ממש בהתחלה המרחק ביניהם היה {d} מ׳, ב{t}.", "at_last": "ממש בסוף המרחק ביניהם היה {d} מ׳, ב{t}.", "alone": "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}",
            "truths": "כל אחד בהשוואה למסלול האמיתי של הכלי שלו ({ref}).", "ones": "כל אחד בהשוואה ל־GNSS של הכלי שלו ({ref}) - לא האמת: יש לו שגיאה משלו.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
@@ -104,8 +104,16 @@ def alone(far: Any, lang: str, size: Any = None, at: Any = None) -> List[str]:
     return out
 
 
+def then(n: Dict[str, Any], lang: str) -> List[str]:
+    """What is left of the gap without the first or the last sample, where that one holds the number alone; [] where it does not."""
+    e = n.get("then")
+    return [W[lang][e["side"]].format(d=_m(e["d"]), t=_at(e["t"], lang)).rstrip(".")] if e else []
+
+
 def first(n: Dict[str, Any], lang: str, said: str) -> List[str]:
-    """The sentence of a solution's gap with the samples beside it: where they come again and again (`often`) they are said first, and the gap as what is between them."""
+    """The sentence of a solution's gap with the samples beside it: where they come again and again (`often`) they are said first, and the gap as what is between them.
+    Where the first or the last sample holds the number alone (`then`): what lasts after it, or before it."""
+    said = " ".join([said, *(x + "." for x in then(n, lang))])
     if not n.get("far"):
         return [said]
     apart = alone_said(sorted(n["far"], key=lambda q: q["of"] != n.get("often")), lang)
@@ -187,8 +195,12 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
     else:
         head.append(w["stayed"].format(ref=ref, n=_m(a["noise"])))
         lead.append(w["small"].format(ref=ref))
-    head = first(n, lang, head[0])
     short = head[0].rstrip(".") if leads(a) else ""
+    if a["kind"] != "truth" and not n["stands"] and n.get("then"):       # (the sentence has no number of it)
+        head[0] += " " + w["at_" + n["then"]["side"]].format(d=_m(n["max"]), t=_at(n["t"], lang))
+        n = {**n, "then": None}
+    head = first(n, lang, head[0])
+    short = head[0].rstrip(".") if short and n.get("often") else short
     refs = list(dict.fromkeys([a["ref"], *[x["of"] for x in a["nav"] if x.get("of")]]))
     kind = a["kind"]
     if len(refs) > 1:                                    # (two vehicles in one recording)

@@ -14,7 +14,7 @@ import numpy as np
 
 from svcore.holes import beside
 from svcore.objects import KNOWN_GROUPS, NAMES, base_of, class_of_segment
-from svcore.wild import cleaned, repeats, step_of
+from svcore.wild import FEW, cleaned, repeats, step_of
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -278,7 +278,8 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
     `sigma(solution, t)`: the uncertainty it logged of itself; `own`: a person's own limit (m) - it decides alone.
     Everything that is judged is judged on the recording as it is. Only the number that is said, `max` and its `t` (with `seconds` and `times`), leaves out a place off its
     track in a sample or two (svcore/wild.py): those are in the row, `far`: [{of: whose, d: m off its own track, t, n: samples}], where they are farther than that number; `often`:
-    whose come again and again (wild.repeats), None. Where the doubt rests on such samples alone they are in the number. `found`: wild.cleaned of each track by name; what is
+    whose come again and again (wild.repeats), None; `then`: {d, t, side: first | last} - the number stands in the first or the last sample or two alone, and this is the largest without
+    them; None. Where the doubt rests on such samples alone they are in the number. `found`: wild.cleaned of each track by name; what is
     missing in it is put there."""
     from svcore import nav_judge as nj
     from svcore.navcheck import stretches
@@ -362,26 +363,55 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         else:                                            # what lasts is a gap: three fixes and more
             over = d > STANDS * max(out["noise"], 0.05)
             stands = bool(np.any(np.lib.stride_tricks.sliding_window_view(over, 3).all(axis=1)))
-        i = int(np.argmax(said[1]))
-        top = float(said[1][i])
-        most = top, float(said[0][i])
-        v = _speed(known[ref["obj"]["name"]][0] if lone else a, most[1])
-        if o["name"] in told:                            # what is said is what the distance reads there: judged without the delay and a lone fix, said with them in
+        mine, its = (known[x][0] if lone else tr for x, tr in ((o["name"], tracks[o["name"]]), (ref["obj"]["name"], a)))
+        its = its if truth else fixes(its)
+        if o["name"] in told:
             ts, ds = told[o["name"]]
             more["scatter"] = _quiet(ts, ds) if len(ds) >= 20 else None        # what that distance usually reads: the receiver's own noise and delay
-            if lone:
-                ts, ds = apart(known[o["name"]][0], fixes(known[ref["obj"]["name"]][0]))
+
+        def largest(said: Tuple[np.ndarray, np.ndarray], mine: Track, its: Track) -> Tuple[float, float, float, float]:
+            """(the largest that was judged, when; what is said of it, when)"""
+            i = int(np.argmax(said[1]))
+            top, at = float(said[1][i]), float(said[0][i])
+            if truth:
+                return top, at, top, at
+            # what is said is what the distance reads there: judged without the delay and a lone fix, said with them in
+            ts, ds = told[o["name"]] if said[0] is t else apart(mine, its)                                # noqa: B023
             p_, q_ = around(said[1], i, 0.5 * top)
             in_ = np.flatnonzero((ts >= said[0][p_]) & (ts <= said[0][q_]) & (ds <= 1.5 * np.interp(ts, *said)))
-            if len(in_):
-                k = int(in_[np.argmax(ds[in_])])
-                most = float(ds[k]), float(ts[k])
+            k = int(in_[np.argmax(ds[in_])]) if len(in_) else -1
+            return (top, at, float(ds[k]), float(ts[k])) if len(in_) else (top, at, top, at)
+        top, when, *most = largest(said, mine, its)
+        v = _speed(its, when)
+        then = None
+        for side, end in (("first", when <= max(mine[0][FEW], its[0][FEW])), ("last", when >= min(mine[0][-1 - FEW], its[0][-1 - FEW]))):
+            for k in range(1, FEW + 1) if end and then is None else ():                                   # (the fewest places that take it away)
+                keep = [[x[_from(x_tr, k, side)] for x in x_tr] for x_tr in (mine, its)]
+                q = apart_by(o, *keep) if min(len(x[0]) for x in keep) > 20 else None
+                if q is not None and len(q[1]) >= 20 and q[1].max() * ENDS <= top:
+                    _top, _at, d_, t_ = largest(q, *keep)
+                    then = {"d": d_, "t": t_, "side": side}
+                    break
         long = float(t[-1] - t[0])
         out["nav"].append({"name": o["name"], "max": most[0], "t": most[1], "usual": float(np.median(d)), "end": float(d[-1]),
                            "seconds": top / v if v and v > 1.0 else None, "times": top / unit if unit else None, "stands": stands,
-                           **_beside(most[0], far, *(told.get(o["name"]) or (t, d)), long), **({"lost": [tuple(x) for x in gone]} if gone != lost else {}), **more})
-    out["nav"].sort(key=lambda r: (-int(r["stands"]), -r["max"]))
-    return out
+                           **_beside(most[0], far, *(told.get(o["name"]) or (t, d)), long), "then": then, **({"lost": [tuple(x) for x in gone]} if gone != lost else {}), **more})
+    return {**out, "nav": in_order(out["nav"])}
+
+
+ENDS = 2.0                                               # the first or the last sample or two hold the number alone when it is so many times what is left without them
+
+
+def _from(tr: Track, k: int, side: str) -> slice:
+    """A track without its first or last `k` places (one held until the next is one place)."""
+    at = np.flatnonzero(np.r_[True, (np.diff(tr[1]) != 0) | (np.diff(tr[2]) != 0)])
+    return slice(0 if side == "last" or len(at) <= k else int(at[k]), int(at[-k]) if side == "last" else None)
+
+
+def in_order(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The rows of `compare` as they are told everywhere, the first one leading: what is in doubt (or stands out of what is usual), then by the number that is said. By the number
+    alone a solution with one bad first sample took the line from one in doubt."""
+    return sorted(rows, key=lambda r: (not (r.get("beyond") or ("beyond" not in r and r["stands"])), -r["max"]))
 
 
 Lone = List[Dict[str, Any]]                              # wild samples: {d, t, n, span} and whose: `of`; `late`: s later in the distance it is in
@@ -405,7 +435,12 @@ def _beside(most: float, far: Lone, t: np.ndarray, d: np.ndarray, long: float) -
         i, j = np.searchsorted(t, at), np.searchsorted(t, at, "right")
         # (a moment the distance has no sample at - a fast reference, a slow solution - reads it in part or not at all: by how far off its own track it is)
         return float(d[i:j].max()) if j > i else float(q["d"])
-    out = sorted((q for q in far if reads(q) > most), key=lambda q: -q["d"])
+    out: Lone = []
+    for q in sorted((q for q in far if reads(q) > most), key=lambda q: -q["d"]):
+        twin = lambda x: x["of"] != q["of"] and x["span"][0] < q["t"] < x["span"][1]                      # noqa: B023,E731
+        if not any(twin(x) for x in out):                # (both went off at one moment: once, and by no more than they were apart)
+            out.append({**q, "d": min(q["d"], reads(q))} if any(twin(x) for x in far) else q)
+    out.sort(key=lambda q: -q["d"])
     often = next((w for w in dict.fromkeys(q["of"] for q in out) if repeats(sum(1 for q in out if q["of"] == w), long)), None)
     return {"far": [{k: v for k, v in q.items() if k not in ("span", "late")} for q in out], "often": often}
 

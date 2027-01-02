@@ -1,5 +1,13 @@
 /* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py, heights.py, sweeps_far.py). Do not edit by hand. */
 
+export interface AfterEnd {
+  /** m */
+  d: number;
+  t: number;
+  /** first | last: which end of the recording holds the number alone */
+  side: string;
+}
+
 /** A name that almost gave a role, and why it did not. */
 export interface AlmostRole {
   id: string;
@@ -853,6 +861,8 @@ export interface TrackGap {
   far: WildPlace[];
   /** whose of those come again and again: said before the gap */
   often: string | null;
+  /** the largest without the first or the last sample or two, where those alone hold the number */
+  then: AfterEnd | null;
   /** the moment of what is said first */
   go: number;
   shift: ClockShift | null;

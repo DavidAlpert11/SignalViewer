@@ -128,6 +128,53 @@ def test_a_wild_sample_of_a_fast_reference_is_said_to_a_slow_solution():
     assert n["max"] == pytest.approx(40, abs=0.3) and [(f["of"], f["t"]) for f in n["far"]] == [("a", t[2703])]
 
 
+def test_what_is_in_doubt_leads_whatever_is_larger(tmp_path, monkeypatch):
+    """By the cleaned number alone the one in doubt lost the line to one with a bad first sample."""
+    t, x, y, g = _flight(5, size=30)
+    nav, ekf = g.copy(), 0 * g + 0.5
+    nav[500] += 900
+    ekf[0] += 200
+    monkeypatch.setattr(run_nav, "own_limit", lambda *_a, **_k: 10.0)
+    st, rid = _open(tmp_path, t, truth=(x, y), nav=(x + nav, y), ekf=(x + ekf, y))
+    a = run_nav.navigation(st, rid)
+    assert [n["name"] for n in a["nav"]] == ["nav", "ekf"] and a["said"]["leads"] and "nav\u2069 was off by up to 29.9 m" in a["said"]["short"]
+    two = {"wing__truth": (x + 2000, y), "wing__nav": (x + 2000 + nav, y), "lead__truth": (x, y), "lead__nav": (x + ekf, y)}         # (each against its own)
+    a = run_nav.navigation(*_open(tmp_path, t, **{k: two[k] for k in sorted(two)}))
+    assert [n["name"] for n in a["nav"]] == ["wing.nav", "lead.nav"] and a["said"]["leads"]
+
+
+@pytest.mark.parametrize("truth, hold", [(True, 1), (False, 1), (False, 5)])
+def test_an_end_alone_does_not_hide_what_lasts(tmp_path, truth, hold):
+    t, x, y, g = _flight(5, size=12)
+    gx, gy = _with_gps(t, x, y)
+    k = np.arange(len(t)) // hold * hold
+    gx, gy = gx[k], gy[k]
+    nav = x + g
+    (nav if truth else gx)[:hold] += 2000
+    st, rid = _open(tmp_path, t, nav=(nav, y), **({"truth": (x, y)} if truth else {"gps": (gx, gy)}))
+    a = run_nav.navigation(st, rid)
+    n = a["nav"][0]
+    assert n["max"] == pytest.approx(1994, abs=5) and n["t"] < 1 and n["then"]["side"] == "first" and n["then"]["d"] == pytest.approx(12, abs=3) and n["then"]["t"] == pytest.approx(200, abs=12)
+    assert "at 0 s. After it up to 1" in a["said"]["head"] and "אחריו" in run_nav.navigation(st, rid, "he")["said"]["head"]
+    assert "km" in _map(st, rid)[1] and "at 0 s; after it 1" in _map(st, rid)[1]
+
+
+def test_a_drift_to_the_end_is_no_end_alone():
+    t, x, y, _g = _flight(1)
+    n = rf.compare({"obj": {"name": "a"}, "track": [t, 32 + x / M, 35 + y / M], "kind": "truth"}, [({"name": "b"}, [t, 32 + (x + 0.001 * t ** 2) / M, 35 + y / M])])["nav"][0]
+    assert n["t"] == t[-1] and n["then"] is None
+
+
+def test_both_hopped_by_unlike_sizes():
+    """Said once, and by no more than they were apart then."""
+    t, x, y, g = _flight(5, size=12)
+    a, b = x.copy(), x + g
+    a[700] += 500
+    b[700] += 100
+    n = rf.compare({"obj": {"name": "a"}, "track": [t, 32 + a / M, 35 + y / M], "kind": "truth"}, [({"name": "b"}, [t, 32 + b / M, 35 + y / M])])["nav"][0]
+    assert [(f["of"], round(f["d"])) for f in n["far"]] == [("a", pytest.approx(399, abs=2))]
+
+
 def test_what_comes_again_and_again_is_said_first(tmp_path):
     t, x, y, _g = _flight(1)
     g = np.sin(t / 40)

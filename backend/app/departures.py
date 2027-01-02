@@ -397,7 +397,7 @@ def _gaps(m: _Maker) -> None:
                 continue
             if not (n["beyond"] if nav["kind"] == "truth" else n["stands"]):
                 continue
-            from app.run_nav import W as NW, alone, less, own_of
+            from app.run_nav import W as NW, alone, less, own_of, then
             its = own_of(n, nav)
             head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang, nav), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(its["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(its["gnss"]["name"]), n=num(its["gnss"]["m"])) if its["gnss"] else w["nav_own"].format(n=num(its["noise"])) if its["noise"] and not less(n, m.lang, nav) else "")
@@ -409,7 +409,7 @@ def _gaps(m: _Maker) -> None:
             others = [x for x in nav["nav"] if x["name"] != name]
             rest_ = (NW[m.lang]["other" if len(others) == 1 else "others"].format(list=", ".join(NW[m.lang]["upto"].format(name=iso(x["name"]), d=num(x["max"])) for x in others[:4])
                                                                                   + (" …" if len(others) > 4 else "")).rstrip(".")) if others else ""
-            m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"], _metres(m, ep["level"])), use, *alone(n.get("far"), m.lang), rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(its["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
+            m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"], _metres(m, ep["level"])), use, *(then(n, m.lang) + alone(n.get("far"), m.lang)), rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(its["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
                   ep["t0"], ep["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
 
 

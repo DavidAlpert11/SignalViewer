@@ -117,6 +117,12 @@ class WildPlace(BaseModel):
     n: int = Field(description="samples")
 
 
+class AfterEnd(BaseModel):
+    d: float = Field(description="m")
+    t: float
+    side: str = Field(description="first | last: which end of the recording holds the number alone")
+
+
 class ClockShift(BaseModel):
     s: float = Field(description="s the solution's clock would be late (below 0: early)")
     left: float = Field(description="m: the largest gap then")
@@ -140,6 +146,7 @@ class TrackGap(BaseModel):
     scatter: Optional[float] = Field(description="m of it that are the receiver's own it is measured from")
     far: List[WildPlace] = Field(description="farther out, in a sample or two alone")
     often: Optional[str] = Field(description="whose of those come again and again: said before the gap")
+    then: Optional[AfterEnd] = Field(description="the largest without the first or the last sample or two, where those alone hold the number")
     go: float = Field(description="the moment of what is said first")
     shift: Optional[ClockShift]
     shared: Optional[float] = Field(description="0 - 1, how much of its time the two share; null: nearly all")

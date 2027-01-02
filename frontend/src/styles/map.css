@@ -57,7 +57,7 @@
 .ground-row .ground-under { pointer-events: auto; min-height: 24px; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
 .ground-row .strong { font-weight: 600; }
 .ground-note .note-more { pointer-events: auto; flex: none; min-width: 28px; height: 24px; margin-inline-start: var(--sp-1_5); border: 0; border-radius: var(--r-s); background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
-.ground-row button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.ground-row button:focus-visible, .ground-more:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .ground-more { position: absolute; bottom: calc(100% + var(--sp-1)); inset-inline-end: 0; z-index: 3; max-width: 100%; margin: 0; padding: var(--sp-1) var(--sp-2); list-style: none; pointer-events: auto; border-radius: var(--r-m);
   background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); font-size: var(--fs-sm); }
 .ground-more li { min-height: 24px; display: flex; align-items: center; }

@@ -83,7 +83,7 @@ def asked(store, objects: Objects, reference: Optional[str] = None, compared: Op
 
 def seen(store, objects: Objects, reference: Optional[str] = None, compared: Optional[str] = None, runs: Optional[Dict[str, _Run]] = None, limits: Optional[Dict[str, float]] = None) -> List[Dict[str, Any]]:
     """`objects`: {id, run, lat, lon, alt, altRef, cls, aim}; `reference`, `compared`: the map's pair; `limits`: the page's Settings (run_nav.own_limit). The largest first:
-    [{id, of, d, t, lat, lon, h, lag, scatter, far, often, go, shift, shared, sparse, upright, height}]; `of`: what it is compared with, None: the other solutions.
+    [{id, of, d, t, lat, lon, h, lag, scatter, far, often, then, go, shift, shared, sparse, upright, height}]; `of`: what it is compared with, None: the other solutions.
     Inside one recording it is the run's own answer (chain_answer.navigation: the reference, its kind, the judgement and the number are asked there)."""
     runs = runs if runs is not None else _runs(store, objects)
     have = [q for r in runs.values() for q in r.mine]
@@ -128,7 +128,7 @@ def seen(store, objects: Objects, reference: Optional[str] = None, compared: Opt
         g = rf.together([(q["c"], q["tr"]) for q in navs]) if len(navs) > 1 else None
         if g:
             at = g["odd"] or g["pair"][1]
-            rows.append(_named({"name": at, "of": None if g["odd"] else g["pair"][0], "d": g["max"], "t": g["t"], "lag": 0.0, "scatter": None, "far": g["far"], "often": g["often"], "go": next((f["t"] for f in g["far"] if f["of"] == g["often"]), g["t"]),
+            rows.append(_named({"name": at, "of": None if g["odd"] else g["pair"][0], "d": g["max"], "t": g["t"], "lag": 0.0, "scatter": None, "far": g["far"], "often": g["often"], "then": None, "go": next((f["t"] for f in g["far"] if f["of"] == g["often"]), g["t"]),
                                 "shift": None, "shared": None, "sparse": False, "upright": False, "height": None}, names))
     two = next((q for q in have if q["id"] == compared), None)
     if main and two and frozenset((main["id"], two["id"])) not in said and "other" in (main["c"]["cls"], two["c"]["cls"]) and _pair(main, two):
@@ -178,11 +178,11 @@ def lost_words(objs: List[Dict[str, Any]], lang: str) -> List[Dict[str, Any]]:
 W: Dict[str, Dict[str, str]] = {
     "en": {"said": "{name} {d} from {ref}, at {t}", "sideways": "{name} {d} sideways from {ref}, at {t}", "height": "{name} {d} {way} {ref}, at {t} (sideways {side})",
            "all": "{name} {d} {way} {ref} all along; the largest gap sideways {side}, at {t}", "odd": "{name} {d} sideways from the other solutions, at {t}", "higher": "higher than", "lower": "lower than",
-           "largest": "Largest gap: {x}", "between": "between them {x}", "more": "{n} more", "late": "{d} if its clock is {s} s late", "early": "{d} if its clock is {s} s early", "shared": "in the {p} % of its time the two share",
+           "largest": "Largest gap: {x}", "between": "between them {x}", "first": "after it {d}, at {t}", "last": "before it {d}, at {t}", "more": "{n} more", "late": "{d} if its clock is {s} s late", "early": "{d} if its clock is {s} s early", "shared": "in the {p} % of its time the two share",
            "sparse": "where {ref} has samples close enough: {p} % of the time", "scatter": "±{d} of it is {ref} itself", "lag": "its delay of {s} s taken out", "m": "{v} m", "s": "{v} s", "lost": "no GNSS, {s} s"},
     "he": {"said": "{name} {d} מ־{ref}, ב־{t}", "sideways": "{name} {d} הצידה מ־{ref}, ב־{t}", "height": "{name} {d} {way}{ref}, ב־{t} (הצידה {side})",
            "all": "{name} {d} {way}{ref} לאורך כל הדרך; הפער הגדול ביותר הצידה {side}, ב־{t}", "odd": "{name} {d} הצידה משאר הפתרונות, ב־{t}", "higher": "מעל ", "lower": "מתחת ל־",
-           "largest": "הפער הגדול ביותר: {x}", "between": "ביניהן {x}", "more": "ועוד {n}", "late": "{d} אם השעון שלו מאחר ב־{s} שנ׳", "early": "{d} אם השעון שלו מקדים ב־{s} שנ׳", "shared": "ב־{p}% מהזמן שלו שבו יש את שניהם",
+           "largest": "הפער הגדול ביותר: {x}", "between": "ביניהן {x}", "first": "אחריו {d}, ב־{t}", "last": "לפניו {d}, ב־{t}", "more": "ועוד {n}", "late": "{d} אם השעון שלו מאחר ב־{s} שנ׳", "early": "{d} אם השעון שלו מקדים ב־{s} שנ׳", "shared": "ב־{p}% מהזמן שלו שבו יש את שניהם",
            "sparse": "היכן שהדגימות של {ref} צפופות מספיק: {p}% מהזמן", "scatter": "±{d} מזה הם של {ref} עצמו", "lag": "אחרי הורדת האיחור שלו, {s} שנ׳", "m": "{v} מ׳", "s": "{v} שנ׳", "lost": "בלי GNSS, {s} שנ׳"}}
 
 
@@ -208,6 +208,10 @@ def parts(g: Dict[str, Any], name_of: Any, units: str = "metric", lang: str = "e
     else:
         out = [w["said" if g["upright"] else "sideways"].format(**k)]
     far = run_nav.alone([{**f, "of": name_of(f["of"])} for f in sorted(g["far"], key=lambda f: f["of"] != g["often"])], lang, size, lambda t: ("\u05be" if lang == "he" else "") + at(t))
+    if g["then"]:                                        # (the first or the last sample holds the number alone: what lasts is said beside it)
+        far = [w[g["then"]["side"]].format(d=size(g["then"]["d"]), t=at(g["then"]["t"])), *far]
+    if g["often"] and g["then"]:
+        far = [far[1], far[0], *far[2:]]
     out = [far[0], w["between"].format(x=out[0]), *far[1:]] if g["often"] else out + far                  # (what comes again and again is said first)
     if g["shift"]:
         out.append(w["late" if g["shift"]["s"] > 0 else "early"].format(d=size(g["shift"]["left"]), s=secs(g["shift"]["s"])))

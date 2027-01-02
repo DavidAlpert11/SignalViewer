@@ -103,7 +103,7 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
          found: Optional[Dict[str, Any]] = None, own: Optional[float] = None) -> List[Dict[str, Any]]:
     """`ref`: reference.choose's; `heights`: by name, only of those above one known zero (the reference's with them). `rows`: reference.compare's of these solutions, where
     the recording was asked already, and the `found` it left; `own`: a person's own limit, where it is asked here. Of each solution, the farthest first:
-    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones that are not in the gap], often: whose of them come again and again (they lead), go: the moment of what is named first, shift, shared (None: nearly all), sparse (for the reference's samples being far apart), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
+    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones that are not in the gap], often: whose of them come again and again (they lead), then: reference.compare's, go: the moment of what is named first, shift, shared (None: nearly all), sparse (for the reference's samples being far apart), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
     a = ref["track"]
     if a is None:
         return []
@@ -123,7 +123,7 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
             seen = h is not None
             h = h if h and abs(h["max"]) > n["max"] else None
         part, sparse = _shared(clean, mine)
-        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"], "often": n["often"],
+        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"], "often": n["often"], "then": n["then"],
                     "go": next(f["t"] for f in n["far"] if f["of"] == n["often"]) if n["often"] else h["t"] if h and h["all"] is None else n["t"],
                     "shift": _shift(clean, mine, lag), "shared": part if part < SHARED else None, "sparse": sparse and part < SHARED, "upright": seen, "height": h})
     return sorted(out, key=leads)

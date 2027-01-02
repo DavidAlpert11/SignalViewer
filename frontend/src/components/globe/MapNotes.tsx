@@ -18,7 +18,7 @@ function Told({ text, of }: { text: string; of: string }) {
 }
 
 export default function MapNotes({ notes, told }: { notes: Note[]; told: { text: string; of: string } }) {
-  const t = useT(), any = notes.length > 0, row = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0), [fit, setFit] = useState({ of: "", step: 0 }), [open, setOpen] = useState(false);
+  const t = useT(), any = notes.length > 0, row = useRef<HTMLDivElement>(null), list = useRef<HTMLUListElement>(null), [width, setWidth] = useState(0), [fit, setFit] = useState({ of: "", step: 0 }), [open, setOpen] = useState(false);
   const of = `${width} ${notes.map((n) => n.text).join("|")}`, step = fit.of === of ? fit.step : 0, { row: shown, away, last } = notesAt(notes, step);
   useEffect(() => {
     const el = any ? row.current?.parentElement : null;
@@ -28,7 +28,7 @@ export default function MapNotes({ notes, told }: { notes: Note[]; told: { text:
     return () => ro.disconnect();
   }, [any]);
   useLayoutEffect(() => { const el = row.current; if (el && !last && el.scrollWidth > el.clientWidth + 1) setFit({ of, step: step + 1 }); }, [last, of, step]);
-  useEscape(() => setOpen(false), open);
+  useEscape(() => { if (list.current?.contains(document.activeElement)) list.current.parentElement?.querySelector<HTMLElement>(".note-more")?.focus(); setOpen(false); }, open);
   const live = <Told {...told} />;
   if (!any) return live;
   const one = (n: Note) => (n.go ? <button className={`ground-under${n.strong ? " strong" : ""}`} title={n.title} onClick={() => { setOpen(false); n.go!(); }}>{n.text}</button> : <span className={n.strong ? "strong" : undefined} title={n.title}>{n.text}</span>);
@@ -38,7 +38,7 @@ export default function MapNotes({ notes, told }: { notes: Note[]; told: { text:
         {shown.map((n, i) => <span key={n.key} className={`note-one${i ? "" : " first"}`}>{i ? (n.more ? "; " : " · ") : ""}{one(n)}</span>)}
         {away.length > 0 && <button className="note-more" aria-expanded={open} aria-label={t("notesMore", { n: String(away.length) })} title={t("notesMore", { n: String(away.length) })} onClick={() => setOpen(!open)}>+{away.length}</button>}
       </div>
-      {open && away.length > 0 && <ul className="ground-more">{away.map((n) => <li key={n.key}>{one(n)}</li>)}</ul>}
+      {open && away.length > 0 && <ul ref={list} className="ground-more" tabIndex={0} aria-label={t("notesMore", { n: String(away.length) })}>{away.map((n) => <li key={n.key}>{one(n)}</li>)}</ul>}
     </div></>
   );
 }

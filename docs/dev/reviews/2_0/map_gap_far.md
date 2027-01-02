@@ -189,3 +189,9 @@ The first picture was not measured again (not asked; its reader found 2.2 - 2.5 
 The last two: POS is a solution and no truth, so it is read as a receiver is (`reference.kind_of`). On the map: `same`, 26 solutions, 0 differ.
 
 **Live:** asked each 3 s at most, or a third of the time where the answer takes longer. **Left as it is:** the line of what stands alone in the table of the navigation's solutions (`stage_cards`) is only in the sentence over it.
+
+## After the second reading (2027-01-02)
+- **Who leads:** what is in doubt first, then by the number that is said: one order (`reference.in_order`) for the run's line, two vehicles and the map's pair. By the cleaned number alone a solution with one bad first sample took
+  the line from one in doubt. 150 made recordings (1 - 20 Hz, 1 - 3 solutions, lone samples, bad ends, holes, own limits): none lost its lead against main; 13 have one where main gave the line to a larger one that was fine.
+- **An end alone:** where the first or the last sample or two hold the number, twice and more what is left without them, that is said beside it: *1.99 km, at 0 s; after it 12 m, at 200 s*. The twice is a choice; both are true.
+- **Two tracks that both went off at one moment by unlike sizes:** said once, and no larger than they were apart.
