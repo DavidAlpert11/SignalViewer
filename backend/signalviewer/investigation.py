@@ -496,7 +496,7 @@ def _counted(c: Dict[str, Any]) -> str:
     if c["n"] < 2:
         return "-"
     if c.get("same") and not c["more"]:
-        before = f", seen first at {c['either'] - c['same']} more" if c["either"] > c["same"] else ""
+        before = f", {'seen first at' if c.get('close') else 'before'} {c['either'] - c['same']} more" if c["either"] > c["same"] else ""
         return (f"with {c['same']} of {c['n']}{before}" + (", but both repeat by themselves: cannot tell" if c["steady"] else "")
                 + f"; {c['without'] or 'never'} without" + (" one" if not c["without"] else ""))
     tail = {"more": ", more often than chance", "every": ", more often than chance", "steady": ", but both repeat by themselves: cannot tell"}.get(c["said"], "")

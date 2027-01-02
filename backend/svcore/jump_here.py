@@ -117,8 +117,8 @@ def on_its_way(f: Jumps, at: float) -> Optional[int]:
             if not x or x.slow or not x.lo <= at <= x.t + x.rise:
                 continue
             size = abs(x.size)
-            while k and _goes_on(f.fit(k - 1), x, f.dt):                   # (a later part of a climb: the climb, from where it began)
-                k, x = k - 1, f.fit(k - 1)                                 # type: ignore[assignment]
+            while k and (was := f.fit(k - 1)) and _goes_on(was, x, f.dt):  # (a later part of a climb: the climb, from where it began)
+                k, x = k - 1, was
             if not x.slow:
                 out[k] = max(size, out.get(k, 0.0))
     return max(out, key=lambda k: out[k]) if out else None

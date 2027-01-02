@@ -62,7 +62,8 @@ describe("why did this jump here, in words", () => {
     expect(said("moreWith")).toBe("Most likely worth a look: MODE moved with it, and was seen first at 1 of 10 jumps like this, more often than chance.");
     expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and it was seen first at 2 more.");
     expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
-    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, seen first at 2 more; once with no jump after");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1, close: 1 }))).toBe("With 3 of its 10 jumps, seen first at 2 more; once with no jump after");
     expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
     expect(said("withSteady")).not.toContain("worth a look");
     expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");

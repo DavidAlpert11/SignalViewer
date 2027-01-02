@@ -82,7 +82,7 @@ export function countSaid(t: T, x: JumpCandidate, none = false): string {
   const often = without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without });
   // a state or a set value: with how many it changed, and before how many more - the first sentence's numbers
   const { same = 0, either = 0, more, steady } = x.count;
-  if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
+  if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t(x.count.close ? "whSameFirst" : "whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
   // (before none of them: "never without one" would contradict it)
   if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
   // (first seen, here or at another of them, by too little to be an order: "before all of its jumps" would claim one)

@@ -730,7 +730,7 @@ export const en = {
   whBoth: "Before both of its jumps", whCount: "Before {k} of its {n} jumps", whEvery: "Before all {n} of its jumps, more often than chance", whMore: "Before {k} of its {n} jumps, more often than chance",
   whSeenFirst: "Seen first at {k} of its {n} jumps", whSeenFirstMore: "Seen first at {k} of its {n} jumps, more often than chance",
   whSteady: "Seen first at {k} of its {n} jumps, but both repeat by themselves: cannot tell",
-  whSame: "With {same} of its {n} jumps", whSameMore: "seen first at {extra} more", whSameSteady: "both repeat by themselves: cannot tell",
+  whSame: "With {same} of its {n} jumps", whSameMore: "before {extra} more", whSameFirst: "seen first at {extra} more", whSameSteady: "both repeat by themselves: cannot tell",
   whNever: "never without one", whWithout: "{w} times with no jump after", whWithoutOne: "once with no jump after",
   whUnseen: "Before is not because: something not recorded may have moved both.",
   whBusy: "{name} changes all the time ({n} times in {s} s): it says nothing.", whBusyHead: "Changes all the time",
