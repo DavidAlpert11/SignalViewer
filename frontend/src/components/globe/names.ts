@@ -201,7 +201,7 @@ const CELLS_EVERY = 600;
 /** The returned function ends it. */
 export function keepApart(view: GlobeView, w: Widget): () => void {
   const { scene3 } = view, cz = view.cz!;
-  let last = 0, again = 0, late = 0, on = { of: "", at: -CELLS_EVERY, covers: (_: ScreenBox): boolean => false };
+  let last = 0, again = 0, late = 0, on = { of: "", at: -CELLS_EVERY, covers: (() => false) as (b: ScreenBox) => boolean };
   const covered = (G: GlobeParts, now: number) => {
     const of = `${w.camera.viewMatrix} ${view.live.shownT} ${[...G.drawn.keys()]}`;
     if (of !== on.of && now - on.at >= CELLS_EVERY) on = { of, at: now, covers: tracksOn(cz, w, G) };
