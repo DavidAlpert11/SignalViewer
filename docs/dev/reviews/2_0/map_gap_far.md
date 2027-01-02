@@ -123,3 +123,29 @@ Single runs differ by 2 s and more, so half a second cannot be told here. The qu
 
 **The row on a narrow map:** one row of 24 px, nothing over it (measured at 1440, 900 and 700 x 600, in both languages, also with an illustrated ground): the gap, *Illustrated ground, not real*, *+4*.
 **The budget of a calm first map** (`test_map_calm`) was raised for it: 31 -> 32 controls (the press), 45 -> 52 words (13 are the line). The second solution is said by its size alone where nothing more has to be said of it.
+
+---
+# Stage 3: after the reading (2027-01-02)
+**Written and committed before the rule below was written or run.** The limits of the first table stay as they are. New here:
+
+## What changes in the rule
+1. **Judged on the recording as it is, cleaned only in the number that is said.** A person's own limit, `nav_judge`, *in doubt* and what stands out read every sample, as before M4. The number said is the lasting
+   one, the lone samples beside it with their moment. Where the doubt rests on the lone samples alone (without them there is none), they are the number: *off by up to 79.8 m*.
+2. **Nothing is lone at the first or the last place of a track:** no sample there shows a return. Row B had one in ten of its wild samples at the first place; what is asked of those is now the other thing: it is the gap.
+   They are counted in a row of their own, B-ends, and row B keeps its limit for the rest.
+3. **Lone is what the judge's window does not see:** less than half of the samples in `nav_judge.WINDOW` (5 s). At a sample each 2.5 s and slower nothing is lone.
+4. **What repeats is a fault, not chance.** Chance: one lone sample in ten minutes. When the recording has three and more, and so many or more would come by chance (Poisson) in under 1 of 100 such recordings,
+   they lead: *27 samples up to 60 m off ...; between them 1.0 m*. The ten minutes are a choice, not a measure of any receiver; both numbers are said either way, only their order hangs on it.
+
+| | Case | Asked | Limit |
+|---|---|---|---|
+| B-ends | row B, the wild ones at the first or the last place | said as the gap, its size within 5 %, its moment right | 98 % |
+| J1 | lone samples by chance, one in 10 minutes (Poisson), 1 min - 1 h, 1 - 50 Hz | they do not lead | 98 % |
+| J2 | a lone sample of 20 - 300 m each 2 - 60 s, all along, five and more of them, a slow error of 0.3 - 2 m beside | the planted size is the first number said (they lead, or they are so close together that they are the gap) | 98 % |
+| K | one or two wild samples (row B, not at an end): the verdict with a receiver beside, and with an own limit | as `reference.compare` of main has it | 100 % |
+| L | a simulation's track: straight legs, turns, no noise, no error but a slow one; nothing wild in it | nothing is called lone | 100 % |
+
+**No GNSS:** a pause of a receiver is a loss when it is longer than 1 s, than 5 of its usual steps (as before), **and** than 5 of the usual one of the three steps before it and the three after.
+Asked, each a test: 10 Hz going on at one fix each 2 s: none; the same with a pause of 20 s in the slow part: that one; two vehicles: each by its own receivers only, one without any: nothing said of it.
+
+**Cost:** `compare` at most 1.3 times main's at 30,000, 200,000 and 1,000,000 samples, for the simulation's track and for the shapes of row A. The limits of *Cost* above stay.
