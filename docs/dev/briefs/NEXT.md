@@ -19,7 +19,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **3 of at most 12** (since 2027-01-01 16:12). Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit wholly green: 1b65bac35** (`agent/map-never-vanish`, M3: run 53200149020, 21 of 21, one job on its second run); main has that and the port mend (test_run_port on three systems). Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
+**The last commit wholly green: 1b65bac35** (`agent/map-never-vanish`, M3: run 53200149020, 21 of 21, one job on its second run); main has the same code. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
 1. **The spread, screen B** (`LEAP.md`; a first drawing: `agent/spread` e300a49b0, to be taken up, not merged as it is). Its trial stopped it at 25 wrong of 102, and the engine was mended (`../reviews/2_0/why_times_adi.md`, `why_times_result.md`; on main): of the same 102 one is wrong.
@@ -49,6 +49,7 @@ What is on main and its limits: flagship 2, *why are they different*: with a wid
 - How we work (the owner left it to the manager, 2026-12-31): three lanes by what a mistake costs, flat, the reading before the whole check, the manager builds nothing big (sv-agents). Undo: revert that commit. Two short skills are still to be written: `sv-personas` at the start of stage 3, `sv-round` before round 2.
 
 ## What was tried and failed
+- **The app's port held from the moment it is chosen** (2027-01-01, `agent/port-held`, on main for three hours, reverted): with the socket handed to uvicorn already listening, requests of the page went unanswered (3 browser tests of 90). Why is not known. It went to main after its own test on three systems, without the whole check: a change to how the app starts needs the whole check too.
 - Merging on a third try (2026-12-31, `agent/stands-out-3`): a browser test red twice and green then was taken for load; it was a fault of two requests at once, and it reached main for two hours. **Red twice on one branch stops the merge until there is a cause.**
 - scipy.signal imported in the background after the start: red tests of areas nobody touched with it. Basemap in advance: 231 MB for everybody.
 - The layers measured on GitHub: its core budget is 225 fixed seconds; make it about 7 % of the run's own, then `gh workflow run measure`.
