@@ -187,7 +187,7 @@ As they were: *it moves twice* 2 %; every other limit of the contract and of row
 
 ## Scored once: seeds from 9,600,000, the engine of b4f17ff5c (the next unused seeds: from 9,700,000)
 
-Tuned on seeds from 8,800,000 to 8,803,000. 74 kinds: every world of *when did it begin*, and the older lines that the change can touch. On 60 tuning seeds of each of the 102 older lines the whole answers of both engines were compared: 19 lines differ, all of them bursts,
+Tuned on seeds from 8,800,000 to 8,803,000. 74 kinds: every world of *when did it begin*, and the older lines that the change can touch. On 60 tuning seeds of each of the 102 older lines the whole answers of both engines were compared: 21 lines differ, all of them bursts,
 shared manoeuvres or busy unrelated signals, for only there a signal has two changes beside one jump. So all lines of those families were asked (and the two smoothed copies, for rule 3); in the other older lines no answer of 60 differed, and they were not asked again.
 300 answers, 2,000 where one was false. The run was cut off once by a restart of the machine after 56 kinds and went on with the 18 that were left, with the same engine and seeds.
 
