@@ -140,3 +140,12 @@ def test_the_route_says_what_is_wrong():
         ask = {"ids": ["none/S"], "at": 1.0, "others": [], "a": -1.0, "b": 1.0}
         assert web.post("/api/jumphere/curves", json=ask).status_code == 404
         assert web.post("/api/jumphere/curves", json={**ask, "b": -2.0}).status_code == 400
+
+
+def test_the_command_says_one_sample_and_not_none(tmp_path, capsys):
+    from signalviewer.cli import main
+    path = tmp_path / "one.csv"
+    path.write_bytes(b"Time,S\n5,3\n")
+    for a, b, said in ((4, 6, "S has one sample here: too little to tell a jump."), (7, 8, "S has no samples here.")):
+        assert main(["changed", str(path), "--from", str(a), "--to", str(b), "--about", "S"]) == 3
+        assert said in capsys.readouterr().out

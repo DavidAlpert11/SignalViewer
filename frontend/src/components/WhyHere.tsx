@@ -34,7 +34,7 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const about = q.about;
-  const [pair, setPair] = useState<(Pair & { read: ReadNow }) | null>(null);
+  const [pair, setPair] = useState<(Pair & { read: ReadNow; n: number }) | null>(null);
   const [asking, setAsking] = useState(true);                  // ... or the one on the screen is asked again
   const r = pair?.r ?? null;
   const [err, setErr] = useState("");
@@ -63,7 +63,7 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
     const made = (runs.find((x) => x.format === "derived")?.signals ?? []).map((s) => s.id).filter((id) => !rec || inTarget(runs, rec, id));
     const signal = rec && !about.startsWith("derived/") ? signalInTarget(runs, rec, about) ?? about : about;
     askPair({ signal, a: to.a, b: to.b, at: to.at, sigs: made, runs: rec ? [rec.id] : [home] }, Math.round(Math.max(window.innerWidth, window.screen.width) * (window.devicePixelRatio || 1)), () => mine === turn.current)
-      .then((x) => { if (x && mine === turn.current) { setPair({ ...x, read }); setAsking(false); } })
+      .then((x) => { if (x && mine === turn.current) { setPair({ ...x, read, n: mine }); setAsking(false); } })
       .catch((e) => { if (mine === turn.current) { const m = String((e as Error).message); setPair(null); setAsking(false); setErr(m === "changing" ? t("spChanging") : m); } });
   };
   useEffect(() => {
@@ -134,7 +134,7 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
         {r && <div className="wh-top">
           {top.length > 0 && <h3 className="eyebrow">{t(topKey(r))}</h3>}
           {near?.notes.map((s, i) => <p key={i} className="hint wh-note">{s}</p>)}
-          <Spread r={r} c={pair!.c} said={said} onName={toPlot} />
+          <Spread key={pair!.n} r={r} c={pair!.c} said={said} onName={toPlot} />
         </div>}
         {r?.jump && r.looked && <>
           {groups.length > 0 && <p className="hint wh-unseen">{[t("whUnseen"), only].filter(Boolean).join(" ")}</p>}

@@ -19,8 +19,7 @@ export default function Spread({ r, c, said, onName }: { r: JumpHere; c: SpreadC
   const [px, setPx] = useState(0);
   const rows: SpreadRow[] = spreadRows(r), [a, b] = spreadWindow(r, rows), at = r.jump ? r.jump.t : (r.stretch[0] + r.stretch[1]) / 2;
   const { at: others, state } = behindOf(r);
-  const [open, setOpen] = useState<string[]>([]);              // the rows whose rest is shown
-  useEffect(() => setOpen([]), [r]);
+  const [open, setOpen] = useState<string[]>([]);              // the rows whose rest is shown (of this answer: WhyHere.tsx gives each its own)
   const turnRow = (id: string) => setOpen((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]));
   useEffect(() => {
     const el = box.current!;
