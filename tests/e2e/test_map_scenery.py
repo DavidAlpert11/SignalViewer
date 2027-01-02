@@ -339,11 +339,20 @@ def _pieces_in(body, pieces):
     return frozenset(np.flatnonzero((cKDTree(p[:, :2]).query(want)[0] < 0.5).reshape(-1, 4).all(1)).tolist())
 
 
-class _Live:
-    """A low live flight that comes to a bridge and goes along it, `aside` metres from it, 20 m a step: its page, each picture drawn (the tiles in it), and
-    the answers, which are given back when and in the order the test says."""
+def _small(pg):
+    """The ground blank and a picture of a sixteenth of the pixels, for a test of which tiles are asked for and what they hold: drawn by software, the
+    ground's tiles and the pixels are most of a minute. The camera and the window stay as they are, and so the things' tiles that are asked for."""
+    pg.route("**/api/tiles/offline_land/**", lambda r: r.fulfill(content_type="image/png", body=BLANK))
+    pg.evaluate("setInterval(() => { const g = window.__svGlobe; if (g && !g.widget.isDestroyed()) g.widget.resolutionScale = 0.25; }, 50)")
 
-    def __init__(self, pg, tmp_path, at, back=False, aside=60.0, high=8.0, hold=False):
+
+class _Live:
+    """A low live flight that comes to a bridge and goes along it, `aside` metres from it, a place each 20 m: its page, each picture drawn (the tiles in it),
+    and the answers of the bridge's tiles, which are given back when and in the order the test says. Only what a bridge is proven by is made and drawn:
+    every other tile answers at once that nothing stands there, the ground is blank, and a picture has a sixteenth of the pixels (drawn by software, the
+    pixels, the ground's tiles and the houses were most of each test's minute)."""
+
+    def __init__(self, pg, tmp_path, at, back=False, aside=60.0, high=8.0):
         self.tiles, self.pieces, self.mid, e = _bridge(*at)
         e = -e if back else e
         k = M * math.cos(math.radians(self.mid[0]))
@@ -351,7 +360,8 @@ class _Live:
         # (it begins 220 m before the bridge: past 158 m one may stand beside a flight that is low; past 700 m, in the light mode, none does)
         go = np.arange(-long - 400, long + 300, 20.0)[:, None] * e + aside * np.array([-e[1], e[0]])
         self.path = np.column_stack([self.mid[0] + go[:, 1] / M, self.mid[1] + go[:, 0] / k, np.full(len(go), high)])
-        self.pg, self.n, self.hold, self.held, self.has, self.asked, self.fails = pg, 10, hold, [], [], [], set()
+        self.pg, self.n, self.held, self.has, self.asked, self.fails = pg, 10, [], [], [], set()
+        _small(pg)
         pg.route("**/api/scenery", self._scenery)
         pg.route("**/api/object_track", self._track)
         path = tmp_path / "live.csv"
@@ -376,9 +386,10 @@ class _Live:
         b = r.request.post_data_json
         self.has.append(frozenset())                     # (by the number of its request, as the page counts them)
         self.asked.append((b["x"], b["y"]))
-        self.held.append((len(self.has) - 1, r))
-        if not self.hold:
-            self.give(0)
+        if self.asked[-1] in self.tiles:
+            self.held.append((len(self.has) - 1, r))
+        else:
+            r.fulfill(status=204)                        # (only the tiles a bridge lies over can have a part of it)
 
     def give(self, i):
         at, r = self.held.pop(i)
@@ -417,23 +428,23 @@ class _Live:
         return out
 
 
-# one over two tiles, and one over three: (near it; how many tiles)
-BRIDGES = {"st louis": ((38.640684, -90.200215), 2), "new orleans": ((29.93580, -90.06730), 3)}
+# one over two tiles, and one over three: (near it; how many tiles), and which of its tiles' answers comes after all the others. Each bridge, each order
+# once: what each tile says in every combination is backend/tests/test_scenery.py (a_bridge_is_whole_whatever_each_tile_was_told), on the same bridges
+BRIDGES = [pytest.param((38.640684, -90.200215), 2, 0, id="two tiles, first tile last"), pytest.param((29.93580, -90.06730), 3, -1, id="three tiles, last tile last")]
+BLANK = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkaPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
 
-@pytest.mark.parametrize("last", [0, -1], ids=["first tile last", "last tile last"])
-@pytest.mark.parametrize("name", BRIDGES)
-def test_a_bridge_is_never_half_there_beside_a_live_flight(env, gl_browser, tmp_path, name, last):
+@pytest.mark.parametrize("at,over,last", BRIDGES)
+def test_a_bridge_is_never_half_there_beside_a_live_flight(env, gl_browser, tmp_path, at, over, last):
     """THE KNOWN ANSWER, before the code: every picture, from the first to the last, has all of its pieces or none. The order is forced: no answer comes
     but one by one, with pictures between them, and that of one of its tiles after all the others; then that tile's answers fail."""
-    at, over = BRIDGES[name]
     ctx, pg, errors = _page(env, gl_browser, False)
-    live = _Live(pg, tmp_path, at, hold=True)
+    live = _Live(pg, tmp_path, at)
     assert len(live.tiles) == over
     live.rest(live.tiles[last])
     assert live.drawn()[-1] == len(live.pieces)          # it stands: the flight is 220 m off
     while live.n < len(live.path):
-        live.step(3)
+        live.step(6)
         live.rest(live.tiles[last])
     assert live.drawn()[-1] == 0                         # the flight went along it at 8 m: it is gone
     live.fails.add(live.tiles[last])
@@ -446,14 +457,13 @@ def test_a_bridge_is_never_half_there_beside_a_live_flight(env, gl_browser, tmp_
     ctx.close()
 
 
-@pytest.mark.parametrize("last", [0, -1], ids=["first tile last", "last tile last"])
-@pytest.mark.parametrize("name", BRIDGES)
-def test_a_place_put_beside_a_bridge_takes_all_of_it_at_once(env, gl_browser, tmp_path, name, last):
+@pytest.mark.parametrize("at,over,last", BRIDGES)
+def test_a_place_put_beside_a_bridge_takes_all_of_it_at_once(env, gl_browser, tmp_path, at, over, last):
     """Put on one end of it, moved to the other, moved away - each while the answers are held: never a part of it, and none of it from the first picture
     with the place there; and with a tile that fails from the start, all of it or nothing."""
-    at, _over = BRIDGES[name]
     ctx, pg, errors = _page(env, gl_browser, False)
-    live = _Live(pg, tmp_path, at, hold=True, high=60.0)
+    live = _Live(pg, tmp_path, at, high=60.0)
+    assert len(live.tiles) == over
     live.rest(live.tiles[last])
     whole = len(live.pieces)
     assert live.drawn()[-1] == whole
@@ -509,6 +519,7 @@ def test_after_a_place_with_too_many_the_next_one_has_all_of_its_own(env, gl_bro
         rest = body[20 + m:]
         r.fulfill(status=200, content_type="model/gltf-binary", body=body[:8] + struct.pack("<II", 20 + len(j) + len(rest), len(j)) + body[16:20] + j + rest)
     pg.route("**/api/scenery", scenery)
+    _small(pg)
     _open(pg, str(path))
     wait = lambda at: (pg.wait_for_function(f"([lo]) => {{ const s = {SEEN}; return s.settled && s.things > 200 && Math.abs(s.at[1] - lo) < 0.03; }}", arg=[139.0 + 1.1 * at], timeout=DRAW_BUDGET_S * 1000))      # noqa: E731
     _look(pg, 35.68 + 0.05 * 0.68, 139.0 + 1.1 * 0.68)
@@ -534,6 +545,7 @@ def test_a_long_flight_has_it_only_near_the_part_on_screen(env, gl_browser, tmp_
     path = tmp_path / "long.csv"
     path.write_text("Time,Lat,Lon,RelAlt\n" + "".join(f"{i},{a:.6f},{b:.6f},{400 * min(1, 10 * v, 10 * (1 - v)):.1f}\n" for i, (a, b, v) in enumerate(zip(lat, lon, w))))
     ctx, pg, errors = _page(env, gl_browser, False)
+    _small(pg)
     _open(pg, str(path))
     pg.wait_for_function(f"({SEEN})?.settled", timeout=DRAW_BUDGET_S * 1000)
     assert pg.evaluate(f"({SEEN}).things") == 0
