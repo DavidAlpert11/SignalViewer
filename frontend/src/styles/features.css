@@ -397,16 +397,17 @@ table.vals.cp-table th, table.vals.cp-table td { width: auto; white-space: nowra
 /* why did this jump here (WhyHere.tsx) */
 .wh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .wh-group h4, .wh-made h4 { margin: 0 0 var(--sp-0_5); }
-.wh-row { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-1_5); align-items: baseline; font-size: var(--fs-s); }
-.wh-row > p, .wh-joined { grid-column: 1 / -1; margin: 0; }
-.wh-row .wc-name { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+/* (a name that leaves no room beside it: when it moved goes under it, and neither is cut) */
+.wh-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-1_5); align-items: baseline; font-size: var(--fs-s); }
+.wh-row > p, .wh-joined { flex: 0 0 100%; margin: 0; }
+.wh-row .wc-name { flex: 0 1 auto; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .wh-joined .wh-list { margin-block-start: var(--sp-1); padding-inline-start: var(--sp-2); }
 .wh-top h4 { margin: 0 0 var(--sp-0_5); }
 .wh-top > .wh-list { gap: var(--sp-2); }
 .wh-group p.wh-note, .wh-top p.wh-note { margin: 0 0 var(--sp-1); font-size: var(--fs-s); }
 .wh-section > p.hint, .wh-others > p.hint { font-size: var(--fs-s); }
 .wh-section > .btn.wh-fold { align-self: stretch; flex: none; height: auto; min-height: 28px; padding-block: var(--sp-1); white-space: normal; text-align: start; }
-.wh-rel { white-space: nowrap; }
+.wh-rel { white-space: nowrap; margin-inline-start: auto; }
 .wh-section > p { margin: 0; }
 .wh-again, .wh-back { align-self: flex-start; }
 .wh-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-1); }

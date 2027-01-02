@@ -4,7 +4,7 @@ import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "./jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "./jumpHere";
 
 const tr = (lang: Lang) => ((k: TKey, p?: Record<string, string | number>) => translate(lang, k, p)) as Parameters<typeof countSaid>[0];
 const t = tr("en");
@@ -60,9 +60,9 @@ describe("why did this jump here, in words", () => {
     expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
     expect(said("withFew")).toBe("MODE changed in the same moment; in 9 of 10 jumps like this it was not seen to change before or with it.");
     expect(said("moreWith")).toBe("Most likely worth a look: MODE moved with it, and was seen first at 1 of 10 jumps like this, more often than chance.");
-    expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and before 2 more.");
+    expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and it was seen first at 2 more.");
     expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
-    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");
+    expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, seen first at 2 more; once with no jump after");
     expect(said("before")).toBe("Most likely worth a look: MODE changed 0.5 s before it; one jump only, so it may be chance.");
     expect(said("withSteady")).not.toContain("worth a look");
     expect(said("untold", null)).toBe("Whether anything moved before it cannot be told.");
@@ -106,6 +106,25 @@ describe("why did this jump here, in words", () => {
     expect(topKey({ ...r(), with: [twin], short: { ...r().short!, said: "chance" } })).toBe("whTopSize");
     // one that is more than chance keeps its own heading
     expect(topKey({ ...r(near(-1, 1, { tier: 1 })), short: { said: "moreUntold", name: "P", s: 0, k: 3, n: 3, same: 0, extra: 3, none: 0 } })).toBe("whTop");
+  });
+  it("says of two that are too near that they are, once, and counts one that was only seen first as that", () => {
+    const near = (name: string, line: number) => cand({ id: name, name, group: "cannotTell", why: "near", rel: -0.3, relLo: -0.4, relHi: -0.1, line, lead: true, tier: 3 }, { n: 1, k: 1, said: "one" });
+    const r = answer({ cannotTell: [near("P", 1), near("Q", 2)], short: { said: "untold", name: null, s: null, k: null, n: null, same: null, extra: null, none: null } });
+    const said = "Too near to order: no more than two samples of the slower of the two lie between them, and a beginning is often seen a sample or two late.";
+    expect([nearOnly(r), nearWhy(t, "en", r).notes, nearWhy(t, "en", r).on(r.cannotTell[0])]).toEqual([true, [said], ""]);
+    expect(groupSaid(t, "en", r, r.cannotTell)).toEqual({ notes: [said], why: {} });
+    expect(bandSaid(t, "en", r.cannotTell[0])).toBe("within 0.4 s of it");
+    expect(countSaid(t, cand({ group: "cannotTell", why: "near" }, { close: 1 }))).toBe("Seen first at 3 of its 3 jumps, more often than chance; never without one");
+    expect(countSaid(t, cand({}, { close: 0 }))).toBe("Before all 3 of its jumps, more often than chance; never without one");
+    // a command that surely moved 1 s before, and again in what may be the jump's moment: what its headline says is an order, and no heading denies it
+    expect(nearOnly({ ...r, short: { ...r.short!, said: "before", name: "P", s: 1 } })).toBe(false);
+  });
+  it("says no other moved only where none did, and names the ones that were on their way", () => {
+    const moving = (n: number) => answer({ moving: Array.from({ length: n }, (_, i) => ({ id: `r/m${i}`, name: `m${i}` })) });
+    expect(movingSaid(t, answer())).toBe("");
+    expect(movingSaid(t, moving(2))).toBe("Moved in this time, but did not set off in it: m0, m1");
+    expect(movingSaid(t, moving(10))).toMatch(/m7 and 2 more$/);
+    expect(firstSaid(t, "en", { ...moving(1), short: { said: "moving", name: null, s: null, k: null, n: null, same: null, extra: null, none: null } })).toMatch(/^No other signal set off in this time;/);
   });
   it("gives each line the one reason of its rule", () => {
     expect(reasonSaid(t, "en", cand({ tier: 1 }))).toBe(countSaid(t, cand()));

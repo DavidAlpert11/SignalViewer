@@ -101,10 +101,24 @@ def test_what_a_smaller_move_before_it_says_is_not_denied():
     assert brief(answer({**cand("P", "cannotTell", why="clock"), "also": small}))["said"] == "untold"
 
 
+def test_a_command_that_steps_before_and_again_larger_in_the_jumps_moment_keeps_its_headline():
+    """(its larger step cannot be ordered, and it was nowhere: that it moved 1 s before is known, and is what is said)"""
+    twice = {**cand("cmd", "cannotTell", kind="step", scatter=None, why="noise", rel=.02), "also": [{"t": 29, "rel": -1, "size": 2, "group": "before"}]}
+    a = answer(cand("other", "before", scatter=50, rel=-.5), twice)
+    said = brief(a)
+    assert (said["said"], said["name"], said["s"]) == ("before", "cmd", 1) and names(a) == ["cmd", "other"]
+    # one that only may be in its moment, and never was before: as it was
+    a = answer(cand("other", "before", scatter=50, rel=-.5), {**twice, "also": []})
+    assert brief(a)["said"] == "chance" and names(a) == ["other"]
+
+
 def test_the_signal_itself_written_twice_hides_nothing_that_could_not_be_ordered():
     twin = {**cand("turned over", "with", scatter=5), "itself": True}
     a = answer(twin, cand("big", "cannotTell", scatter=900, why="noise"), cand("MODE", "cannotTell", kind="state", scatter=None, why="noise"), cand("small", "cannotTell", scatter=4, why="noise"))
-    assert brief(a)["said"] == "untold" and names(a) == ["MODE", "turned over", "big"]
+    assert brief(a)["said"] == "untold" and names(a) == ["MODE", "big", "small"]
+    # and three of them fill no line that another could stand on
+    a = answer(*({**cand(f"copy {i}", "with", scatter=900), "itself": True} for i in range(3)), cand("P", "with", scatter=4), cand("Q", "before", scatter=3))
+    assert brief(a)["said"] == "chance" and names(a) == ["P", "Q", "copy 0"]
     # alone it is what moved with it, and another that did is told as ever
     a = answer(dict(twin))
     assert brief(a)["said"] == "chance" and names(a) == ["turned over"]

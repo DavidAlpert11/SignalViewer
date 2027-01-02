@@ -279,6 +279,25 @@ def command_in_a_crowd(r):
     return w
 
 
+# ------------------------------------------------------------------ the one of the fourth mend: what the second trial asked, and no world had
+def two_rates(noise):
+    def make(r):
+        """Two that set off at one moment, each at its own rate and in its own way: the slow one is seen at its next sample, the soft one later yet."""
+        rates = r.choice([2, 5, 10, 20, 50, 100, 250], 2, replace=False)
+        at, w = float(r.uniform(40, 80)), None
+        for name, rate in zip("SP", rates):
+            dt = 1 / float(rate)
+            t = np.arange(r.uniform(0, dt), 120, dt)
+            kind = int(r.integers(5))                                      # (a step, or a line, a square, a cube, S-shaped)
+            rise = r.uniform(4 * dt, max(1.5, 10 * dt))
+            y = 10.0 * (t >= at) if kind == 4 else 10 * soft(t, at, kind, rise)
+            if w is None:
+                w = pointed(t, at, max(rise / 3, 3 * dt))
+            w.sig[name] = (t, np.round(y * r.choice([-1, .3, 1]) + 10 * noise * r.normal(size=len(t)), int(r.choice([1, 2, 4]))))
+        return w
+    return make
+
+
 # ------------------------------------------------------------------ and what is truly apart is still found
 def apart(samples, noise):
     def make(r):
@@ -327,7 +346,8 @@ MORE = {**{f"a growth with no clear start, noise {n:.0%}": (growing(n), .01) for
         **{f"it moves twice, a step and then slowly about the jump, {n} jump{'s' * (n > 1)}": (moved_twice(n), .02) for n in (1, 3)},
         **{f"it moves a little before, and far more in the jump's moment, noise {n:.0%}": (little_then_much(n), .05) for n in (0, .03)},
         **{f"one signal written twice, turned over or scaled, noise {n:.0%}": (turned_over(n), .02) for n in (0, .03)},
-        "a command among ten others that set off about then": (command_in_a_crowd, .01)}
+        "a command among ten others that set off about then": (command_in_a_crowd, .01),
+        **{f"one moment, two rates, noise {n:.0%}": (two_rates(n), .01) for n in (0, .03)}}
 # what is found: the limit
 FOUND = {"steps 2 samples apart": (apart(2, 0), .95), "steps 3 samples apart, noise 5 %": (apart(3, .05), .95),
          "smooth, half to a whole rise before, no noise": (smooth_starts(0, True), .75), "smooth, half to a whole rise before, noise 3 %": (smooth_starts(.03, True), .60),

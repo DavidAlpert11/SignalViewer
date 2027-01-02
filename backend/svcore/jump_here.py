@@ -27,6 +27,8 @@ CLEARLY = 1.5           # times the largest that was surely before: what may be 
 TIE = .1                # of a sample time: two that are so near each other are one
 HIDDEN = .5             # of a sample time: for so long before the last sample that seems still, noise may hide the first of a move
 CLOSER = 3              # ... the closer ones, over all the signals together
+NEED = 2                # samples of the slower signal: no more than so many between two bands, and it is no order (a beginning is often seen a sample or two late)
+MOVING = .1             # of its own range: one that moved by so much is not said to have stood
 CLOSE = 60              # jumps of the signal up to which every candidate's time beside each is worked out exactly
 
 
@@ -54,6 +56,7 @@ class Count(Tally):
     k: int
     n: int
     without: int
+    close: int           # of these k, at how many no more than NEED samples lie between the two: first seen, and no order
     cover: float         # the share of moments with a change of it in the seconds before
     chance: float        # k or more of n by chance, over all candidates (1: not worked out)
     every: bool
@@ -111,8 +114,13 @@ def on_its_way(f: Jumps, at: float) -> Optional[int]:
     if not f.state:
         for k in map(int, np.flatnonzero(f.t[np.maximum(f.first - f.win, 0)] <= at)[-ON_THE_WAY:]):
             x = f.fit(k)
-            if x and not x.slow and x.lo <= at <= x.t + x.rise and not (k and _goes_on(f.fit(k - 1), x, f.dt)):
-                out[k] = abs(x.size)
+            if not x or x.slow or not x.lo <= at <= x.t + x.rise:
+                continue
+            size = abs(x.size)
+            while k and _goes_on(f.fit(k - 1), x, f.dt):                   # (a later part of a climb: the climb, from where it began)
+                k, x = k - 1, f.fit(k - 1)                                 # type: ignore[assignment]
+            if not x.slow:
+                out[k] = max(size, out.get(k, 0.0))
     return max(out, key=lambda k: out[k]) if out else None
 
 
@@ -144,8 +152,13 @@ def came_back(f: Jumps, k: int) -> Optional[dict]:
 
 
 # ------------------------------------------------------------------ (b) before, with, after
-def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
-    """(group, why it cannot be told) of a candidate's change beside the jump: by the bands their times are known in, never by the best guess.
+def _stepped(x: Jump, own: float) -> bool:
+    """From one of its samples to the next (an entry: in its own moment): its band is the time between those two, and no guess."""
+    return x.lo == x.hi or x.kind in ("step", "state") and (not x.fitted or x.hi - x.lo <= 1.001 * own)
+
+
+def seen(p: Jump, s: Jump, dt_p: float, dt_s: float) -> str:
+    """Which of the two was seen first, as far as their bands say: before / with / after / cannotTell. No order yet (`order`); over many jumps it is counted (`count`).
     dt: the sample time of each; 0: it is written only when it changes, at that very moment (lo = hi)."""
     dt = min(dt_p or dt_s, dt_s or dt_p)
     # an entry written at the sample in which the other first differs (or just beside it): one moment to anyone who reads the log, whichever of the two is the entry
@@ -158,21 +171,34 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     # one sample apart is one moment: of two that are worked out in one step the one is often seen in the next, and a slope reaches a sample ahead. So it is asked of the
     # two bands together, before whether they touch; and wide ones are an order only with a whole sample between them: what is a sample off says no more of a wide band than of a narrow one
     if not an_entry and apart <= 2.001 * dt and not gap:
-        return "with", ""
+        return "with"
     # (an entry has its own time, and beside a step it stands; a ramp or a soft start is seen only a sample after it set off, for it sets off from a height of 0)
-    # (and of two that stepped, each from one of its samples to the next, a band is the time between those two and no guess: there too it stands)
-    exact = all(x.lo == x.hi or x.kind in ("step", "state") and (not x.fitted or x.hi - x.lo <= 1.001 * own) for x, own in ((p, dt_p), (s, dt_s)))
-    between = 0.0 if exact or an_entry and "ramp" not in (p.kind, s.kind) else .99 * dt
+    between = 0.0 if _stepped(p, dt_p) and _stepped(s, dt_s) or an_entry and "ramp" not in (p.kind, s.kind) else .99 * dt
     if s.lo - p.hi >= between and not tie:
-        return "before", ""
+        return "before"
     if p.lo - s.hi >= between and not tie:
-        return "after", ""
+        return "after"
     # (an entry was written at its own moment: one sample, unless that is the very one that differs)
-    if an_entry and apart <= ((2 if same else 1) * 1.001 + TIE) * dt and not gap:
+    return "with" if an_entry and apart <= ((2 if same else 1) * 1.001 + TIE) * dt and not gap else "cannotTell"
+
+
+def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
+    """(group, why it cannot be told) of a candidate's change beside the jump: by the bands their times are known in, never by the best guess.
+    An order needs more than NEED samples of the slower of the two between the bands, for a band says where a beginning lies if it is seen as soon as it is there: one that starts softly,
+    or is recorded slowly, is seen a sample or two later. Of two that stepped, each from one of its samples to the next, one sample is enough."""
+    told, slow = seen(p, s, dt_p, dt_s), max(dt_p, dt_s)
+    between = max(s.lo - p.hi, p.lo - s.hi)
+    if told in ("before", "after"):
+        if between >= .99 * slow if _stepped(p, dt_p) and _stepped(s, dt_s) else between > 1.001 * NEED * slow:
+            return told, ""
+        # (an entry a sample before the other steps: one moment, as of any two)
+        if (p.lo == p.hi or s.lo == s.hi) and max(p.hi - s.lo, s.hi - p.lo) <= (1.001 + TIE) * (min(dt_p, dt_s) or slow) and "gap" not in (p.why, s.why):
+            return "with", ""
+    elif told == "with":
         return "with", ""
-    if gap:
+    if "gap" in (p.why, s.why):
         return "cannotTell", "gap"
-    return "cannotTell", p.why if p.hi - p.lo >= s.hi - s.lo else s.why
+    return "cannotTell", "near" if between >= 0 else p.why if p.hi - p.lo >= s.hi - s.lo else s.why
 
 
 ONE_THING = .01         # of the jump: two whose samples lie so near one straight line against each other are one thing written twice
@@ -207,9 +233,10 @@ def place(f: Jumps, p: Jump, g: Jumps, s: Jump) -> Tuple[str, str]:
     return ("with", "") if told[0] == "cannotTell" and twins(f, p, g, s) else told
 
 
-def sooner(p: Jump, s: Jump, group: str) -> bool:
-    """Told as one moment, and yet first seen in the sample before: no order, but over many jumps it is one thing that always comes first, and is counted."""
-    return group == "with" and p.hi <= s.lo and (p.lo < p.hi or s.kind == "ramp")
+def first_seen(f: Jumps, p: Jump, g: Jumps, s: Jump) -> bool:
+    """Seen before the jump, if only in the sample before or by too little to be an order: of one jump it says nothing, but over many it is one thing that always comes first, and is counted."""
+    told = seen(p, s, f.step, g.step)
+    return told == "before" or told == "with" and p.hi <= s.lo and (p.lo < p.hi or s.kind == "ramp")
 
 
 def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
@@ -386,17 +413,16 @@ def _within(times: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
 
 def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, float], candidates: int, s_steady: bool, exact: bool, busy: float = 1.0, least: float = 0.0,
           asked_of: Optional[Jumps] = None) -> Count:
-    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change; one sample earlier counts: `sooner`), and whether that is
+    """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change; one that was only seen first counts: `first_seen`), and whether that is
     more than chance.
     busy, least: what the other signals say of these seconds (`busier`, `most_before`); asked_of: the signal asked about, whose jumps these are."""
     step = asked_of.step if asked_of else 0.0
-    def beside_it(e: Jump, s: Jump) -> str:
-        return (place(f, e, asked_of, s) if asked_of else order(e, s, f.step, step))[0]
+    of = asked_of or Jumps(np.zeros(0), np.zeros(0), 0.0)                      # (not given: its jumps have their own times)
     any_way = f.state and len(np.unique(f.y[f.first])) > 2                     # (a mode: into another one; on and off: the way it went now)
     like = np.ones(len(f), bool) if any_way else f.up == f.up[mine]
     times = f.at[like]
     which = np.flatnonzero(like)
-    n, k = len(jumps), 0
+    n, k, close = len(jumps), 0, 0
     # (a state, an entry, a value that stands still but for its steps: also told at how many of the jumps it changed with them - no chance is worked out from that)
     tally = f.state or f.on_change or not f.noise
     same = either = 0
@@ -404,19 +430,21 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
     # its own time as `fit` tells it, only where it matters: beside a jump
     for s in jumps:
         i0, i1 = np.searchsorted(times, s.t - 1.5 * w), np.searchsorted(times, s.hi + .5 * w, "right")
-        found = beside = False
+        found = beside = clear = False
         for q in range(i1 - 1, i0 - 1, -1):
             e = f.fit(int(which[q])) if tally else None
-            beside = beside or bool(e and beside_it(e, s) == "with")
+            beside = beside or bool(e and place(f, e, of, s)[0] == "with")
             x = f.fit(int(which[q])) if exact else None
             if exact and x is None:
                 continue
             t = x.t if x else float(times[q])
             if t >= s.t - w and t <= s.hi + max(f.step, TIE * step):
                 used[q] = True
-            group = beside_it(x, s) if x else ""
-            found = found or bool(t >= s.t - w and (group == "before" or sooner(x, s, group) if x else t < s.lo))
+            if t >= s.t - w and (first_seen(f, x, of, s) if x else t < s.lo):
+                found = True
+                clear = clear or bool(x and place(f, x, of, s)[0] == "before")
         k += found
+        close += found and not clear
         same += beside
         either += found or beside
     c = max(least, busy * cover(times, w, *span), cover_near(times, np.array([s.t for s in jumps]), w))
@@ -429,7 +457,7 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
     more = n >= 3 and chance <= SURE and not cyc and 2 * follows <= k
     every = more and k == n
     said = "one" if n == 1 else "none" if not k else "every" if every else "more" if more else "steady" if cyc and k > 1 else "both" if n == 2 and k == 2 else "count"
-    out: Count = {"k": k, "n": n, "without": int((~used).sum()), "cover": c, "chance": chance, "every": every, "more": more, "steady": cyc, "said": said}
+    out: Count = {"k": k, "n": n, "without": int((~used).sum()), "close": close, "cover": c, "chance": chance, "every": every, "more": more, "steady": cyc, "said": said}
     if tally:
         out["same"], out["either"] = same, either
     return out
@@ -467,6 +495,24 @@ def like_jumps(f: Jumps, k: int) -> Tuple[List[int], int]:
 
 
 # ------------------------------------------------------------------ the answer
+def _apart(x: Jump, z: Jump, dt_x: float, dt_z: float) -> bool:
+    """Whether an order may be said of two candidates: the same rule (asked only where the bands do not say it at once, for there may be thousands)."""
+    between = max(z.lo - x.hi, x.lo - z.hi)
+    return between >= 0 and (between > 1.001 * NEED * max(dt_x, dt_z) or order(x, z, dt_x, dt_z)[0] in ("before", "after"))
+
+
+def moved(f: Jumps, lo: float, hi: float) -> bool:
+    """Whether it was somewhere else at some time in [lo, hi], though no move of it began there (it was on its way, or goes slowly): by a tenth of all its range, and by more than its noise makes of it."""
+    y = f.y[max(0, int(np.searchsorted(f.t, lo, "right")) - 1):int(np.searchsorted(f.t, hi, "right"))]
+    if len(y) < 2:
+        return False
+    m = max(1, len(y) // 16)
+    means = np.add.reduceat(y, np.arange(0, len(y) - m + 1, m))[:len(y) // m]
+    means[-1] = y[(len(means) - 1) * m:].sum() * m / (len(y) - (len(means) - 1) * m)          # (the last block holds what is left over)
+    far = float(np.ptp(means)) / m
+    return far >= MOVING * float(np.ptp(f.y)) and far > 8 * f.noise / np.sqrt(m)
+
+
 @dataclass
 class Asked:
     signal: str
@@ -480,7 +526,7 @@ class Asked:
 def none_here(asked: Asked, name: str, why: str, looked: Optional[dict] = None, **more) -> Dict[str, Any]:
     """There is no jump to ask about - and so nothing under it."""
     return {"about": {"id": asked.signal, "name": name}, "stretch": [asked.a, asked.b], "looked": looked, "jump": None, "none": why, **{g: [] for g in GROUPS},
-            "busy": [], "madeFrom": [], "still": 0, "noData": [], "looked_at": 0, "made": None, "others": None, "short": None, **more}
+            "busy": [], "madeFrom": [], "moving": [], "still": 0, "noData": [], "looked_at": 0, "made": None, "others": None, "short": None, **more}
 
 
 def _nearest(f: Jumps, a: float, b: float) -> Optional[float]:
@@ -520,7 +566,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     assert s is not None
     if _too_little_before(g, s, others):
         return none_here(asked, name, "few", at=s.t)
-    w = max(1.0, b - a, s.lo - a, 5 * g.step)
+    w = max(1.0, b - a, s.lo - a, 5 * g.step, s.t - s.lo)                  # (at least to where it may have begun)
     begin = min([float(g.t[0]), *(float(f.t[0]) for f in others.values() if len(f.t))])
     end = max([float(g.t[-1]), *(float(f.t[-1]) for f in others.values() if len(f.t))])
     own = float(g.t[0])                                                    # where the signal itself begins: before it, what is usual of it is not known
@@ -536,12 +582,17 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     s_steady = steady(np.array([x.t for x in jumps])) or steady(g.at)
     asked_of = {i: f for i, f in others.items() if not f.flat and len(f.t) >= 2 and i not in made_of_it}
     out: Dict[str, Any] = {x: [] for x in GROUPS}
+    moving: List[Dict[str, Any]] = []
+    steps = {i: f.step for i, f in asked_of.items()}
+    bands: Dict[str, Jump] = {}
     made, busy = [{"id": i, "name": names[i], "how": "recipe"} for i in made_of_it], []
     chances = []
     how_busy = busier(asked_of, jumps, w, (begin, end)) if len(jumps) > 1 else {}
     least = most_before(asked_of, jumps, w) if len(jumps) > 1 else {}
     for i, f in asked_of.items():
         if not len(f):
+            if moved(f, looked["from"], looked["to"]):
+                moving.append({"id": i, "name": names[i]})
             continue
         other_clock = clocks.get(i) != clocks.get(asked.signal)
         known = span_of(f, (begin, end))
@@ -550,6 +601,8 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             chances.append(c)
         near = {q: x for q in in_stretch(f, s.t - w, looked["to"]) if (x := f.fit(q)) and x.hi >= s.lo - w}
         if not near:
+            if moved(f, looked["from"], looked["to"]):
+                moving.append({"id": i, "name": names[i]})
             continue
         if c >= BUSY and len(f) >= 8:
             busy.append({"id": i, "name": names[i], "n": len(f), "seconds": known[1] - known[0]})
@@ -573,8 +626,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             continue
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
         n = tally(q)
+        bands[i] = p
         itself = group == "with" and order(p, s, f.step, g.step)[0] == "cannotTell"        # (`twins`)
-        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": sooner(p, s, group), "change": as_change(p), "rel": 0.0 if itself else p.t - s.t, "relLo": 0.0 if itself else p.lo - s.hi, "relHi": 0.0 if itself else p.hi - s.lo, "itself": itself,
+        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": group == "with" and first_seen(f, p, g, s), "change": as_change(p), "rel": 0.0 if itself else p.t - s.t, "relLo": 0.0 if itself else p.lo - s.hi, "relHi": 0.0 if itself else p.hi - s.lo, "itself": itself,
                            "times": len(near), "count": n, "together": [],
                            # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes
                            "scatter": abs(p.size) / f.noise if f.noise else None, "written": bool(f.on_change),
@@ -584,10 +638,10 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     for group in GROUPS:
         out[group].sort(key=lambda x: (x["change"]["hi"], x["change"]["t"]))   # (by when each surely had begun: the likeliest moment of a noisy one is a guess)
         for x in out[group]:
-            x["together"] = [z["name"] for z in out[group] if z is not x and z["change"]["lo"] < x["change"]["hi"] and x["change"]["lo"] < z["change"]["hi"]]
-    told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made)
+            x["together"] = [z["name"] for z in out[group] if z is not x and not _apart(bands[x["id"]], bands[z["id"]], steps[x["id"]], steps[z["id"]])]
+    told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made) + len(moving)
     jump: Dict[str, Any] = {**as_change(s), "noise": g.noise, "times": abs(s.size) / g.noise if g.noise else None, "drift": J.drift_before(g, s, k), "cameBack": came_back(g, k)}
-    res = {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made,
+    res = {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made, "moving": moving,
             "still": len(others) - told_of - sum(1 for i in made_of_it if i not in others), "noData": [], "looked_at": len(asked_of), "made": None,
             "others": {"n": len(jumps), "against": against, "steady": s_steady, "jumps": [{**as_change(x), "asked": x is s} for x in jumps[:500]],
                        # with one jump there is no strength: only how many would have moved by chance all the same

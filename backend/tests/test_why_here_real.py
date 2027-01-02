@@ -40,7 +40,8 @@ ASKED = [
     # a gust: the wind, the shaking and the motors before the roll; and the way back
     (HEAVY, "Roll", 38, 39.3, (38.40, 38.44), {"Wind": {B}, "Vibe_Z": {B}, "Motor3": {B}, "Mode": {NONE}, "Motor2": {NONE}, "Payload_kg": {NONE}}),
     (HEAVY, "Roll", 39.0, 40, (39.10, 39.16), {"Motor2": {NONE}, "Mode": {NONE}}),
-    (HEAVY, "Wind", 37.5, 38.5, (37.96, 38.04), {"Roll": {A}, "Motor3": {A}, "Vibe_Z": {A}}),
+    # (the wind is known by 38.04, the vibration may have begun from 38.07 on: 1.6 samples of 0.02 s between them, no order any more)
+    (HEAVY, "Wind", 37.5, 38.5, (37.96, 38.04), {"Roll": {A}, "Motor3": {A}, "Vibe_Z": {N}}),
     (HEAVY, "Roll", 20, 21, None, {}),
     # the setpoint steps at 600: the controller (1 s apart) and the heater (0.1 s apart) in that very sample; the inflow at 1500.0, the controller at 1501
     # (it is recorded once a second and stood at 1500: its very next sample. Less than a sample between two sampled bands is no order, so that one cannot be told any more)

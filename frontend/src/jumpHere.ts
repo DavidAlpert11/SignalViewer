@@ -55,7 +55,7 @@ export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
 /** Of one that is shown because nothing can be ordered: the band between the two times, and never a side it may not be on. */
 export function bandSaid(t: T, lang: Lang, x: JumpCandidate): string {
   const before = -x.relLo, after = x.relHi, most = Math.max(Math.abs(before), Math.abs(after));
-  // (all of it on one side, and yet no order: less than a sample lies between the two - to say the side would be to say the order; and as much on both is *within*)
+  // (all of it on one side, and yet no order: no more than two samples lie between the two - to say the side would be to say the order; and as much on both is *within*)
   if (!(Math.min(before, after) > 0.01 * most) || Math.abs(before - after) < 0.1 * most) return relSaid(t, lang, { ...x, group: "with", earlier: false });
   return t("whRelBetween", { b: n3(before, lang), a: n3(after, lang) });
 }
@@ -68,6 +68,7 @@ export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string
   if (x.group !== "cannotTell" || !x.why || !r.jump) return "";
   if (x.why === "clock") return t("whWhy_clock");
   if (x.why === "smoothed") return t("whWhy_smoothed", { name: nameIn(r.about.name) });
+  if (x.why === "near") return t("whWhy_near");
   const own = ownBand(r, x);
   const c = own ? x.change : r.jump;
   return t(`whWhy_${x.why}`, { name: nameIn(own ? x.name : r.about.name), s: n3(c.hi - c.lo, lang), lo: at(c.lo, lang), hi: at(c.hi, lang) });
@@ -84,8 +85,8 @@ export function countSaid(t: T, x: JumpCandidate, none = false): string {
   if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
   // (before none of them: "never without one" would contradict it)
   if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
-  // (with it, and first seen a sample earlier: "before all of its jumps" would contradict that)
-  const head = x.earlier && said !== "steady" ? t(more ? "whSeenFirstMore" : "whSeenFirst", { k, n }) : t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
+  // (first seen, here or at another of them, by too little to be an order: "before all of its jumps" would claim one)
+  const head = (x.earlier || x.count.close) && said !== "steady" ? t(more ? "whSeenFirstMore" : "whSeenFirst", { k, n }) : t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
   return `${head}; ${often}`;
 }
 
@@ -123,13 +124,13 @@ export function topLines(r: JumpHere): TopLine[] {
 }
 
 /** The lines are the nearest of what cannot be ordered: nothing was surely before the jump or with it. */
-export const nearOnly = (r: JumpHere): boolean => { const top = topLines(r); return top.length > 0 && top.some(({ head }) => head.group === "cannotTell") && top.every(({ head }) => (head.group === "cannotTell" || head.itself) && head.tier !== 1); };
+export const nearOnly = (r: JumpHere): boolean => { const top = topLines(r); return top.length > 0 && /^(untold|chance)$/.test(r.short?.said ?? "") && top.some(({ head }) => head.group === "cannotTell") && top.every(({ head }) => (head.group === "cannotTell" || head.itself) && head.tier !== 1); };
 
 /** Why none of these could be ordered, where it is the jump's own time that is not known: once for all of them, and not where its headline has said it
  *  (`jumpNotes`: known only roughly); the others say it on their own line. */
 export function nearWhy(t: T, lang: Lang, r: JumpHere): { notes: string[]; on: (x: JumpCandidate) => string } {
-  const jumps = (x: JumpCandidate) => x.why !== "smoothed" && !ownBand(r, x);
-  return { notes: !r.jump || roughly(r.jump) ? [] : [...new Set(topLines(r).map((l) => l.head).filter(jumps).map((x) => whySaid(t, lang, r, x)))], on: (x) => (jumps(x) ? "" : whySaid(t, lang, r, x)) };
+  const jumps = (x: JumpCandidate) => x.why === "near" || x.why !== "smoothed" && !ownBand(r, x);
+  return { notes: !r.jump ? [] : [...new Set(topLines(r).map((l) => l.head).filter((x) => jumps(x) && (x.why === "near" || !roughly(r.jump!))).map((x) => whySaid(t, lang, r, x)))], on: (x) => (jumps(x) ? "" : whySaid(t, lang, r, x)) };
 }
 
 /** What the lines are, by what the first sentence says. */
@@ -141,6 +142,15 @@ export const folded = (r: JumpHere) => GROUPS.map((group) => ({ group, rows: r[g
 const FOLD_KEY = { before: "whFoldBefore", with: "whFoldWith", cannotTell: "whFoldCannotTell", after: "whFoldAfter" } as const;
 export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map(({ group, rows }) =>
   (rows.length === 1 ? t(`${FOLD_KEY[group]}One`) : t(FOLD_KEY[group], { n: rows.length }))), ", ") });
+
+const NAMED = 8;
+/** Those that moved in this time and did not set off in it: the first of them by name, the others counted. */
+export function movingSaid(t: T, r: JumpHere): string {
+  const names = (r.moving ?? []).map((x) => nameIn(x.name));
+  if (!names.length) return "";
+  const list = names.slice(0, NAMED).join(", ");
+  return names.length > NAMED ? t("whMovingMore", { names: list, n: names.length - NAMED }) : t("whMoving", { names: list });
+}
 
 /** The others written in the same entry: how many, and of which record. */
 export function joinedSaid(t: T, n: number, name: string): string {
@@ -161,7 +171,7 @@ export function reasonSaid(t: T, lang: Lang, x: JumpCandidate): string {
 export function groupSaid(t: T, lang: Lang, r: JumpHere, rows: JumpCandidate[]): { notes: string[]; why: Record<string, string> } {
   const why: Record<string, string> = {};
   const notes: string[] = [];
-  const kind = (x: JumpCandidate) => (x.group === "cannotTell" && x.why ? `${x.why}/${x.why === "clock" || x.why === "smoothed" || !ownBand(r, x) ? "S" : "own"}` : "");
+  const kind = (x: JumpCandidate) => (x.group === "cannotTell" && x.why ? `${x.why}/${x.why === "clock" || x.why === "smoothed" || x.why === "near" || !ownBand(r, x) ? "S" : "own"}` : "");
   for (const k of new Set(rows.map(kind).filter(Boolean))) {
     const xs = rows.filter((x) => kind(x) === k);
     if (xs.length === 1) why[xs[0].id] = whySaid(t, lang, r, xs[0]);

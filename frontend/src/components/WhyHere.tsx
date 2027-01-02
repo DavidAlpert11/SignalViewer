@@ -4,7 +4,7 @@ import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, movingSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
@@ -128,6 +128,7 @@ export default function WhyHere() {
         {r.busy.map((x) => <p key={x.id} className="hint wh-busy" data-name={x.name}>{t("whBusy", { name: nameIn(x.name), n: x.n, s: num(x.seconds) })}</p>)}
         {madeOf("recipe") && <p className="hint wh-madefrom">{t("whMadeFrom", { name: nameIn(name), names: madeOf("recipe") })}</p>}
         {madeOf("smoothed") && <p className="hint wh-madefrom">{t("whMadeSmoothed", { name: nameIn(name), names: madeOf("smoothed") })}</p>}
+        {movingSaid(t, r) && <p className="hint wh-moving">{movingSaid(t, r)}</p>}
         {r.still > 0 && <p className="hint wh-still">{r.still === 1 ? t("whStillOne") : t("whStill", { n: r.still })}</p>}
         {r.noData.length > 0 && <p className="hint">{t("whNoData", { names: r.noData.map(nameIn).join(", ") })}</p>}
         {r.others && <div className="wh-others">
