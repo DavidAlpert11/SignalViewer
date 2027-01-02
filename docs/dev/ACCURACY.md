@@ -1300,3 +1300,19 @@ tuning answers differed between the two engines. All the lines: [`reviews/2_0/wh
 
 To know beside the numbers: *it cannot be told* is still said of 27 % of the first trial's questions, and now always with at least one signal. Where many signals step in one sample, which three are shown is decided by the order of the file (question 78).
 Found by the reading after it (Adi), for the next change of the engine, neither in the first trial's 161 questions: a command that steps first and again, larger, in the jump's own moment loses the headline (`jump_short.py:84-88`, `:104`); three copies of the asked signal can fill all three lines (`:57`, `:106`). The seeds 9,750,000 - 9,750,149 were used in that reading: the next score begins at 9,800,000.
+
+### 2027-01-02, commit 0e5d3cc5d, rows 16 (by the builder; in pieces, judged by tools/accuracy_why.py)
+
+Scored once, on the seeds from 9800000, after the rule that the second trial of the picture asked for (*an order needs more than two samples of the slower signal between the two bands, one where both are steps*): all 137 kinds, **4 misses**. The engine is frozen at this commit for the third trial.
+All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md), *The fourth mend*.
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 16 | one moment, recorded at two rates, noise none / 3 %: an order, 1.50 / 1.55 % (11 / 4 % before the rule) | 1 % | **MISS** |
+| 16 | found: smooth starts, noise 3 %: 51.3 % (58.7 before) | 60 % | **MISS** |
+| 16 | found: the true predecessor, the worst case 88.1 % (nine cases under the limit; over all 94.2 %) | 95 % | **MISS** |
+| 16 | one step of one loop, noise 1 / 3 %: 0.60 / 0.65 %; a growth with no clear start: 0.70 % (misses until now) | 1 % | ok |
+| 16 | steps 2 and 3 samples apart, found: 100 %; the older lines, false: at most 0.60 % | 95 %; 1 % | ok |
+| 16 | 60 signals of 1 M samples: 1.73 s | 2 s | ok |
+
+The price, chosen by the manager because a false order is worse than silence: *before* is said of 39.2 % of what truly came before (44.9), *cannot be told* of 13.0 % of the candidates (7.4). Hardest hit: one side at 1 - 4 Hz (67 -> 4 %), a lag and its command (82 -> 35 %).
