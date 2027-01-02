@@ -11,7 +11,7 @@
   #wrap:has(#drawn:not([hidden])) .svrel { bottom: 52px; }       /* over the line about the picture, not on it */
   #wrap:has(#coarse:not([hidden])) .svrel { bottom: 80px; }       /* over the line about the ground, not on it */
   #drawn { position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 60%; margin: 0; background: var(--panel); border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--ink, inherit); pointer-events: none; }
-  #drawn.goes { pointer-events: auto; cursor: pointer; text-decoration: underline dotted; }
+  #drawn .goes { pointer-events: auto; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; text-decoration: underline dotted; }
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
   #wrap #mini { position: absolute; inset: auto; top: 40px; inset-inline-end: 8px; width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: crosshair; }
   #errscale { position: absolute; top: 8px; inset-inline-end: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 11px; }
@@ -78,8 +78,11 @@ if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
 if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
 if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no credits of one
 // on the picture itself, so that it stays when the page is photographed: what is drawn there and is not so
-const said = (larger) => { const x = [D.nowhere, D.guess ? S.guess : "", D.drawn ? S.drawnGround : "", larger ? S.notToScale : "", D.under].filter(Boolean).join(" · ");
-  if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
+// (the gap between navigation and truth first, then where a track does not fit the ground, then what the ground is: as the app's map, MapNotes.tsx)
+const said = (larger) => { const q = $("drawn"), x = [D.gap && D.gap.text, D.under, D.drawn ? S.drawnGround : "", D.nowhere, D.guess ? S.guess : "", larger ? S.notToScale : ""];
+  if (q.dataset.said !== String(larger)) { q.dataset.said = String(larger); q.hidden = !x.some(Boolean); if (D.drawn) $("coarse").style.bottom = "34px";
+    q.replaceChildren(...x.map((text, i) => [text, i]).filter(([text]) => text).flatMap(([text, i], k) => { const go = i < 2 ? ["gap", "under"][i] : "", e = document.createElement(go ? "button" : "span"); e.textContent = text;
+      if (go) { e.type = "button"; e.className = "goes"; e.onclick = () => window.__scene && window.__scene.to && window.__scene.to(go); } return k ? [document.createTextNode(" · "), e] : [e]; })); } };
 said(false);
 // one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as the app: globe/tracks.ts oneVehicle)
 const pairs = new Map();
@@ -302,6 +305,9 @@ if (!webgl()) {
     const under = new T.Mesh(line, edge); under.frustumCulled = false; under.renderOrder = -1; under.visible = !over; mesh.add(under);
     const behind = hiddenMesh(line, lineMat(o.color, Math.max(1.2, tw * 0.6), 0, 0, 0.45), false), dashes = lowGeo ? hiddenMesh(lowGeo, lineMat(o.color, tw, 7, 6, 0.8), true) : null;
     if (!o.aim) { mesh.add(behind); if (dashes) mesh.add(dashes); }
+    // M4: where it went on with no receiver: a wide soft band in its colour (globe/lost.ts)
+    const away = (o.lost || []).length ? new Set(o.t.map((_, i) => i).filter((i) => o.lost.some(([a, b]) => o.t[i] >= a && o.t[i] <= b))) : null, lostGeo = away ? shared(whole, (i) => o.cut.has(i) || !(away.has(i) && away.has(i + 1))) : null;
+    if (lostGeo && !o.aim) { const bm = lineMat(o.color, tw + 11, 0, 0, 0.32); mats.push(bm); const band = new T.Mesh(lostGeo, bm); band.frustumCulled = false; band.renderOrder = -2; mesh.add(band); }
     // a place alone between two holes has no line: a dot of the line's own width and more - no point is left out of a picture
     const lone = o.aim ? [] : o.t.map((_, i) => i).filter((i) => (o.cut.has(i) || i === o.t.length - 1) && (o.cut.has(i - 1) || !i));
     const dots = lone.length ? new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: col, size: tw + 3.5, sizeAttenuation: false })) : null;
@@ -344,7 +350,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, tinted, lone, dots, line, lowGeo, hid: [behind, dashes].filter(Boolean), mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, tinted, lone, dots, line, lowGeo, lostGeo, hid: [behind, dashes].filter(Boolean), mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -538,9 +544,8 @@ if (!webgl()) {
   const pts = new Map(); let pinch = null;
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", () => { autoFit = false; });
-  if (D.under && D.deepest) { const q = $("drawn"), [e, n, u] = D.deepest; q.classList.add("goes"); q.setAttribute("role", "button"); q.tabIndex = 0;      // a press: to the deepest place
-    const go = () => { autoFit = false; above = level = false; glideTo({ x: e, y: u * ex, z: -n, r: 1200, ph: 0.95 }); };
-    q.addEventListener("click", go); q.addEventListener("keydown", (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); go(); } }); }
+  const toPlace = (what) => { const [[e, n, u], r] = what === "gap" ? [D.gap.at, D.gap.r] : [D.deepest, 1200];      // a press: to the gap (and its time), to the deepest place
+    autoFit = false; above = level = false; if (what === "gap") { slider.value = Math.min(t1, Math.max(t0, D.gap.t)); draw(); } glideTo({ x: e, y: u * ex, z: -n, r, ph: 0.95 }); };
   canvas.addEventListener("wheel", () => { autoFit = false; }, { passive: true });
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); canvas.classList.add("drag"); $("tip").style.display = "none"; });
   const up = (e) => { pts.delete(e.pointerId); pinch = null; if (!pts.size) canvas.classList.remove("drag"); };
@@ -592,7 +597,7 @@ if (!webgl()) {
       const from = trail.from(t);                                  // the trail's row under the time
       if (from === null) ob.line.setDrawRange(0, Infinity);
       else { const k0 = from === Infinity ? k : from === -Infinity ? 0 : idxAt(o, from); ob.line.setDrawRange(6 * k0, 6 * Math.max(0, k - k0)); }
-      if (ob.lowGeo) ob.lowGeo.setDrawRange(ob.line.drawRange.start, ob.line.drawRange.count);
+      for (const g of [ob.lowGeo, ob.lostGeo]) if (g) g.setDrawRange(ob.line.drawRange.start, ob.line.drawRange.count);
       if (lg.hidden(objs.indexOf(ob))) ob.visible = false;           // P6: hidden in the legend
       // sitting on the object (within 15 m of it): not its own model, nor one within 20 m (a solution of the same
       // vehicle would fill the view)
@@ -768,7 +773,7 @@ if (!webgl()) {
     nEv = 0;
     comingDown(put, t);
     // M1: the highest point; from above, where two cross, which is the higher (the app's globe/heights.ts)
-    if (!follows()) for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind !== "peak" && !above || who >= 0 && lg.hidden(who)) continue;
+    if (!follows()) for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind === "cross" && !above || who >= 0 && lg.hidden(who)) continue;
       const s = toScreen(q.e, q.u * ex, -q.n); if (s[2] >= 1) continue;
       put("highm", s[0], s[1]).style.borderColor = q.color; 
       const at = stand(s[0], s[1], q.text);
@@ -953,6 +958,7 @@ if (!webgl()) {
   fit(); update();
   if (follows()) sph.r = 1500;
   showDisplay();
+  window.__scene.to = toPlace;
   window.__scene.glideTo = glideTo;                                // P10: the story flies the camera
   // P10: a Story moment flies to its object - On the object at ~400 m, close (70 m, low) for a bank, an error,
   // a takeoff or a landing; at the end the reader's own camera comes back (unless they stayed on a moment)

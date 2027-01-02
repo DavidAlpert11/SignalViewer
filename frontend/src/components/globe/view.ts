@@ -8,7 +8,7 @@ import type { C, ObjState, Track3 } from "../globe3dParts";
 
 type Cart = import("cesium").Cartesian3;
 
-export interface Drawn { idx: number[]; /** after which of its points it has no place until the next one: no line there */ cuts: Set<number>; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
+export interface Drawn { /** its stretches with no receiver (lost.ts) */ lost?: { t: number[]; pos: import("cesium").Cartesian3[]; line: import("cesium").Polyline }[]; lostWord?: import("cesium").Label; idx: number[]; /** after which of its points it has no place until the next one: no line there */ cuts: Set<number>; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
   fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
   /** its name is asked for now (one of a few at one place is written with the others: joinNames) */
   named?: boolean; name?: string; joined?: boolean; mark?: import("cesium").Label;

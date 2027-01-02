@@ -36,6 +36,7 @@ import numpy as np
 
 from svcore import navcheck as nc
 from svcore import reportparts as rp
+from svcore import reference
 from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
@@ -282,6 +283,7 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
     out = {"loops": loops, "outputs": outputs, "mixer": mixer if mixer["outputs"] else None, "speedWeight": weight,
            "sensors": sensors, "model": model,
            "truth": next((o for o in objs if o.get("cls") == "truth" and not o.get("aim")), None),
+           "truths": [o for o in objs if o.get("cls") == "truth" and not o.get("aim")],         # (two vehicles in one recording: each its own)
            "navigation": [_with_std(o, ids, names) for o in objs if o.get("cls") == "navigation" and not o.get("aim")],
            "receivers": receivers,
            "waypoints": [o for o in objs if o.get("aim") == "waypoint"],
@@ -1455,10 +1457,19 @@ def _late(ref: Sequence[Series], mine: Sequence[Series], least: float) -> Option
     return {"lag": round(lag, 2), "d": d, "rest": rest}
 
 
+def own_truths(p: Dict, read: Reader) -> Dict[str, Dict]:
+    """Two vehicles in one recording: the truth each receiver and solution goes with (reference.own_reference). {}: there is one truth."""
+    if not p.get("truth") or len(p.get("truths") or []) < 2:
+        return {}
+    placed = [(o, tr) for o, tr in ((o, reference.track(o, read)) for o in [*p["truths"], *p["navigation"], *p["receivers"]]) if tr]
+    return reference.own_reference(p["truth"], placed) if any(o is p["truth"] for o, _t in placed) else {}
+
+
 def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence[str] = ()) -> List[Dict]:
     o = o or DEFAULTS
     out: List[Dict] = []
     truth = p.get("truth")
+    its_truth = own_truths(p, read)
     # an IMU is one element: its accelerometers and gyros together (their rate and gaps; what they measure is checked by
     # the navigation's consistency checks)
     imus: Dict[str, List[Dict]] = {}
@@ -1499,11 +1510,12 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
                 continue
             ids = [rcv["picks"][r]["id"] for r in ("lat", "lon", "alt") if rcv["picks"].get(r)]
             el["ids"] = ids
-            tpk = truth["picks"] if truth else {}
+            mine = its_truth.get(rcv["name"]) or truth
+            tpk = mine["picks"] if mine else {}
             el["ref"] = [tpk[r]["id"] for r in ("lat", "lon", "alt") if tpk.get(r)]
             g = gaps(*read(ids[0]))
-            if truth and len(ids) >= 2:
-                tp = truth["picks"]
+            if mine and len(ids) >= 2:
+                tp = mine["picks"]
                 tr = [read(tp[r]["id"]) for r in ("lat", "lon", "alt") if tp.get(r)]
                 d = nav_error(tr, [read(i) for i in ids])
                 n = {"bias": d["rms"], "noise": None, "lag": None, "rms": d["rms"], "max": d["max"], **g}
@@ -1670,7 +1682,20 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
     tvel, tvel_derived = _velocity(truth, read, tpos) if truth else (None, False)
     tatt = _attitude_deg(truth, read) if truth else None
     positions: Dict[str, Optional[List[Series]]] = {nav["name"]: _position(nav, read) for nav in p["navigation"]}
+    one = (truth, tpos, tvel, tvel_derived, tatt, rcv, ans)          # what a solution is judged against; of another vehicle: its own
+    rows = {r["name"]: r for r in ans.get("nav") or []}
     for nav in p["navigation"]:
+        truth, tpos, tvel, tvel_derived, tatt, rcv, ans = one
+        row_ = rows.get(nav["name"]) or {}
+        its = next((o for o in p.get("truths") or [] if o["name"] == row_.get("of")), None) if truth else None
+        if its is not None:
+            truth, tpos, tatt = its, _position(its, read), _attitude_deg(its, read)
+            tvel, tvel_derived = _velocity(its, read, tpos)
+            rcv = next((o for o in p["receivers"] if o["name"] == (row_.get("gnss") or {}).get("name")), None)
+        if row_.get("of"):
+            ans = {**ans, "ref": row_["of"], "gnss": row_["gnss"], "noise": row_["noise"]}
+        if row_.get("lost") is not None:
+            ans = {**ans, "lost": row_["lost"]}
         pk = nav["picks"]
         pos = positions[nav["name"]]
         el: Dict[str, Any] = {"element": nav["name"], "status": "ok", "why": [], "numbers": {"frame": nav.get("pos")}, "spans": [],
@@ -1732,7 +1757,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             el["why"].append(("navLeft" if odd["all"] else "navLeftThen", {"max": odd["max"], "t": odd["t"], "r": odd["rest"]}))
         for other in p["navigation"]:
             op = positions.get(other["name"])
-            if other is nav or op is None:
+            if other is nav or op is None or (rows.get(other["name"]) or {}).get("of") != row_.get("of"):
                 continue
             d = nav_error(op, pos, np.inf)
             el["numbers"].setdefault("vs", []).append({"other": other["name"], "rms": d["rms"], "max": d["max"]})
@@ -1822,7 +1847,8 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 out.append({"element": nav["name"] + " · IMU alone", "kind": "insalone", "status": "none", "ids": [],
                             "why": [("unreadable", {"e": str(ex)})], "numbers": {}})
     from svcore.reference import published
-    placed: Dict[str, Sequence[Series]] = {k: v for k, v in positions.items() if v is not None}
+    truth, tpos, tvel, tvel_derived, tatt, rcv, ans = one
+    placed: Dict[str, Sequence[Series]] = {k: v for k, v in positions.items() if v is not None and not (rows.get(k) or {}).get("of")}      # (of one vehicle)
     if len(placed) >= 2:                                 # the solutions together: their spread, the one flown on
         sp = cn.spread(placed)
         main = p["navigation"][0]["name"]

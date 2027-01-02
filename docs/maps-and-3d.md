@@ -271,6 +271,7 @@ names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for
 
 **Heights at a glance** (`components/globe/heights.ts`; the answers: `POST /api/track_heights`, `backend/app/heights_seen.py`, rules and limits in `backend/svcore/aloft.py`; the
 report's page and picture read the same).
+- **Largest gap**: how far the solution was from what it is compared with, sideways unless it says height. It is the number of the line over the map, and no fault by itself: it depends on the flight. One or two samples that stand alone are said beside it; your own limit reads every sample. A wide band on a track: no GNSS there.
 - **A dashed stretch of a track** is under the ground we know, by more than that ground and the track's height are known to. One line on the map says how much of the track, how deep and how coarse the ground is; a press goes to the deepest place. It says that the
   two do not fit, not which of them is wrong. A stretch that a hill only hides is drawn faint. Where heights are more than 1 km apart (most of the world offline: 3.7 km) nothing is said, and what is hidden is only drawn faint.
   Over the sea and lakes nothing is said. About 1 in 60 of our test tracks was said falsely, mostly drives in steep country.

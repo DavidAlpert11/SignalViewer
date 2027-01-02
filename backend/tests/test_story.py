@@ -129,3 +129,20 @@ def test_a_hands_breadth_is_no_moment(tabor):
     close = dict(tabor[0], name="nav", lat=tabor[0]["lat"] + 0.4 / 111320)
     ms = moments([tabor[0], close], [], {"primary": "truth", "secondary": "nav"})
     assert "largest_error" not in [m["kind"] for m in ms]
+
+
+def test_nothing_is_taken_from_inside_a_hole():
+    """M4: a receiver lost for a minute in a turn: the straight line across it was told as the largest error (24.5 m of 3.4)."""
+    import numpy as np
+    from svcore.story import moments
+    t = np.arange(0, 400, 0.5)
+    lat, lon = 32 + 300 * np.sin(t / 30) / 111195, 35 + 300 * np.cos(t / 30) / 94300
+    keep = (t < 200) | (t > 240)
+    off = 3 * np.exp(-((t - 100) / 8) ** 2) / 111195
+    for also in ({}, {"cls": "truth"}):
+        got = moments([{"name": "truth", "t": t, "lat": lat, "lon": lon, "alt": None, **also}, {"name": "gps", "t": t[keep], "lat": (lat + off)[keep], "lon": lon[keep], "alt": None}], [], {"primary": "truth", "secondary": "gps"})
+        m = next(x for x in got if x["kind"] == "largest_error")
+        assert abs(m["t"] - 100) < 1 and "3.0 m north" in m["text"], m
+    # two vehicles: neither their nearest nor their farthest is inside it
+    far = moments([{"name": "a", "t": t, "lat": lat, "lon": lon, "alt": None}, {"name": "b", "t": t[keep], "lat": 32 + 0 * t[keep], "lon": 35 + 0 * t[keep] + (t[keep] - 220) ** 2 * 1e-6, "alt": None}], [], {"primary": "a", "secondary": "b"})
+    assert not any(200 < x["t"] < 240 for x in far if x["kind"] in ("closest", "farthest"))

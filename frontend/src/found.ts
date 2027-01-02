@@ -204,7 +204,7 @@ function shownFirst(run: RunInfo, cands: Candidate[], ch: ChainResult | null): {
   const ref = (ch?.answer?.said ? ch.answer.ref : null) ?? null;
   // ... and one that the headline accuses: a map that says "gnss is late" shows the gnss
   const named = new Set((ch?.answer?.front?.list?.items ?? []).slice(0, 1).flatMap((q) => q.signals.map((n) => `${run.id}/${n}`)));
-  return { objs: cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id))), ref };
+  return { objs: cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || ch?.answer?.nav.some((n) => n.of === c.name) || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id))), ref };
 }
 
 /** The map can be drawn before the run is checked: every object has a place of its own in the recording. One that hangs on a start
@@ -240,7 +240,7 @@ async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string, drawn:
   if (more.length) await addFoundObjects(more, plot.id);
   const now = plotNow();
   if (!now) return;
-  if (pairOf(now) === pairOf(drawn)) pairRefNav(plot.id, cands, ref, ch.answer?.nav[0]?.name);
+  if (pairOf(now) === pairOf(drawn)) pairRefNav(plot.id, cands, ch.answer?.nav[0]?.of ?? ref, ch.answer?.nav[0]?.name);
   const high = ch.answer?.heights;
   if (readElsewhere(high)) useApp.getState().commit((ws) => {
     for (const o of ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.id === plot.id)?.objects ?? []) {
@@ -270,7 +270,7 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
     if (!isEmptyStart()) actions.addTab();
     const at = activeTab(useApp.getState().ws).id;
     const { plotId } = await addFoundObjects(objs);
-    if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairRefNav(plotId, cands, ref, ch?.answer?.nav[0]?.name); }
+    if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairRefNav(plotId, cands, ch?.answer?.nav[0]?.of ?? ref, ch?.answer?.nav[0]?.name); }
     useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map";
       // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
@@ -412,7 +412,7 @@ function endToEndByNames(run: RunInfo, stay: boolean) {
  *  middle of the other solutions (backend/svcore/reference.py `together`): the screen draws the number the sentence says. */
 const accusedNav = (ch: ChainResult): { name: string; refs: string[] } | null => {
   const a = ch.answer, g = a?.together;
-  if (a?.ref && a.nav[0]) return { name: a.nav[0].name, refs: [a.ref] };
+  if (a?.ref && a.nav[0]) return { name: a.nav[0].name, refs: [a.nav[0].of ?? a.ref] };
   if (a?.kind !== "none" || !g) return null;
   return g.odd ? { name: g.odd, refs: g.names.filter((n) => n !== g.odd) } : { name: g.pair[0], refs: [g.pair[1]] };
 };

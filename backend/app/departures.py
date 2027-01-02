@@ -397,9 +397,10 @@ def _gaps(m: _Maker) -> None:
                 continue
             if not (n["beyond"] if nav["kind"] == "truth" else n["stands"]):
                 continue
-            from app.run_nav import W as NW, less
-            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang, nav), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
-            use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") and not less(n, m.lang, nav) else "")
+            from app.run_nav import W as NW, alone, less, own_of, then
+            its = own_of(n, nav)
+            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang, nav), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(its["ref"])).split(", ")[0]
+            use = (w["nav_usual"].format(g=iso(its["gnss"]["name"]), n=num(its["gnss"]["m"])) if its["gnss"] else w["nav_own"].format(n=num(its["noise"])) if its["noise"] and not less(n, m.lang, nav) else "")
             j = n.get("judge") or {}
             if j.get("by") in ("sigma", "own"):          # what it was judged by, where that is not the GNSS
                 use = NW[m.lang][j["by"]].format(k=num(j["k"]) if j["k"] else "", m=num(j["limit"]) if j["limit"] else "")
@@ -408,7 +409,7 @@ def _gaps(m: _Maker) -> None:
             others = [x for x in nav["nav"] if x["name"] != name]
             rest_ = (NW[m.lang]["other" if len(others) == 1 else "others"].format(list=", ".join(NW[m.lang]["upto"].format(name=iso(x["name"]), d=num(x["max"])) for x in others[:4])
                                                                                   + (" …" if len(others) > 4 else "")).rstrip(".")) if others else ""
-            m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"], _metres(m, ep["level"])), use, rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(nav["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
+            m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"], _metres(m, ep["level"])), use, *(then(n, m.lang) + alone(n.get("far"), m.lang)), rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(its["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
                   ep["t0"], ep["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
 
 
@@ -485,13 +486,17 @@ def _heights(m: _Maker, chain: Dict) -> None:
 
 def _apart(m: _Maker) -> None:
     """Several solutions and nothing to compare them with: the one that left the others."""
-    from app.run_nav import W as NW, navigation
+    from app.run_nav import W as NW, alone, navigation
     nav = navigation(m.store, m.rid, m.lang) or {}
     g = nav.get("together")
     if nav.get("kind") != "none" or not g or not g["stands"]:
         return
     w = NW[m.lang]
     names = g["names"]
+    if g["alone"]:                                       # nothing but samples that stand alone took them apart: they are what stands out
+        top, (text, *rest) = g["far"][0], [x[0].upper() + x[1:] for x in alone(g["far"], m.lang)]
+        return m.add("nav:" + top["of"], "nav", text, [*rest, _low(w["within"].format(n=g["n"], d=num(g["max"])).rstrip("."))], text, top["d"] / max(g["usual"], 1.0 / 3), top["t"], top["t"], top["t"],
+                     _metres(m, top["d"]), stage="navigation", object=top["of"], against=nav["said"]["against"])
     head = (w["odd"].format(name=iso(g["odd"]), d=num(g["max"]), t="{t}") if g["odd"] else w["apart"].format(list=", ".join(iso(x) for x in names), d=num(g["max"]), t="{t}")).split(", " if m.lang == "en" else ", ")
     text = ", ".join(x for x in head if "{t}" not in x).rstrip(".")
     a, b = g.get("span") or (g["t"], g["t"])
