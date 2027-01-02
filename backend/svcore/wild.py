@@ -2,7 +2,7 @@
 the distance between two tracks; they are said beside it, by whose they are and how far off their own track (app/run_nav.py, the map, the report).
 What the rule was measured on: docs/dev/reviews/2_0/map_gap_far.md, row B."""
 import math
-from typing import Any, Callable, Dict, List, Tuple, Union
+from typing import Any, Callable, Dict, List, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -26,25 +26,23 @@ def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float
     return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
 
 
-def _off(t: np.ndarray, y: np.ndarray, a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
+BLOCK = 1 << 16              # samples worked on together: in the processor's own memory, and nothing of a million of them is copied
+
+
+def _off(t: np.ndarray, cols: Sequence[np.ndarray], a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
     """How far each sample i is from the line through its a and b."""
     f = (t[i] - t[a]) / np.where(t[b] != t[a], t[b] - t[a], 1.0)
-    return np.sqrt(np.sum((y[:, i] - (y[:, a] + (y[:, b] - y[:, a]) * f)) ** 2, axis=0))
+    return np.sqrt(sum((y[i] - (y[a] + (y[b] - y[a]) * f)) ** 2 for y in cols))
 
 
-def _from_neighbours(t: np.ndarray, y: np.ndarray) -> np.ndarray:
+def _from_neighbours(t: np.ndarray, cols: Sequence[np.ndarray]) -> np.ndarray:
     """How far each sample is from the line between the one before it and the one after it; 0 at the two ends."""
-    whole = t[2:] - t[:-2]
-    f = (t[1:-1] - t[:-2]) / np.where(whole != 0, whole, 1.0)
     out = np.zeros(len(t))
-    for v in y:
-        d = v[2:] - v[:-2]
-        d *= f
-        d += v[:-2]
-        d -= v[1:-1]
-        d *= d
-        out[1:-1] += d
-    return np.sqrt(out, out=out)
+    for s in range(1, len(t) - 1, BLOCK):
+        e = min(s + BLOCK, len(t) - 1)
+        i = np.s_[s:e]
+        out[i] = _off(t, cols, np.s_[s - 1:e - 1], i, np.s_[s + 1:e + 1])                                # type: ignore[arg-type]
+    return out
 
 
 def _judges(t: np.ndarray) -> int:
@@ -58,10 +56,11 @@ def _quiet_beside(one: np.ndarray, run: int, times: float, least: float) -> np.n
     """Where `run` samples may be wild ones: one of them is off its neighbours by `least` and by `times` what those two and three away on either side are.
     No more than a sieve for a track of a million samples - in the turn of a simulation every sample is off its neighbours as much as they are of theirs."""
     top = one if run == 1 else np.r_[np.maximum(one[:-1], one[1:]), 0.0]
-    pad = np.r_[np.zeros(3), one, np.zeros(3 + run)]
-    may = top > least
-    for k in (-3, -2, run + 1, run + 2):
-        may &= top > times * pad[3 + k: 3 + k + len(one)]
+    may, cut = top > least, top / times
+    for k in (2, 3):
+        may[k:] &= cut[k:] > one[:-k]
+    for k in (run + 1, run + 2):
+        may[:-k] &= cut[:-k] > one[k:]
     return np.flatnonzero(may)
 
 
@@ -73,7 +72,7 @@ def wild(t: np.ndarray, *cols: np.ndarray, least: Union[float, Callable[[], floa
     out = np.zeros(n)
     if n < 12:
         return out
-    y = np.vstack([np.asarray(c, dtype=np.float64) for c in cols])
+    y = [np.asarray(c, dtype=np.float64) for c in cols]
     one = _from_neighbours(t, y)
     usual = float(np.median(one[1:-1]))
     for run in range(1, FEW + 1):
@@ -147,7 +146,7 @@ def repeats(n: int, long: float) -> bool:
 
 
 def metres_of(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
-    lat0, lon0 = float(np.median(tr[1])), float(np.median(tr[2]))
+    lat0, lon0 = (float(np.median(v[::max(1, len(v) // 1000)])) for v in tr[1:])      # (the middle of them: what they are measured from)
     return metres(tr[1] - lat0, tr[2] - lon0, lat0)
 
 

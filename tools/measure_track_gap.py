@@ -347,7 +347,7 @@ def made(seed: int, per: int) -> None:
         seen = (tb >= a0) & (tb <= a0 + 0.1 * w.long)
         put("  (the same, over the share it says it looked at)", q is not None and q["shared"] is not None and abs(q["d"] - d[seen].max()) <= max(1.0, 0.05 * d[seen].max()), (q and (q["d"], q["shared"]), float(d[seen].max())))
         put("I, uneven", q is not None and abs(q["d"] - d.max()) <= max(1.0, 0.05 * d.max()), (q and (q["d"], q["t"], q["far"], q["shared"]), float(d.max()), w.kind, w.v, a0, w.long, w.at, w.wide))
-    say(rows)
+    table(rows)
 
 
 def lone(seed: int, per: int, main: Optional[str]) -> None:
@@ -403,7 +403,7 @@ def lone(seed: int, per: int, main: Optional[str]) -> None:
         tr = [t, 32 + n_ / M, 35 + e_ / M / np.cos(np.radians(32))]
         q = run(tr, [t, tr[1] + (6 * np.exp(-((t - t[-1] / 2) / 30) ** 2) + 0.3 * np.sin(t / 50)) / M, tr[2]])
         put("L", q is not None and not q["far"], q and q["far"][:3])
-    say(rows)
+    table(rows)
 
 
 def simulated(n: int, long: float = 3600.0, v: float = 30.0) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -448,7 +448,7 @@ print(json.dumps(out))
         print(f"| {k} | {v:.3f} | {best['here'][k]:.3f} | {best['here'][k] / v:.2f} |")
 
 
-def say(rows: Dict[str, Any]) -> None:
+def table(rows: Dict[str, Any]) -> None:
     print("| Row | Right | |\n|---|---|---|")
     for row, got in rows.items():
         n = sum(1 for ok, _n in got if ok)

@@ -403,8 +403,7 @@ def _beside(most: float, far: Lone, t: np.ndarray, d: np.ndarray, long: float) -
     def reads(q: Dict[str, Any]) -> float:
         at = q["t"] + q.get("late", 0.0)
         i, j = np.searchsorted(t, at), np.searchsorted(t, at, "right")
-        if j == i:                                       # (its own moment is no sample of the distance: the ones on either side, up to the samples beside it)
-            i, j = np.searchsorted(t, q["span"][0] + at - q["t"], "right"), np.searchsorted(t, q["span"][1] + at - q["t"])
+        # (a moment the distance has no sample at - a fast reference, a slow solution - reads it in part or not at all: by how far off its own track it is)
         return float(d[i:j].max()) if j > i else float(q["d"])
     out = sorted((q for q in far if reads(q) > most), key=lambda q: -q["d"])
     often = next((w for w in dict.fromkeys(q["of"] for q in out) if repeats(sum(1 for q in out if q["of"] == w), long)), None)

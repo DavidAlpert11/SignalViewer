@@ -119,6 +119,15 @@ def test_both_went_there_and_back():
     assert n["max"] == 0 and n["far"] == []
 
 
+def test_a_wild_sample_of_a_fast_reference_is_said_to_a_slow_solution():
+    """The solution has no sample at that moment: the distance hardly reads it, and it is left out of the reference - so it is said."""
+    (t, x, y, g), (s, u, v, h) = _flight(27, size=40), _flight(7, size=40)
+    a = [t, 32 + x / M, 35 + y / M]
+    a[1][2703] += 2000 / M
+    n = rf.compare({"obj": {"name": "a"}, "track": a, "kind": "truth"}, [({"name": "b"}, [s, 32 + (u + h) / M, 35 + v / M])])["nav"][0]
+    assert n["max"] == pytest.approx(40, abs=0.3) and [(f["of"], f["t"]) for f in n["far"]] == [("a", t[2703])]
+
+
 def test_what_comes_again_and_again_is_said_first(tmp_path):
     t, x, y, _g = _flight(1)
     g = np.sin(t / 40)
