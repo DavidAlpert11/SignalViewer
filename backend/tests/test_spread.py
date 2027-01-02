@@ -146,6 +146,8 @@ def test_the_command_says_one_sample_and_not_none(tmp_path, capsys):
     from signalviewer.cli import main
     path = tmp_path / "one.csv"
     path.write_bytes(b"Time,S\n5,3\n")
-    for a, b, said in ((4, 6, "S has one sample here: too little to tell a jump."), (7, 8, "S has no samples here.")):
-        assert main(["changed", str(path), "--from", str(a), "--to", str(b), "--about", "S"]) == 3
-        assert said in capsys.readouterr().out
+    assert main(["changed", str(path), "--from", "4", "--to", "6", "--about", "S"]) == 3
+    assert "S has one sample here: too little to tell a jump." in capsys.readouterr().out
+    # (a stretch the recording does not reach is a wrong request, as of any signal)
+    assert main(["changed", str(path), "--from", "7", "--to", "8", "--about", "S"]) == 1
+    assert "one sample" not in "".join(capsys.readouterr())

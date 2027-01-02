@@ -9,7 +9,7 @@ import os
 import re
 import shlex
 import sys
-from typing import Any, Dict, List, Sequence, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
