@@ -195,3 +195,6 @@ The last two: POS is a solution and no truth, so it is read as a receiver is (`r
   the line from one in doubt. 150 made recordings (1 - 20 Hz, 1 - 3 solutions, lone samples, bad ends, holes, own limits): none lost its lead against main; 13 have one where main gave the line to a larger one that was fine.
 - **An end alone:** where the first or the last sample or two hold the number, twice and more what is left without them, that is said beside it: *1.99 km, at 0 s; after it 12 m, at 200 s*. The twice is a choice; both are true.
 - **Two tracks that both went off at one moment by unlike sizes:** said once, and no larger than they were apart.
+
+**After the last reading (Adi, 2027-01-02):** *after it / before it ...* is said only when nothing that is read after (before) that moment is larger; before, a navigation that came in from far off over some seconds was said to be *6.4 m after it* while it was still 260 m off. Of 404 such clauses over 1,500 made tracks none is untrue.
+Left: where both tracks hop at one moment by unlike sizes the sample is said as far as the two were apart (truth 500 m, nav 480 m: *19.9 m*). The map orders by size, the run's line by doubt: with three solutions or more the one in doubt can be in *N more* on the map.

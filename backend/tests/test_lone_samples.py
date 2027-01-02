@@ -238,3 +238,16 @@ def test_a_receiver_that_goes_on_slower_lost_nothing(tmp_path):
     assert _lost(*_open(tmp_path, t, nav=(x, y), gps=(_gone(x, slow), _gone(y, slow)))) == {}
     slow |= (t > 210) & (t < 230)
     assert _lost(*_open(tmp_path, t, nav=(x, y), gps=(_gone(x, slow), _gone(y, slow)))) == {"nav": [[210, 230]]}
+
+
+@pytest.mark.parametrize("slow, last", [(1.0, False), (0.02, False), (1.0, True)])
+def test_one_that_comes_in_from_far_off_over_some_seconds_is_no_bad_end(slow, last):
+    """*After it up to 6 m* was said of a navigation that was still 260 m off a moment later: two places of a slow truth are two seconds of it."""
+    a, b = np.arange(0, 200, slow), np.arange(0, 200, 0.02)
+
+    def track(t, e=0.0):
+        x, y = 300 * np.sin(t / 20) + e, 300 * np.cos(t / 20)
+        return [t, 32 + x / 111_320, 35 + y / 111_320 / np.cos(np.radians(32))]
+    off = 400 * np.exp(-((b[-1] - b) if last else b) / 1.0) + 5 * np.sin(b / 30)
+    n = rf.compare({"obj": {"name": "T"}, "track": track(a), "kind": "truth", "why": None}, [({"name": "N"}, track(b, off))])["nav"][0]
+    assert n["max"] > 100 and n["then"] is None          # (a slow truth ends a second before it: 151 m is the most that is seen)
