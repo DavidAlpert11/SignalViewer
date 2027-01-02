@@ -142,6 +142,7 @@ def take_port(port: int) -> socket.socket:
     between (its own outgoing connection is enough), and the app stopped while starting. It listens at once: who asks early waits."""
     # TCP by name: asyncio turns Nagle's wait off only for such a socket (bare, its protocol reads 0), and with it every short answer came 40 ms late
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)          # ... and by itself: what it accepts takes it over (on Windows and macOS the first was not enough)
     # (a port only in TIME_WAIT is free to a server; on Windows that option would let two share one)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if sys.platform == "win32" else socket.SO_REUSEADDR, 1)
     try:
