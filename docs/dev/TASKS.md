@@ -92,6 +92,7 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-02, 2.0 session 3, MAP M5: room for the track (`globe/room.ts`, `names.ts`): the fit goes round the panels, never under 80 % of its size; labels by their worth. e2e: test_map_room, the map files, the whole check.
 - 2027-01-02, 2.0 session 3: *a request never answered* was five races: Disconnect and *Choose this folder* (app), three tests; the app holds its port while starting (`run.py take_port`, Nagle off); a file closed while it is asked about is a 404 everywhere (`svcore/closed.py OpenRuns`). The whole check, and the start on three systems.
 - 2027-01-02, 2.0 session 3: *before* needs more than two samples of the slower signal (`jump_here.py order`); the third trial (236 new questions, two judges) was not passed by one case. e2e: the whole check.
 - 2027-01-02, 2.0 session 3, MAP M4: the largest gap on the map, in the run's line, Story and the report, by one calculation (`svcore/reference.py`, `wild.py`, `track_gap.py`; `globe/gap.ts`); two builders, four readings. e2e: the map files and the whole check.
