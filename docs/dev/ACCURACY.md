@@ -1287,7 +1287,7 @@ Read again by another (Adi, with worlds and seeds of their own): 246 tests pass,
 
 ### 2027-01-02, commit b4f17ff5c, rows 16 (by the builder; the worlds of *when did it begin*, and the older lines the change can touch)
 
-Scored once, on the seeds from 9600000, after the third change (the three nearest are shown where no order can be told): 74 kinds, **4 misses, the same four as before**. The engine is frozen at this commit for the second trial of the picture. The older lines not asked again: none of their 60
+Scored once, on the seeds from 9600000 (cut by a restart of the machine after 56 kinds, the other 18 asked after it with the same engine and seeds), after the third change (the three nearest are shown where no order can be told): 74 kinds, **4 misses, the same four as before**. The engine is frozen at this commit for the second trial of the picture. The older lines not asked again: none of their 60
 tuning answers differed between the two engines. All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md), *The third mend*.
 
 | Row | Measured | Limit | |
@@ -1299,3 +1299,4 @@ tuning answers differed between the two engines. All the lines: [`reviews/2_0/wh
 | 16 | the older lines asked: at most 0.90 % | 1 % | ok |
 
 To know beside the numbers: *it cannot be told* is still said of 27 % of the first trial's questions, and now always with at least one signal. Where many signals step in one sample, which three are shown is decided by the order of the file (question 78).
+Found by the reading after it (Adi), for the next change of the engine, neither in the first trial's 161 questions: a command that steps first and again, larger, in the jump's own moment loses the headline (`jump_short.py:84-88`, `:104`); three copies of the asked signal can fill all three lines (`:57`, `:106`). The seeds 9,750,000 - 9,750,149 were used in that reading: the next score begins at 9,800,000.

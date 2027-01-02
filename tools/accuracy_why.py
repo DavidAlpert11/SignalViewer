@@ -585,7 +585,7 @@ def speed(app, count=60, samples=1_000_000):
 # seeds under this, and from 8,000,000 to NEXT, are for building and tuning: no score is ever read from them. A scored run takes a hundred thousand that no run before it has taken
 TUNING = 100_000
 # the reviewer read from 7,000,000 on, and the mends after that reading were tuned from 8,000,000 on: the next scored run is the first from here
-NEXT = 9_700_000
+NEXT = 9_800_000
 
 
 def unused_seeds(doc):
