@@ -281,3 +281,9 @@ The most: one side at 1 - 4 Hz 67 -> 4, a state at 2 Hz 53 -> 0, a lag and its c
 ## The first trial's, and the recordings
 Of the 12 true steps the same 11 still step; 49+ does not, as before. `heavy_payload.csv`, 38 and 91 s: Wind, Vibe_Z and Motor3 before the roll, more often than chance (3 of 3). At 38 s Wind and Vibe_Z (1.6 samples between them) are no longer in order. Of the 231 askings kept from that trial three lost their only order: 30 (and 30+) and 132.
 Expected answers that changed in the tests: Vibe_Z beside Wind at 38 s, an entry one sample before a step (*with*), a ramp two samples after an entry and steps at two rates less than a slow sample apart (*cannot be told*).
+
+## The fifth mend: the sample time there, not the usual one (Tal, 2027-01-02; after Adi's reading, before the third trial)
+
+Written and committed before the engine was changed. *Two samples of the slower* was counted in the usual (median) sample time of the whole recording: a recorder that slows down before the jump, or writes in bursts, has another one there.
+**The rule:** the largest step that was really recorded at the band of the signal (touching it) or between the two bands. The exception of two steps the same: one such step. What is counted over the jumps stays as it was.
+**Two new worlds**, false: an order; limit **1 %** each: *one moment, one of them recorded 20 times slower from 20 s before it*, and *in bursts of 3 samples* (a pause of 15, 30 or 50 samples). Every other limit as it was.

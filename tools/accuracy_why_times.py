@@ -298,6 +298,25 @@ def two_rates(noise):
     return make
 
 
+def uneven(how):
+    def make(r):
+        """One moment, and one of the two is not recorded evenly: from 20 s before it 20 times slower, or in bursts of 3 samples with a pause between (Adi). Its usual sample time says nothing of there."""
+        at, noise = 60 + float(r.uniform(0, .5)), float(r.choice([0, .02]))
+        dt = float(r.choice([.005, .01, .02]))
+        if how == "drops":
+            slow = np.concatenate([np.arange(0, at - 20, dt), np.arange(at - 20 + r.uniform(0, 20 * dt), 120, 20 * dt)])
+        else:
+            pause = dt * float(r.choice([15, 30, 50]))
+            slow = (np.arange(r.uniform(0, pause), 120, pause)[:, None] + dt * np.arange(3)).ravel()
+        signals = []
+        for t in (slow, np.arange(r.uniform(0, .01), 120, .01)):
+            kind, rise = int(r.integers(5)), float(r.choice([.2, .5, 1])) * r.uniform(1, 8)
+            y = 10.0 * (t >= at) if kind == 4 else 10 * soft(t, at, kind, rise)
+            signals.append((t, np.round(y * r.choice([-1, .5, 1]) + 10 * noise * r.normal(size=len(t)), 4)))
+        return pair(r, pointed(slow, at, 3), *signals)
+    return make
+
+
 # ------------------------------------------------------------------ and what is truly apart is still found
 def apart(samples, noise):
     def make(r):
@@ -347,7 +366,8 @@ MORE = {**{f"a growth with no clear start, noise {n:.0%}": (growing(n), .01) for
         **{f"it moves a little before, and far more in the jump's moment, noise {n:.0%}": (little_then_much(n), .05) for n in (0, .03)},
         **{f"one signal written twice, turned over or scaled, noise {n:.0%}": (turned_over(n), .02) for n in (0, .03)},
         "a command among ten others that set off about then": (command_in_a_crowd, .01),
-        **{f"one moment, two rates, noise {n:.0%}": (two_rates(n), .01) for n in (0, .03)}}
+        **{f"one moment, two rates, noise {n:.0%}": (two_rates(n), .01) for n in (0, .03)},
+        "one moment, one of them recorded 20 times slower from 20 s before it": (uneven("drops"), .01), "one moment, one of them recorded in bursts of 3 samples": (uneven("bursts"), .01)}
 # what is found: the limit
 FOUND = {"steps 2 samples apart": (apart(2, 0), .95), "steps 3 samples apart, noise 5 %": (apart(3, .05), .95),
          "smooth, half to a whole rise before, no noise": (smooth_starts(0, True), .75), "smooth, half to a whole rise before, noise 3 %": (smooth_starts(.03, True), .60),
