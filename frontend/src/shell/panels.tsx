@@ -4,7 +4,7 @@
 import { useEffect, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
-import { useWhyFolds } from "./whyFolds";
+import { pressPanel, useWhyFolds } from "./whyFolds";
 import { RAIL, canFill, isFull, pageOnScreen, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
@@ -41,7 +41,9 @@ export function usePlotsComeBack() {
       return `${tb.id}|${tb.plots.map((p) => p.id + ":" + p.signals.map((x) => x.sig).join(",")).join(";")}|${s.cursor.on ? `${s.cursor.t1}|${s.cursor.t2}` : ""}`;
     };
     let last = sigOf(useApp.getState());
-    return useApp.subscribe((s) => {
+    return useApp.subscribe((s, prev) => {
+      // (an Undo or a Redo acts on the plots, whatever of them it changed: what it did is to be seen)
+      if (s.why && (s.past.length < prev.past.length || s.future.length < prev.future.length)) useApp.setState({ why: null });
       if (s.why && pageOnScreen(s)) useApp.setState({ why: null });       // (a page goes where the picture stood)
       const sig = sigOf(s);
       if (sig === last) return;
@@ -90,7 +92,7 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
           <button key={r.id} className={`${panel === r.id && !folds ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
             data-tour={r.id === "compare" ? "compare" : undefined}
             aria-label={t(r.key)} aria-pressed={panel === r.id && !folds}
-            onClick={() => useApp.setState({ panel: panel === r.id && !folds ? null : r.id, panelChosen: true, ...(folds ? { why: null } : {}) })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
+            onClick={() => pressPanel(r.id)}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
             {r.id === "log" && (nMark > 0 || waits) && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
               title={waits ? t("chkNotYet") : undefined}
               aria-label={waits ? t("chkNotYet") : logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{waits ? "?" : nMark > 99 ? "99+" : nMark}</span>}

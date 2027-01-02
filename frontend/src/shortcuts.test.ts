@@ -228,3 +228,53 @@ describe("the time axis and the plots from the keyboard", () => {
     expect(st().ranges[xKey()] ?? null).toBeNull();            // never also a zoom of the plot
   });
 });
+
+/* The picture of a jump stands in the plots' place (WhyHere.tsx): what cannot be seen is not acted on. */
+describe("with the picture of a jump in the plots' place", () => {
+  const CHORDS: Ev[] = ["c", "d", "r", "y", "t", "+", "=", "-", "_", "l", "i", "m", "n", "N", "]", "[", "Backspace", "Home", "End", "PageUp", "PageDown", "p", "1", "2", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", " ", "q", "x", "f"]
+    .flatMap((key): Ev[] => [{ key }, { key, shiftKey: true }]).concat([{ key: "ArrowLeft", altKey: true }],
+      ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Tab"].map((key) => ({ key, ctrlKey: true })), ["Left", "Right", "Up", "Down"].map((k) => ({ key: `Arrow${k}`, ctrlKey: true, shiftKey: true })));
+  const all = () => JSON.stringify(st(), (_k, v) => (typeof v === "function" ? undefined : v));
+  beforeEach(() => {
+    actions.addTab();
+    actions.addSignal("a/Speed");
+    useApp.setState({ selected: { plotId: tab().plots[0].id, sig: "a/Speed" }, cursor: { on: true, dual: true, t1: 3, t2: 4 } as ReturnType<typeof st>["cursor"], ranges: { [xKey()]: [2, 4] }, playing: false, why: null });
+  });
+  it("none of the plots' keys does anything, and the browser keeps them (Space and Page Down scroll it)", () => {
+    useApp.setState({ why: { about: "a/Speed", a: 1, b: 2 } });
+    const was = all();
+    for (const e of CHORDS) {
+      const held = press(e);
+      expect(all(), JSON.stringify(e)).toBe(was);
+      if (!e.ctrlKey) expect(held, JSON.stringify(e)).toBe(false);
+    }
+  });
+  it("each of them is one of the plots': without the picture most do something", () => {
+    let acted = 0;
+    for (const e of CHORDS) { const was = all(); press(e); if (all() !== was) acted++; useApp.setState({ playing: false }); }
+    expect(acted).toBeGreaterThan(25);
+  });
+  it("Undo, the files and Ctrl+K are as everywhere", () => {
+    useApp.setState({ why: { about: "a/Speed", a: 1, b: 2 } });
+    const past = st().past.length;
+    press({ key: "z", code: "KeyZ", ctrlKey: true });
+    expect(st().past.length).toBe(past - 1);
+    press({ key: "k", ctrlKey: true });
+    expect(st().paletteOpen).toBe(true);
+    useApp.setState({ paletteOpen: false });
+    press({ key: "o", ctrlKey: true });
+    expect(st().browserOpen).toBe(true);
+    useApp.setState({ browserOpen: false });
+  });
+  it("Ctrl+B under the width where the panel folds brings it, and never closes one that is not seen", () => {
+    const wide = window.matchMedia;
+    try {
+      for (const [narrow, panel, why] of [[true, "data", false], [false, null, true]] as const) {
+        window.matchMedia = (() => ({ matches: narrow })) as unknown as typeof window.matchMedia;
+        useApp.setState({ panel: "data", why: { about: "a/Speed", a: 1, b: 2 } });
+        press({ key: "b", ctrlKey: true });
+        expect([st().panel, !!st().why]).toEqual([panel, why]);
+      }
+    } finally { window.matchMedia = wide; }
+  });
+});
