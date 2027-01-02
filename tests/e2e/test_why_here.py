@@ -151,7 +151,9 @@ def test_leaving_it_leaves_all_as_it_was(heavy, how):
     p.evaluate("window.__sv.setState((s) => ({ inspectorOpen: true, cursor: { ...s.cursor, on: true, dual: false, t1: 37.25 } }))")
     p.wait_for_selector(".inspector")
     size = "(() => { const r = document.querySelector('.plot .u-over')?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; })()"
-    p.wait_for_function("window.__sv.state().busy === 0")
+    # (the Inspector took room: the chart is made again for what is left, and its end state is a chart that fills its plot)
+    p.wait_for_function("""() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(), o = r('.plot .u-over'), x = r('.plot'), i = r('.inspector');
+      return window.__sv.state().busy === 0 && o && o.width > 300 && x.right <= i.left + 1 && o.right <= x.right && o.right > x.right - 40; }""")
     was, at = p.evaluate(AS_IT_WAS), p.evaluate(size)
     ask_roll(p)
     assert not p.locator(".plot").first.is_visible() and p.locator(".inspector").count() == 0
