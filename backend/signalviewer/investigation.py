@@ -526,6 +526,18 @@ FIRST = {"more": "Most likely worth a look: {name} moved before it, more often t
          "nothing": "No other signal moved in this time.", "alone": "Nothing else to set beside it."}     # the app's own words (whFirst_* in frontend/src/i18n/investigate.ts)
 
 
+def _near(name: str, x: Dict[str, Any]) -> str:
+    """One of those that could not be ordered: the band between the two times - and never a side alone, which would be an order (bandSaid in frontend/src/jumpHere.ts)."""
+    before, after = -x["relLo"], x["relHi"]
+    most = max(abs(before), abs(after))
+    band = f"within {_num(most)} s of it" if not min(before, after) > .01 * most or abs(before - after) < .1 * most else f"between {_num(before)} s before and {_num(after)} s after"
+    if x["tier"] == 2:
+        why = "a mode or a state changed" if x["change"]["kind"] == "state" else "a value that is set"
+    else:
+        why = "no scatter to set its move against" if x["scatter"] is None else f"{'more than 1000' if x['scatter'] > 1000 else round(x['scatter'])} times its usual scatter"
+    return f"  {x['name']}: {band}; {why}" + (f"; it may be {name} itself, smoothed" if x["why"] == "smoothed" else "")
+
+
 def about_lines(inv: Dict[str, Any]) -> List[str]:
     name, jump = inv["about"]["name"], inv["jump"]
     out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
@@ -540,6 +552,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         return out
     first = inv["short"]
     out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0), **{x: first[x] for x in ("k", "n", "same", "extra", "none")}))
+    near = sorted((x for x in inv["cannotTell"] if x["lead"] and x["tier"] != 1), key=lambda x: x["line"])
+    if near:
+        out += ["", "Moved about the same time; which came first cannot be told:", *(_near(name, x) for x in near), ""]
     out.append(_jumped(name, jump) + ".")
     if jump["drift"]:
         out.append(f"It had been drifting since {_t(jump['drift']['from'])}, by {_num(jump['drift']['by'])}, before it jumped.")

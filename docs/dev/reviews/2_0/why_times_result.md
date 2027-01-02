@@ -180,5 +180,7 @@ Rules, worlds and limits were written and committed before the engine was change
 | one signal written twice, turned over or scaled; no noise / 3 % | anything but *with* | 2 % | 9 / 100 % |
 | a command among ten others that set off about then, S a growth with no clear start | under *cannot be told*: no line, more than three, one of another group, or the command not among them | 1 % | 76 % |
 
+(The third was corrected after its first run on tuning seeds and before any score: the ten set off about the jump's middle, and so nearly all of them after it; now about the command. And a command that is itself told *after* is not missed.)
+
 As they were: *it moves twice* 2 %; every other limit of the contract and of row 16.
 **The older lines that are scored again:** those in which at least one answer of 60 tuning seeds differs between the two engines, found by comparing whole answers, and every world of *when did it begin*.

@@ -211,7 +211,7 @@ export type JumpGroup = "before" | "with" | "after" | "cannotTell";
 export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
   rel: number; relLo: number; relHi: number; times: number; together: string[]; /** with it, and first seen in the sample before */ earlier?: boolean;
   /** its change beside its own noise (null: it has none); written only when it changes */ scatter: number | null; written: boolean;
-  /** what to look at first (svcore/jump_short.py): the line it stands on (0: folded), whether that line is named by it, and by which rule (1: before and more than chance, 2: an event or a command, 3: by size) */
+  /** what to look at first (svcore/jump_short.py): the line it stands on (0: folded), whether that line is named by it, and by which rule (1: before and more than chance, 2: an event or a command, 3: by size). Where the first sentence is `untold` the lines are the nearest of cannotTell, in no order of time */
   line: number; lead: boolean; tier: 0 | 1 | 2 | 3;
   /** its other changes near the jump */ also: { t: number; rel: number; size: number; group: JumpGroup }[];
   count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady";

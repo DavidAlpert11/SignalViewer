@@ -12,6 +12,10 @@ An event is *worth a look* only with one jump to judge by (and then it is said t
 told as a fact with its counts - with how many of them it changed, before how many more; with a cycle that repeats by itself, that it cannot be told
 whether it says anything.
 
+Where whether anything moved before the jump cannot be told (`untold`), the lines are the nearest of those that could not be ordered: the events and commands
+first, then the same order as above; one that may be the asked signal itself, smoothed, after all the others. None of them is said to be before another or before
+the jump. One in another file is not among them: how far off it was is not known.
+
 Only entries written only when they change, of one record (the same file, the same name up to its last dot), one unit and one kind, in the very same
 moment, are one thing said twice and stand as one line; sampled signals stand each alone. Entries of the asked signal's own record (written with its
 jump) are that signal, said again: they are not ranked."""
@@ -47,6 +51,10 @@ def _strength(x: Dict[str, Any]) -> tuple:
     tier = _tier(x)
     size = float("inf") if x["scatter"] is None else x["scatter"]
     return tier, GROUPS.index(x["group"]) if tier == 1 else 0, tier == 2 and x["change"]["kind"] != "state", -size, abs(x["rel"])
+
+
+def _untold(x: Dict[str, Any]) -> tuple:
+    return (x["why"] == "smoothed", *_strength(x))
 
 
 def _counts(c: Dict[str, Any]) -> Dict[str, int]:
@@ -91,6 +99,9 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
     def own(x: Dict[str, Any]) -> bool:
         return mine is not None and _record(x["id"]) == mine and jump["lo"] == jump["hi"] == x["change"]["lo"] == x["change"]["hi"]
     ranked = sorted((x for x in everyone if not own(x) and (x["count"]["more"] or x["group"] in ("before", "with"))), key=_strength)
+    near = not ranked                                                      # nothing surely before it or with it: the nearest of what cannot be ordered
+    if near:
+        ranked = sorted((x for x in answer["cannotTell"] if not own(x) and x["why"] != "clock"), key=_untold)
     lines: Dict[tuple, int] = {}
     heads: List[Dict[str, Any]] = []
     for x in ranked:
@@ -101,8 +112,8 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
             lines[key] = len(lines) + 1
             x.update(line=lines[key], lead=True, tier=_tier(x))
             heads.append(x)
-    said = _first(heads, answer)
-    if not heads or heads[0]["tier"] == 3:
+    said = _first([] if near else heads, answer)
+    if near or not heads or heads[0]["tier"] == 3:
         return {"said": said, "name": None, "s": None, "k": None, "n": None, "same": None, "extra": None, "none": None}
     first = heads[0]
     return {"said": said, "name": first["name"], "s": abs(first["rel"]), "k": first["count"]["k"], "n": first["count"]["n"], **_counts(first["count"])}

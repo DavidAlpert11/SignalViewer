@@ -4,7 +4,7 @@ import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topLines, whySaid } from "./jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupSaid, joinedSaid, jumpNotes, jumpSaid, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "./jumpHere";
 
 const tr = (lang: Lang) => ((k: TKey, p?: Record<string, string | number>) => translate(lang, k, p)) as Parameters<typeof countSaid>[0];
 const t = tr("en");
@@ -84,6 +84,22 @@ describe("why did this jump here, in words", () => {
     expect(shown.sort()).toEqual(["a", "a2", "a3", "b", "c", "u", "v", "w", "x", "y"]);
     expect([joinedSaid(t, 1, "MODE.Mode"), joinedSaid(t, 2, "MODE.Mode [x]")]).toEqual(["1 more from MODE", "2 more from MODE"]);
     expect(countSaid(t, cand({}, { said: "none", k: 0, n: 10, without: 12 }), true)).toBe("Before 0 of its 10 jumps; 12 times with no jump after");
+  });
+  it("shows the nearest of what cannot be ordered with the band between the two, and never says a side that would be an order", () => {
+    const near = (relLo: number, relHi: number, o: Partial<JumpCandidate> = {}) => cand({ group: "cannotTell", why: "noise", rel: 0, relLo, relHi, line: 1, lead: true, tier: 3, ...o });
+    expect(bandSaid(t, "en", near(-0.4, 0.1))).toBe("between 0.4 s before and 0.1 s after");
+    expect(bandSaid(tr("he"), "he", near(-0.4, 0.1))).toMatch(/בין .*0\.4.* לפני הקפיצה ל-.*0\.1.* אחריה/);
+    // as much on both sides; and all of it on one, by less than a sample: to say which would be to say the order
+    for (const x of [near(-0.2, 0.2), near(-0.2, -0.01), near(0.01, 0.2), near(-0.2, 1e-13)]) expect(bandSaid(t, "en", x)).toBe("within 0.2 s of it");
+    const r = (...xs: JumpCandidate[]) => answer({ jump: { ...answer().jump!, lo: 29, hi: 31, why: "noise" }, cannotTell: xs, short: { said: "untold", name: null, s: null, k: null, n: null, same: null, extra: null, none: null } });
+    expect(t(topKey(r(near(-1, 1))))).toBe("Moved about the same time; which came first cannot be told");
+    // that the jump's own time hides it is said once; what another's own time hides, on its line
+    const own = near(-9, 1, { id: "r/Q", name: "Q", line: 2, change: change({ lo: 22, hi: 30 }) });
+    const why = nearWhy(t, "en", r(near(-1, 1), near(-1, 1, { id: "r/R", line: 3 }), own));
+    expect(why.notes).toEqual(["Its noise and its slow rise hide when S began: between 29 and 31 s."]);
+    expect([why.on(near(-1, 1)), why.on(own)]).toEqual(["", "Its noise and its slow rise hide when Q began: between 22 and 30 s."]);
+    // one that is more than chance keeps its own heading
+    expect(topKey({ ...r(near(-1, 1, { tier: 1 })), short: { said: "moreUntold", name: "P", s: 0, k: 3, n: 3, same: 0, extra: 3, none: 0 } })).toBe("whTop");
   });
   it("gives each line the one reason of its rule", () => {
     expect(reasonSaid(t, "en", cand({ tier: 1 }))).toBe(countSaid(t, cand()));

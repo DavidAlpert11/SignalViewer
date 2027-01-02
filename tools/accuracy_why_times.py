@@ -266,15 +266,16 @@ def turned_over(noise):
 def command_in_a_crowd(r):
     """A growth with no clear start, a command that steps somewhere in it, and ten others that set off about then: where nothing can be ordered, the command is among the three that are shown."""
     w = growing(float(r.choice([.01, .03])))(r)
-    t, k, tau = w.sig["S"][0], int(np.searchsorted(w.sig["S"][0], w.at)), (w.b - w.at)
+    (t, p), tau = w.sig["P"], w.b - w.at
+    steps = t[int(np.argmax(p > 0))]
     for i in range(10):
-        at, rise = w.at + r.uniform(-1.5, .5) * tau, r.uniform(.5, 3) * tau
+        at, rise = steps + r.uniform(-1, 1) * tau, r.uniform(.5, 3) * tau
         y = r.uniform(5, 50) * soft(t, at, int(r.choice([0, 1, 2])), rise) * r.choice([-1, 1])
         w.sig[f"C{i}"] = (t, np.round(y + float(r.choice([0, .01, .03])) * np.ptp(y) * r.normal(size=len(t)), 3))
     if r.random() < .5:
         w.states.add("P")
     w.false_if, w.nearest = (), "P"
-    del w.grown, k
+    del w.grown
     return w
 
 
@@ -401,8 +402,8 @@ def judge(w, ans):
         bad.append(f"the same signal, told {place}")
     if hasattr(w, "nearest") and j:
         lines = [x for _g, x in stands.values() if x["lead"]]
-        place = "another headline" if ans["short"]["said"] != "untold" else f"{len(lines)} shown"
-        if ans["short"]["said"] == "untold" and not (1 <= len(lines) <= 3 and w.nearest in [x["name"] for x in lines] and all(x["group"] == "cannotTell" for x in lines)):
+        place = "another headline" if ans["short"]["said"] != "untold" else f"{len(lines)} shown of {len(ans['cannotTell'])}"
+        if ans["short"]["said"] == "untold" and not (1 <= len(lines) <= 3 and all(x["group"] == "cannotTell" for x in lines) and (stands["P"][0] != "cannotTell" or w.nearest in [x["name"] for x in lines])):
             bad.append(f"cannot be told, and shown are {[x['name'] for x in lines]}")
     found = None
     if getattr(w, "found", None) == "before":

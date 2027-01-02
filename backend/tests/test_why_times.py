@@ -305,3 +305,25 @@ def test_the_command_line_says_one_sample_earlier(tmp_path, capsys):
     code, out = told_by_the_command_line(tmp_path, capsys, {"S": up((200, 600, 1000)), "P": up((199, 599, 999))}, 59.5, 60.5)
     assert code == 0 and "P moved with it, and was seen first at 3 of 3 jumps like this, more often than chance." in out
     assert "first seen one sample earlier" in next(x for x in out.splitlines() if x.strip().startswith("P "))
+
+
+# ------------------------------------------------------------------ the third mend: the last before the trial
+def test_what_could_not_be_ordered_is_shown_by_the_command_line_with_its_bands_and_no_order(tmp_path, capsys):
+    """(a slow soft start in noise, the command that started it, and a second answer to it: the sentence, and nothing under it)"""
+    soft, r = W.soft(T, 60, 2, 3), np.random.default_rng(4)
+    sig = {"S": 10 * soft + r.normal(0, .2, len(T)), "Cmd": 5.0 * (np.arange(len(T)) >= K), "Other": -4 * soft + r.normal(0, .1, len(T))}
+    _code, out = told_by_the_command_line(tmp_path, capsys, sig, 59, 62)
+    lines = out.splitlines()
+    i = lines.index("Moved about the same time; which came first cannot be told:")
+    assert "Whether anything moved before it cannot be told." in lines[:i]
+    assert lines[i + 1].startswith("  Cmd: ") and lines[i + 1].endswith("; a mode or a state changed") and lines[i + 2].startswith("  Other: ") and "times its usual scatter" in lines[i + 2]
+    assert all(" s of it;" in x or " s before and " in x for x in lines[i + 1:i + 3])
+
+
+def test_the_command_is_among_the_three_of_the_first_trials_questions():
+    from test_why_here_real import opened
+    for f, name, at, half, want in (("nav_fault/ref.csv", "ctrl.elevator [deg]", 6.25, .133, "ctrl.pitch_cmd [deg]"), ("nav_fault/ref.csv", "true.qw", 2.63, .133, "ctrl.pitch_cmd [deg]"),
+                                    ("gnc_split/nominal_guidance.csv", "gdn.acc_y", 140.7, .8, "mode")):
+        st, rid = opened(f)
+        r = H.why_here(st._source(), H.Asked(f"{rid}/{name}", at - half, at + half, at, runs=[rid]))
+        assert r["short"]["said"] == "untold" and want in [x["name"] for x in r["cannotTell"] if x["lead"]], name
