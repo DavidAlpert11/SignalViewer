@@ -23,6 +23,41 @@ def test_busy_port_is_said(tmp_path):
     assert "Traceback" not in r.stderr
 
 
+THIEF = """import runpy, socket, sys, uvicorn
+run = uvicorn.Server.run
+def late(self, *a, **k):
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", self.config.port))
+            print("taken", flush=True)
+            sys.stdout.flush()
+            return run(self, *a, **k)
+        except OSError:
+            print("held", flush=True)
+    return run(self, *a, **k)
+uvicorn.Server.run = late
+sys.argv = ["run.py", "--no-open", "--no-build"]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def test_nobody_takes_the_port_while_the_app_is_starting(tmp_path):
+    """Seen once on GitHub (2027-01-01): *the app's server stopped while starting*. Here another asks for the port at the worst moment."""
+    env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
+    p = subprocess.Popen([sys.executable, "-c", THIEF], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=ROOT)
+    said = []
+    try:
+        for line in p.stdout:
+            said.append(line)
+            if "running at" in line:
+                break
+    finally:
+        p.kill()
+        p.wait()
+        p.stdout.close()
+    assert "held\n" in said and "running at" in said[-1], "".join(said)[-3000:]
+
+
 def _listening(pid):
     """the local addresses of every TCP socket this process listens on (Linux: its own file handles against the kernel's table)"""
     mine = set()

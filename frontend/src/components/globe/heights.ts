@@ -1,34 +1,36 @@
 /* How the tracks stand over the ground (M1, 2026-12-31: a flight of 40 m looked painted on it in the first picture): is each off the ground,
    the reference's highest point with its height over the ground there, and - from above, where heights cannot be seen - which of two tracks
    that cross is the higher. The answers are the server's (backend/app/heights_seen.py), the report's 3D view reads the same. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type TrackHeights } from "../../api";
 import { translate, type Lang } from "../../i18n";
 import { fmtDistance, visualOrder } from "../../mapObjects";
 import { shownKind } from "../../movingParts";
 import { useApp, type MapObject } from "../../store";
 import { isCoarse } from "../globe3dParts";
+import { keepUnder } from "./hidden";
 import type { GlobeView } from "./view";
 
-const NONE: TrackHeights = { aloft: {}, peak: null, crossings: [], left: 0 };
+const NONE: TrackHeights = { aloft: {}, under: {}, peak: null, crossings: [], left: 0 };
 
 export function useHeights({ plot, objects, tracks }: Pick<GlobeView, "plot" | "objects" | "tracks">, refId: string | null | undefined): TrackHeights {
-  const runs = useApp((s) => s.runs), streaming = useApp((s) => s.streaming), [got, setGot] = useState(NONE);
+  const runs = useApp((s) => s.runs), streaming = useApp((s) => s.streaming), [got, setGot] = useState({ r: NONE, of: "" });
   const ask = objects.filter((o) => tracks[o.id] && o.alt).map((o) => ({ id: o.id, lat: o.lat, lon: o.lon, alt: o.alt!, altRef: o.altRef ?? null, kind: shownKind(o, runs), cls: o.cls ?? null, aim: o.aim ?? null }));
-  const plain = plot.ground === "grid", paper = plain && !plot.relief, key = JSON.stringify([ask, refId, plain, paper]), any = ask.some((o) => !o.aim);
+  const plain = plot.ground === "grid", paper = plain && !plot.relief, key = JSON.stringify([ask, refId, plain, paper]), any = ask.some((o) => !o.aim), of = JSON.stringify([ask, plain, paper]);
   // (a press on a view hands the same tracks over again in a new holder: it is the data that asks)
   const was = useRef<{ of: ArrayLike<number>[]; n: number }>({ of: [], n: 0 }), now = ask.map((o) => tracks[o.id].t);
   if (now.length !== was.current.of.length || now.some((t, i) => t !== was.current.of[i])) was.current = { of: now, n: was.current.n + 1 };
   const data = was.current.n;
   useEffect(() => {
-    if (!any) { setGot(NONE); return; }
+    if (!any) { setGot({ r: NONE, of }); return; }
     let alive = true;
-    const go = () => void api.trackHeights({ objects: ask, reference: refId ?? null, plain, paper }).then((r) => { if (alive) setGot(r); }).catch(() => {});      // (none: the map as it was)
+    const go = () => void api.trackHeights({ objects: ask, reference: refId ?? null, plain, paper }).then((r) => { if (alive) setGot((was) => ({ r: { ...r, under: keepUnder(was.r.under, r.under, streaming && was.of === of) }, of })); }).catch(() => {});      // (none: the map as it was)
     const later = window.setTimeout(go, streaming ? 1500 : 0);          // (a recording that comes in: when it rests, not with every sample)
     return () => { alive = false; window.clearTimeout(later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, data]);
-  return got;
+  }, [key, data, streaming]);                                           // (and once more when it has ended)
+  // what was said of other heights is not said of these while the answer is on its way (also when a live recording stops just then)
+  return useMemo(() => (got.of !== of ? { ...got.r, under: NONE.under } : got.r), [got, of]);
 }
 
 /** The curtain where nobody chose: from the side for all that may fly, and in the free view of a vehicle that was off the ground. From straight

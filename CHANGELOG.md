@@ -14,6 +14,7 @@
   What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
 - **On the map, height is seen at once.** A vehicle that left the ground has a curtain from its track down to the ground from the first look, not only from the side, and its highest point says how high above the ground it was.
   From above, where the tracks of two vehicles cross, the height of each is written, the higher first. A car or a boat has none of it. *Tools ▸ Curtain to the ground* takes it off, and what you choose is kept with the map. The report's 3D view shows the same.
+- **A track no longer disappears on the map.** What a hill hides is drawn faint. Where the track does not fit the ground we know it is dashed, and one line says how much and how deep; a press goes to the deepest place. The same in the report.
 - **A new session's map opens on the drawn map,** calm and much lighter to draw, its roads thin and pale so that the tracks stand out; *Landscape*, the illustrated ground, is one press away in *Map*. A session or a map you chose a ground for keeps it.
 - **The *Landscape* has houses, trees and bridges,** anywhere in the world and with no internet: towns higher to their middle, woods, rows of trees at the fields, a bridge where a road crosses a river.
   They are drawn by rule and are not real; the map says so, also in a saved picture. Nothing stands within 30 m of a track or of a place you put on the map, nothing near a track is higher than half the flight's height, and no number in the app reads them. The drawn map, which a new session opens on, is as it was.
@@ -25,6 +26,7 @@
   Each object of a recording has its own zero, and an altitude in feet is read as feet.
 - **Fixed: a key pressed while the map's camera is moving counts.** *0* (Fit everything) and at once an arrow or *+*: the map stood still, as if nothing was pressed; the same with *F* and then an arrow. Now the camera is at its end at once, and the step is from there.
 - **Fixed:** when *what stands out* could not be worked out, the line over the plots was simply missing, as if nothing stood out. Now it says so, with the reason and *Try again*.
+- **Fixed:** the app could stop while starting when another program took its port at that very moment. It now holds the port from the start.
 - **Fixed:** the first 3D map of the day stayed in the computer's memory after it was closed.
 - **Fixed:** changing the language while a map with waypoints was on the screen took the map away, with an error in its place.
 - **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.

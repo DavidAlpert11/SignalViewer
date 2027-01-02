@@ -58,7 +58,9 @@ def test_two_tracks_cross_once_the_upper_first_and_one_vehicle_is_there_once(two
 def test_over_a_car_or_a_boat_no_height_is_said(two):
     assert _ask([_obj(two, "A"), _obj(two, "B", kind="ship")])["crossings"] == []
     a = _ask([_obj(two, "A", kind="vehicle"), _obj(two, "B", kind="ship")])
+    low = a.pop("under")                                                         # the boat's 200 m go through a hill of 277; the car 17.5 m under what is known to 14.5 is not said
     assert a == {"aloft": {"A": False, "B": False}, "peak": None, "crossings": [], "left": 0}
+    assert set(low) == {"B"} and low["B"]["by"] > 4 * low["B"]["doubt"] and 0 < low["B"]["share"] < 1 and low["B"]["spans"]
 
 
 def test_no_height_recorded_none_said(two):

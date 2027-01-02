@@ -249,6 +249,13 @@ export function trackMaterial(cz: C, color: import("cesium").Color, width: numbe
   if (!tracked.has(cz)) { tracked.add(cz); nameTrack(cz, uniforms); }
   return cz.Material.fromType(TRACK, uniforms);
 }
+/** The line of what the ground hides, faint: dashed where the track does not fit it (`under`), plain and thinner where a hill only stands before
+ *  it. Drawn as if it were solid (Cesium draws what is see-through last: it was seen over the vehicle). */
+export function hiddenMaterial(cz: C, color: import("cesium").Color, width: number, under: boolean): import("cesium").Material {
+  const m = trackMaterial(cz, color, width, under ? [7, 13] : [1, 1], true);
+  m.translucent = false;
+  return m;
+}
 function nameTrack(cz: C, uniforms: object) {
   new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
     source: `
