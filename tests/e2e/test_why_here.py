@@ -488,13 +488,12 @@ def test_a_sample_between_two_gaps_is_painted(pg):  # noqa: F811
     csv(p, "alone.csv", "Time,S", t[keep], y[keep])
     open_files(p, "alone.csv")
     ask(p, "S", 29, 31, 30)
-    # (the band of the jump is drawn in the same ink, and its edge passes there: only the curve is looked at)
-    p.add_style_tag(content=".sp rect { display: none; }")
+    # (the band of the jump is drawn in the same ink, and its edge passes there: as thin as the line, the dot was lost on it)
     x = p.locator(".sp-mine").evaluate("""(row) => { const w = document.querySelector('.sp').dataset.window.split(' ').map(Number), d = row.querySelector('.sp-draw').getBoundingClientRect();
       return { x: d.left + (30 - w[0]) / (w[1] - w[0]) * d.width, y: d.top + .08 * d.height, ink: getComputedStyle(row.querySelector('.sp-own')).stroke }; }""")
     img = np.asarray(Image.open(BytesIO(p.screenshot(clip={"x": x["x"] - 4, "y": x["y"] - 4, "width": 8, "height": 8}))).convert("RGB")).astype(int)
     ink = np.array([int(v) for v in re.findall(r"\d+", x["ink"])[:3]])
-    assert (np.abs(img - ink).sum(axis=2) < 60).sum() >= 2, "its dot is at the top of the row"
+    assert (np.abs(img - ink).sum(axis=2) < 60).sum() >= 25, "its dot is at the top of the row, and is seen on the edge of the band it stands on"
 
 
 def said_and_drawn(p):
@@ -561,8 +560,10 @@ def test_a_recording_that_goes_on_leaves_the_picture_as_it_was_asked_and_says_so
     p.wait_for_selector(".wh-asof")
     assert plain(p.locator(".wh-asof").inner_text()).startswith("As of 39.99 s: the recording goes on.") and len(asked) == n and p.locator(".wh-section.again").count() == 0
     assert said_and_drawn(p)[0] == pytest.approx(20, abs=.03)
-    p.locator(".wh-asof button").click()
+    p.locator(".wh-asof button").focus()
+    p.keyboard.press("Enter")
     p.wait_for_selector(".wh-asof", state="detached")
+    assert p.evaluate("document.activeElement.matches('.page-main')")                 # (its button went away: the keys go on working on the page)
     p.wait_for_selector(".wh-section[data-ready='1']:not(.again)")
     assert len(asked) > n and p.locator(".sp-own").count() == 2
     p.evaluate("window.__sv.setState({ streaming: false })")

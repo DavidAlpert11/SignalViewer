@@ -78,6 +78,10 @@ export function pathOf(p: SpreadPiece, a: number, b: number, [lo, hi]: [number, 
   return held && on && last < b ? `${d}H1000` : d;
 }
 
+/** ... and the samples that stand between two gaps alone, to be drawn once more as dots one can see: as thin as the line they were lost on the edge of a band. */
+export const lonesOf = (p: SpreadPiece, a: number, b: number, range: [number, number]): string =>
+  pathOf({ ...p, y: p.y.map((v, i) => ((i && p.y[i - 1] !== null) || (i + 1 < p.y.length && p.y[i + 1] !== null) ? null : v)) }, a, b, range, false);
+
 /** Round moments for the axis under the rows, a few of them. */
 export function spreadTicks(from: number, to: number, most = 6): number[] {
   const raw = (to - from) / most, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw * 0.999)!;

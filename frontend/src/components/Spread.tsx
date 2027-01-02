@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { momentText } from "../moment";
-import { behindOf, cutOf, laidBy, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves, type SpreadRow } from "../spread";
+import { behindOf, cutOf, laidBy, levelDigits, levelsOf, lonesOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves, type SpreadRow } from "../spread";
 import { useApp } from "../store";
 import { plainLevel, whenSaid } from "../jumpHere";
 
@@ -35,12 +35,13 @@ export default function Spread({ r, c, said, onName }: { r: JumpHere; c: SpreadC
   const picture = (id: string, row: SpreadRow | null) => {
     const d = c.rows[id];
     const held = heldOf(id, row);
-    const range = rangeOf(d, a, b, stateOf(id, row));
+    const range = rangeOf(d, a, b, stateOf(id, row)), lones = lonesOf(d.own, a, b, range);
     return <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       {r.jump ? band(r.jump.lo, r.jump.hi, "sp-asked") : band(r.stretch[0], r.stretch[1], "sp-stretch")}
       {row?.of && band(row.change.lo, row.change.hi, row.change.lo === row.change.hi ? "sp-band at" : "sp-band")}
       {d.behind.map((p, k) => <path key={k} className="sp-behind" d={pathOf(p, a, b, range, held, laidBy(d, p))} />)}
       <path className="sp-own" d={pathOf(d.own, a, b, range, held)} />
+      {lones && <><path className="sp-lone ring" d={lones} /><path className="sp-lone" d={lones} /></>}
     </svg>;
   };
   const levels = (row: SpreadRow): [string, string] => {

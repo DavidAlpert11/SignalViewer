@@ -121,7 +121,7 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
       <div className={`page-main wh-section${pair && asking ? " again" : ""}`} ref={page} tabIndex={-1} role="region" aria-label={t("whTitle", { name: nameIn(name) })} data-about={about} data-ready={r && !asking ? "1" : ""} aria-busy={asking}>
         {err && <p className="hint err">{err}</p>}
         {asking && <p className="hint wh-asking" role="status">{t(pair ? "spAgain" : "loading")}</p>}
-        {longer && <p className="hint wh-asof" role="status">{t("spAsOf", { t: momentText(pair!.read.end, lang) })} <button className="btn outline sm" onClick={() => start(q, true)}>{t("spAskAgain")}</button></p>}
+        {longer && <p className="hint wh-asof" role="status">{t("spAsOf", { t: momentText(pair!.read.end, lang) })} <button className="btn outline sm" onClick={() => { page.current?.focus(); start(q, true); }}>{t("spAskAgain")}</button></p>}
         {r && !r.jump && <div className="wh-none" data-none={r.none}>
           <p className="wh-first">{noneSaid(t, lang, r, pair!.c.rows[r.about.id].own.t.some((x, i) => pair!.c.rows[r.about.id].own.y[i] !== null && Math.abs(x) <= (r.stretch[1] - r.stretch[0]) / 2))}</p>
           {r.nearest !== null && r.nearest !== undefined && <p className="wh-fact">{t("whNearest", { t: momentText(r.nearest, lang) })}{" "}
