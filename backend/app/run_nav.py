@@ -1,12 +1,12 @@
 """The navigation of ANY recording in one sentence (owner, 2026-12-24): how far it went, from WHAT - the truth, a precise
 receiver, the vehicle's own GNSS - and, with nothing to compare it with, that its error was not checked. The numbers are
 svcore/reference.py's; the words are here, once: the line over the map, the line over any recording and the report say the same."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 W: Dict[str, Dict[str, Any]] = {
     "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally{less}, at {t}.",
            "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)", "scatter": " (about ±{n} m of it is {ref} itself)",
-           "alone": "one sample of {of} stands alone, {d} off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} off, at {t}",
+           "between": "between them {x}", "alone": "one sample of {of} stands alone, {d} off, at {t}", "alone_n": "{n} samples of {of} stand alone, up to {d} off, at {t}",
            "truths": "Compared each with the true path of its own vehicle ({ref}).", "ones": "Compared each with the GNSS of its own vehicle ({ref}) - not the truth: it has an error of its own.",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
@@ -31,7 +31,7 @@ W: Dict[str, Dict[str, Any]] = {
            "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
     "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}{less}, ב{t}.",
            "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)", "scatter": " (בערך ±{n} מ׳ מזה הם של {ref} עצמו)",
-           "alone": "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}",
+           "between": "ביניהן {x}", "alone": "דגימה אחת של {of} עומדת לבדה, {d} משם, ב{t}", "alone_n": "{n} דגימות של {of} עומדות לבדן, עד {d} משם, ב{t}",
            "truths": "כל אחד בהשוואה למסלול האמיתי של הכלי שלו ({ref}).", "ones": "כל אחד בהשוואה ל־GNSS של הכלי שלו ({ref}) - לא האמת: יש לו שגיאה משלו.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
@@ -104,6 +104,17 @@ def alone(far: Any, lang: str, size: Any = None, at: Any = None) -> List[str]:
     return out
 
 
+def first(n: Dict[str, Any], lang: str, said: str) -> List[str]:
+    """The sentence of a solution's gap with the samples beside it: where they come again and again (`often`) they are said first, and the gap as what is between them."""
+    if not n.get("far"):
+        return [said]
+    apart = alone_said(sorted(n["far"], key=lambda q: q["of"] != n.get("often")), lang)
+    if not n.get("often"):
+        return [said, apart]
+    x = W[lang]["between"].format(x=said)
+    return [apart, x[0].upper() + x[1:]]
+
+
 def alone_said(far: Any, lang: str) -> str:
     """The same as sentences."""
     return " ".join(x[0].upper() + x[1:] + "." for x in alone(far, lang))
@@ -133,7 +144,10 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
     lead: List[str] = []
     if a["kind"] == "none":
         g = a["together"]
-        if g and g["stands"]:
+        if g and g["stands"] and g["alone"]:             # (nothing but samples that stand alone took them apart)
+            lead.append(w["within"].format(n=g["n"], d=_m(g["max"])))
+            head.append(alone_said(g["far"], lang))
+        elif g and g["stands"]:
             if g["odd"]:
                 head.append(w["odd"].format(name=_iso(g["odd"]), d=_m(g["max"]), t=_at(g["t"], lang)))
                 lead.append(w["odd_rest" if g["all"] else "odd_rest_then"].format(r=_m(g["rest"])))
@@ -146,7 +160,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         if j:
             lead.append(w["jump"].format(name=_iso(j["name"]), d=_m(j["m"]), t=_at(j["t"], lang)))
         short = head[0].rstrip(".") if head and leads(a) else ""
-        if g and g.get("far"):
+        if g and g["far"] and not (g["stands"] and g["alone"]):
             head.append(alone_said(g["far"], lang))
         head.append(w["each" if g else "none"])
         return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["each_why" if g else "none_why"], "leads": leads(a), "checked": False, "each": bool(g)}
@@ -173,9 +187,8 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
     else:
         head.append(w["stayed"].format(ref=ref, n=_m(a["noise"])))
         lead.append(w["small"].format(ref=ref))
+    head = first(n, lang, head[0])
     short = head[0].rstrip(".") if leads(a) else ""
-    if n.get("far"):
-        head.append(alone_said(n["far"], lang))
     refs = list(dict.fromkeys([a["ref"], *[x["of"] for x in a["nav"] if x.get("of")]]))
     kind = a["kind"]
     if len(refs) > 1:                                    # (two vehicles in one recording)
@@ -266,18 +279,16 @@ def reference_of(store, rid: str) -> Optional[str]:
     return names_of(store, rid).get("reference") or None
 
 
-def own_limit(store, rid: str) -> Optional[float]:
-    """The distance from the reference (m) a person set for this recording (Settings, its thresholds file); None: none was."""
+def own_limit(store, rid: str, opts: Optional[Dict[str, float]] = None) -> Optional[float]:
+    """The distance from the reference (m) a person set for this recording (Settings - `opts`: as the page has them now -, its thresholds file); None: none was."""
     from app import thresholds
     from svcore.chain import own_limit as own, options
-    return own(options(thresholds.for_run(store, rid)["values"]), "navErr")
+    return own(options(thresholds.for_run(store, rid, opts)["values"]), "navErr")
 
 
-def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
-    """The navigation of a recording, worked out from its names and its positions - without the rest of the chain: the
-    numbers with `said`. One position alone: `single` (there is nothing to compare it with). None: nothing with a position."""
+def placed(store, rid: str) -> Tuple[List[Dict[str, Any]], Callable[[str], Any]]:
+    """What a recording has with a position, each in latitude and longitude, and the reader that knows those places (the map asks the same: app/gap_seen.py)."""
     from app.reportparts import detect_objects
-    from svcore import chain_answer
     from svcore.objects import as_lla, for_distances
     made: Dict[str, Any] = {}
     objs = []
@@ -287,9 +298,16 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
             objs.append(got[0])
             if got[0].get("local"):
                 made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+    return objs, lambda i: made[i](i) if i in made else store.signal(i)
+
+
+def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
+    """The navigation of a recording, worked out from its names and its positions - without the rest of the chain: the
+    numbers with `said`. One position alone: `single` (there is nothing to compare it with). None: nothing with a position."""
+    from svcore import chain_answer
+    objs, read = placed(store, rid)
     if not objs:
         return None
-    read = lambda i: made[i](i) if i in made else store.signal(i)                                   # noqa: E731
     by = lambda c: [o for o in objs if o.get("cls") == c]                                           # noqa: E731
     ids = [f"{rid}/{n}" for n in store.get(rid).run.signals]
     a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "truths": by("truth"), "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),

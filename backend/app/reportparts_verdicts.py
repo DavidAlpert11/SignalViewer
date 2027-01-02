@@ -577,13 +577,13 @@ def nav_line(p: Part, d: Dict[str, Any]) -> str:
     """The navigation's result where nothing of it is a departure - a good answer is an answer: how near it stayed, to what.
     "" where a departure says it, or there was nothing to compare it with (that is said as not checked)."""
     from app.departures import _secs, iso, num
-    from app.run_nav import alone_said, less, own_of
+    from app.run_nav import first, less, own_of
     w, nav = _w(p), d.get("nav") or {}
     n = (nav.get("nav") or [None])[0]
     if not n or any(x["stage"] == "navigation" for q in d["items"] for x in [q, *q["with"]]) or n.get("max") is None:
         return ""
-    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=_secs(n["t"]), less=less(n, p.lang, nav), ref=iso(own_of(n, nav)["ref"]),
-                             what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"]) + (" " + alone_said(n["far"], p.lang) if n.get("far") else "")
+    return " ".join(first(n, p.lang, w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=_secs(n["t"]), less=less(n, p.lang, nav), ref=iso(own_of(n, nav)["ref"]),
+                             what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])))
 
 
 def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:

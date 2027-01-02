@@ -1694,6 +1694,8 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             rcv = next((o for o in p["receivers"] if o["name"] == (row_.get("gnss") or {}).get("name")), None)
         if row_.get("of"):
             ans = {**ans, "ref": row_["of"], "gnss": row_["gnss"], "noise": row_["noise"]}
+        if row_.get("lost") is not None:
+            ans = {**ans, "lost": row_["lost"]}
         pk = nav["picks"]
         pos = positions[nav["name"]]
         el: Dict[str, Any] = {"element": nav["name"], "status": "ok", "why": [], "numbers": {"frame": nav.get("pos")}, "spans": [],

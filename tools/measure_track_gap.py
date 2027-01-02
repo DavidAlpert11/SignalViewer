@@ -4,6 +4,8 @@ line on the map against tracks whose gap is known (docs/dev/reviews/2_0/map_gap_
     python tools/measure_track_gap.py today               # who says which number, every example with two tracks and more
     python tools/measure_track_gap.py same                # the map's line against the others, every example
     python tools/measure_track_gap.py made --seed 1        # the rule (svcore/track_gap.py) on tracks whose gap is known
+    python tools/measure_track_gap.py lone --seed 1 --main FOLDER      # samples that stand alone; FOLDER: a checkout of what it is held to (row K)
+    python tools/measure_track_gap.py cost --main FOLDER    # reference.compare against the one there
 """
 import argparse
 import os
@@ -235,10 +237,11 @@ def right(q: Any, w: Made, where: Any = None) -> bool:
     return q is not None and abs(q["d"] - top) <= max(1.0, 0.05 * top) and float(np.interp(q["t"], w.t, w.d)) >= 0.95 * top - 0.1
 
 
-def stray(rng: np.random.Generator, tr: Any, lat0: float) -> Tuple[float, int]:
-    n, i = int(rng.integers(1, 3)), int(rng.integers(0, len(tr[0]) - 2))
-    if rng.random() < 0.1:
-        i = 0
+def stray(rng: np.random.Generator, tr: Any, lat0: float, end: bool = False) -> Tuple[float, int]:
+    """One or two wild samples: anywhere but at the first and the last place, or (`end`) there."""
+    n, i = int(rng.integers(1, 3)), int(rng.integers(1, len(tr[0]) - 3))
+    if end:
+        i = int(rng.choice([0, len(tr[0]) - n]))
     far, way = float(np.exp(rng.uniform(np.log(300), np.log(5000)))), rng.uniform(0, 6.3)
     tr[1][i:i + n] += far * np.cos(way) / M
     tr[2][i:i + n] += far * np.sin(way) / M / np.cos(np.radians(lat0))
@@ -262,6 +265,14 @@ def made(seed: int, per: int) -> None:
             at, n = stray(rng, tr[who == "solution"], w.lat0)
             q = run(*tr)
             put(f"B, in the {who}", right(q, w) and any(abs(f["t"] - at) <= 1.5 * n / min(w.rates) for f in q["far"]), (q and (q["d"], q["t"], q["far"]), float(w.d.max()), at, n, w.kind, w.v, w.rates, w.size, w.at, w.wide))
+            tr = [[x.copy() for x in y] for y in (a, b)]
+            mine, other = (tr[1], tr[0]) if who == "solution" else tr
+            at, n = stray(rng, mine, w.lat0, True)
+            q, i = run(*tr), int(np.argmin(np.abs(mine[0] - at)))
+            was = (b if who == "solution" else a)
+            far = float(np.hypot((mine[1][i] - was[1][i]) * M, (mine[2][i] - was[2][i]) * M * np.cos(np.radians(w.lat0))))
+            if other[0][0] <= at <= other[0][-1]:        # (where the other has no place there is no gap to say)
+                put(f"B-ends, in the {who}", q is not None and abs(q["d"] - far) <= 0.05 * far + w.d.max() and abs(q["t"] - at) <= 1.5 * n / min(w.rates), (q and (q["d"], q["t"], q["far"]), far, at, n, w.rates))
         # C: one clock off
         w = Made(rng, turns=True)
         w.shift = float(np.exp(rng.uniform(np.log(0.3), np.log(20))) * rng.choice([-1, 1]))
@@ -336,6 +347,108 @@ def made(seed: int, per: int) -> None:
         seen = (tb >= a0) & (tb <= a0 + 0.1 * w.long)
         put("  (the same, over the share it says it looked at)", q is not None and q["shared"] is not None and abs(q["d"] - d[seen].max()) <= max(1.0, 0.05 * d[seen].max()), (q and (q["d"], q["shared"]), float(d[seen].max())))
         put("I, uneven", q is not None and abs(q["d"] - d.max()) <= max(1.0, 0.05 * d.max()), (q and (q["d"], q["t"], q["far"], q["shared"]), float(d.max()), w.kind, w.v, a0, w.long, w.at, w.wide))
+    say(rows)
+
+
+def lone(seed: int, per: int, main: Optional[str]) -> None:
+    """Rows J1, J2, K, L of the document."""
+    import importlib.util
+    from svcore import reference as rf
+    old = None
+    if main:
+        spec = importlib.util.spec_from_file_location("reference_of_main", os.path.join(main, "backend", "svcore", "reference.py"))
+        old = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(old)
+    rows: Dict[str, Any] = {}
+
+    def put(row: str, ok: bool, note: Any = "") -> None:
+        rows.setdefault(row, []).append((ok, note))
+
+    def hit(rng: np.random.Generator, tr: Any, lat0: float, at: np.ndarray, size: float) -> int:
+        k = np.unique(np.clip(np.searchsorted(tr[0], at), 1, len(tr[0]) - 2))
+        way = rng.uniform(0, 6.3, len(k))
+        tr[1][k] += size * np.cos(way) / M
+        tr[2][k] += size * np.sin(way) / M / np.cos(np.radians(lat0))
+        return len(k)
+    for j in range(per):
+        rng = np.random.default_rng([seed, j, 7])
+        w = Made(rng)
+        a, b = w.track(0, w.clock(0)), w.track(1, w.clock(1))
+        n = hit(rng, b, w.lat0, rng.uniform(0, w.long, rng.poisson(w.long / 600)), float(rng.uniform(20, 300)))
+        q = run(a, b)
+        put("J1", q is not None and not q["often"], (n, w.long, w.rates, q and len(q["far"])))
+        period = float(np.exp(rng.uniform(np.log(2), np.log(60))))
+        w = Made(rng, long=float(np.exp(rng.uniform(np.log(max(60, 6 * period)), np.log(3600)))))
+        a, b = w.track(0, w.clock(0)), w.track(1, w.clock(1))
+        size = float(rng.uniform(20, 300))
+        n = hit(rng, b, w.lat0, np.arange(rng.uniform(0.2, 1) * period, w.long, period), size)
+        q = run(a, b)
+        first = None if q is None else max(f["d"] for f in q["far"]) if q["often"] else q["d"]
+        put("J2", first is not None and abs(first - size) <= 0.05 * size + w.d.max() + 2, (first, size, n, period, w.long, w.rates, w.kind, w.v, q and len(q["far"])))
+        # K: judged as it was
+        w = Made(rng)
+        if rng.random() < 0.5:
+            w.gap()
+        a, b = w.track(0, w.clock(0)), w.track(1, w.clock(1))
+        stray(rng, (a, b)[int(rng.integers(0, 2))], w.lat0)
+        g = w.track(0, w.clock(0))
+        g[1] += rng.normal(0, 1.5, len(g[0])) / M
+        g[2] += rng.normal(0, 1.5, len(g[0])) / M / np.cos(np.radians(w.lat0))
+        for how, kw in (("a receiver", {"receivers": [({"name": "gps"}, g)]}), ("an own limit", {"own": float(rng.uniform(5, 100))})) if old else ():
+            ask = lambda m: m.compare({"obj": {"name": "ref"}, "track": a, "kind": "truth", "why": None}, [({"name": "nav"}, b)], **kw)["nav"][0]         # noqa: B023,E731
+            x, y = ask(rf), ask(old)
+            put(f"K, {how}", all(x[k] == y[k] for k in ("judge", "beyond", "usual", "end", "stands", "lag")), (x["judge"]["verdict"], y["judge"]["verdict"]))
+        # L: a simulation's
+        t, n_, e_ = simulated(int(rng.choice([3000, 30000])), float(rng.uniform(300, 3600)), float(rng.uniform(5, 60)))
+        tr = [t, 32 + n_ / M, 35 + e_ / M / np.cos(np.radians(32))]
+        q = run(tr, [t, tr[1] + (6 * np.exp(-((t - t[-1] / 2) / 30) ** 2) + 0.3 * np.sin(t / 50)) / M, tr[2]])
+        put("L", q is not None and not q["far"], q and q["far"][:3])
+    say(rows)
+
+
+def simulated(n: int, long: float = 3600.0, v: float = 30.0) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A simulation's truth: straight legs at one speed, a turn 40 s of each 100, no noise."""
+    t = np.linspace(0, long, n)
+    way = np.cumsum(np.where(t % 100 < 60, 0, np.radians(180) / 40)) * t[1]
+    return t, np.cumsum(v * np.cos(way)) * t[1], np.cumsum(v * np.sin(way)) * t[1]
+
+
+def cost(main: str) -> None:
+    """reference.compare here against `main`'s, in turn, five times each: the quickest."""
+    import subprocess
+    code = """
+import sys, time, json, numpy as np
+sys.path.insert(0, sys.argv[1]); sys.path.insert(1, sys.argv[2])
+from svcore import reference as rf
+import measure_track_gap as m
+out = {}
+for n in (30000, 200000, 1000000):
+    for kind in ("simulated", "legs", "circle", "eight"):
+        if kind == "simulated":
+            t, x, y = m.simulated(n); a = [t, 32 + x / m.M, 35 + y / m.M]; b = [t, a[1] + 6e-5 * np.exp(-((t - 2000) / 30) ** 2), a[2]]
+        else:
+            rng = np.random.default_rng(1); w = m.Made(rng, long=3600, rates=(n / 3600, n / 3600)); k = 0
+            while w.kind != kind:
+                k += 1; rng = np.random.default_rng(k); w = m.Made(rng, long=3600, rates=(n / 3600, n / 3600))
+            w.gap(); a, b = w.track(0, w.clock(0)), w.track(1, w.clock(1))
+        best = 9e9
+        for _ in range(4):
+            t0 = time.perf_counter(); rf.compare({"obj": {"name": "r"}, "track": a, "kind": "truth", "why": None}, [({"name": "n"}, b)]); best = min(best, time.perf_counter() - t0)
+        out["%s %d" % (kind, n)] = best
+print(json.dumps(out))
+"""
+    import json
+    best: Dict[str, Dict[str, float]] = {}
+    for _ in range(3):
+        for who, root in (("main", main), ("here", ROOT)):
+            got = json.loads(subprocess.run([sys.executable, "-c", code, os.path.join(root, "backend"), os.path.join(ROOT, "tools")], capture_output=True, text=True, check=True).stdout.splitlines()[-1])
+            best[who] = {k: min(v, best.get(who, got)[k]) for k, v in got.items()}
+    print("| Track | main, s | here, s | times |\n|---|---|---|---|")
+    for k, v in best["main"].items():
+        print(f"| {k} | {v:.3f} | {best['here'][k]:.3f} | {best['here'][k] / v:.2f} |")
+
+
+def say(rows: Dict[str, Any]) -> None:
     print("| Row | Right | |\n|---|---|---|")
     for row, got in rows.items():
         n = sum(1 for ok, _n in got if ok)
@@ -347,8 +460,9 @@ def made(seed: int, per: int) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["today", "same", "made"])
+    ap.add_argument("what", choices=["today", "same", "made", "lone", "cost"])
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--per", type=int, default=300)
+    ap.add_argument("--main", help="the root of a checkout to hold it to")
     q_ = ap.parse_args()
-    {"today": today, "same": same}.get(q_.what, lambda: made(q_.seed, q_.per))()
+    {"today": today, "same": same, "lone": lambda: lone(q_.seed, q_.per, q_.main), "cost": lambda: cost(q_.main)}.get(q_.what, lambda: made(q_.seed, q_.per))()

@@ -486,13 +486,19 @@ def _heights(m: _Maker, chain: Dict) -> None:
 
 def _apart(m: _Maker) -> None:
     """Several solutions and nothing to compare them with: the one that left the others."""
-    from app.run_nav import W as NW, navigation
+    from app.run_nav import W as NW, alone, navigation
     nav = navigation(m.store, m.rid, m.lang) or {}
     g = nav.get("together")
     if nav.get("kind") != "none" or not g or not g["stands"]:
         return
     w = NW[m.lang]
     names = g["names"]
+    if g["alone"]:                                       # nothing but samples that stand alone took them apart: they are what stands out
+        top, said = g["far"][0], alone(g["far"], m.lang)
+        text = said[0][0].upper() + said[0][1:]
+        m.add("nav:" + top["of"], "nav", text, [*said[1:], _low(w["within"].format(n=g["n"], d=num(g["max"])).rstrip("."))], text, top["d"] / max(g["usual"], 1.0 / 3), top["t"], top["t"], top["t"], _metres(m, top["d"]),
+              stage="navigation", object=top["of"], against=nav["said"]["against"])
+        return
     head = (w["odd"].format(name=iso(g["odd"]), d=num(g["max"]), t="{t}") if g["odd"] else w["apart"].format(list=", ".join(iso(x) for x in names), d=num(g["max"]), t="{t}")).split(", " if m.lang == "en" else ", ")
     text = ", ".join(x for x in head if "{t}" not in x).rstrip(".")
     a, b = g.get("span") or (g["t"], g["t"])

@@ -106,6 +106,7 @@ class GapRequest(BaseModel):
     reference: Optional[str] = Field(None, description="the map's pair: the id of the reference")
     compared: Optional[str] = Field(None, description="... and of the one compared with it")
     paper: bool = Field(False, description="a plain ground a person made: a few metres apart is two objects")
+    limits: Optional[Dict[str, float]] = Field(None, description="the thresholds set in Settings (navErr: a person's own limit), as /api/chain is asked with them")
 
 
 class WildPlace(BaseModel):
@@ -138,6 +139,8 @@ class TrackGap(BaseModel):
     lag: float = Field(description="s: its own delay, taken out")
     scatter: Optional[float] = Field(description="m of it that are the receiver's own it is measured from")
     far: List[WildPlace] = Field(description="farther out, in a sample or two alone")
+    often: Optional[str] = Field(description="whose of those come again and again: said before the gap")
+    go: float = Field(description="the moment of what is said first")
     shift: Optional[ClockShift]
     shared: Optional[float] = Field(description="0 - 1, how much of its time the two share; null: nearly all")
     sparse: bool = Field(description="... for the reference's samples being too far apart in the rest")
@@ -152,7 +155,7 @@ class GapsAnswer(BaseModel):
 
 def _gaps_of(req: GapRequest) -> Dict[str, Any]:
     objs = [{**o.model_dump(), "paper": req.paper} for o in req.objects]
-    return {"gaps": gap_seen.seen(store, objs, req.reference, req.compared) if len(objs) > 1 else [], "lost": gap_seen.lost(store, objs)}
+    return gap_seen.asked(store, objs, req.reference, req.compared, req.limits)
 
 
 @router.post("/api/track_gaps", response_model=GapsAnswer)

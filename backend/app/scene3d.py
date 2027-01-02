@@ -348,7 +348,7 @@ def scene_data(store, spec: Dict) -> Dict:
     gap = None
     if gaps:                                               # M4: the largest gap, in the app's own words, and where a press leads
         g, who = gaps[0], next((o for o in objs if o["name"] == gaps[0]["id"]), None)
-        at = g["height"]["t"] if g["height"] and g["height"]["all"] is None else g["t"]
+        at = g["go"]
         if who is not None:
             e_, n_, u_ = (float(np.interp(at, who["t"], who[k])) for k in ("e", "n", "u"))
             gap = {"text": gap_seen.line(gaps, str, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), "t": at, "at": [e_, n_, u_], "r": max(150.0, min(3000.0, 8 * max(g["d"], abs((g["height"] or {"max": 0})["max"]))))}

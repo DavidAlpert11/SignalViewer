@@ -22,7 +22,6 @@ import numpy as np
 
 from svcore import reference as rf
 from svcore.holes import holes, inside
-from svcore.wild import cleaned
 
 MAX_MOMENTS = 12
 GAP_S = 3.0
@@ -102,22 +101,22 @@ def _local(lat: np.ndarray, lon: np.ndarray, lat0: float, lon0: float):
 
 
 LATE = {"en": " (its delay of {s} s taken out)", "he": " (אחרי הורדת האיחור שלו, {s} שניות)"}      # (app/run_nav.py "less")
+ALONE = {"en": (" One sample of {of} stands alone, {d} off.", " {n} samples of {of} stand alone, up to {d} off."), "he": (" דגימה אחת של {of} עומדת לבדה, {d} משם.", " {n} דגימות של {of} עומדות לבדן, עד {d} משם.")}      # (... "alone")
 
 
-def _gap(P: Dict, S: Dict, t: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> Optional[Tuple[float, float, float, float, float]]:
-    """Where the solution went farthest from the reference: (when, m, m east, m north, its delay taken out, s). None: too few samples to say."""
+def _gap(P: Dict, S: Dict, t: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> Optional[Tuple[float, float, float, float, float, List[Dict[str, Any]]]]:
+    """Where the solution went farthest from the reference: (when, m, m east, m north, its delay taken out, s, the samples that stand alone beside it). None: too few samples to say."""
     ts, sla, slo = (np.asarray(S[k], dtype=float) for k in ("t", "lat", "lon"))
     ok = np.isfinite(ts) & np.isfinite(sla) & np.isfinite(slo)
-    found = {"reference": cleaned([t, lat, lon]), "solution": cleaned([ts[ok], sla[ok], slo[ok]])} if ok.sum() > 2 else {}
-    if not found:
+    if ok.sum() <= 2:
         return None
-    a, b = found["reference"][0], found["solution"][0]
-    got = rf.compare({"obj": {"name": "reference"}, "track": a, "kind": "gnss" if P.get("cls") == "receiver" else "truth"}, [({"name": "solution"}, b)], found=found)["nav"]
+    a, b = [t, lat, lon], [ts[ok], sla[ok], slo[ok]]
+    got = rf.compare({"obj": {"name": "reference"}, "track": a, "kind": rf.kind_of(P.get("cls") or "truth")}, [({"name": "solution"}, b)])["nav"]
     if not got:
         return None
     at, late = got[0]["t"], got[0].get("lag") or 0.0
     (ea, na), (eb, nb) = (_local(np.array([np.interp(x, q[0], q[1])]), np.array([np.interp(x, q[0], q[2])]), float(a[1][0]), float(a[2][0])) for q, x in ((a, at - late), (b, at)))
-    return at, got[0]["max"], float(eb[0] - ea[0]), float(nb[0] - na[0]), late
+    return at, got[0]["max"], float(eb[0] - ea[0]), float(nb[0] - na[0]), late, got[0]["far"]
 
 
 def _at(t: np.ndarray, v: np.ndarray, tq: np.ndarray) -> np.ndarray:
@@ -302,12 +301,16 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                     if float(np.nanmedian(d)) < 20:                 # one vehicle: the solution against the truth
                         # over the ground, and the one number of the app (reference.compare): the line over the map, the map and the film say the same
                         its = _gap(P, S, t[good], lat[good], lon[good])
-                        at, far, de, dn, late = its if its else (0.0, 0.0, 0.0, 0.0, 0.0)
+                        at, far, de, dn, late, lone = its if its else (0.0, 0.0, 0.0, 0.0, 0.0, [])
                         # (under a metre on a flight of kilometres is no moment of it: 0.4 m was told of a shot that missed by 87)
                         if far and far >= min(1.0, 1e-4 * float(np.nansum(np.hypot(np.diff(e), np.diff(n))))):
                             b = (math.degrees(math.atan2(de, dn)) + 360) % 360
                             add(at, "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(far, units, lang),
                                 dir=W["dirs"][int((b + 22.5) // 45) % 8], late=LATE["he" if lang == "he" else "en"].format(s=f"{late:.2g}") if late else "")
+                            for who in dict.fromkeys(q["of"] for q in lone):              # (samples that stand alone are not in the number: said, as the line over the map says them)
+                                mine = [q for q in lone if q["of"] == who]
+                                k = sum(q["n"] for q in mine)
+                                out[-1]["text"] += ALONE["he" if lang == "he" else "en"][k > 1].format(n=k, of=("\u2068%s\u2069" if lang == "he" else "%s") % (pname if who == "reference" else sname), d=fmt_dist(mine[0]["d"], units, lang))
                     else:
                         k = int(np.nanargmin(d))
                         add(t[k], "closest", "closest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang))

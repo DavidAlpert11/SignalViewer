@@ -99,18 +99,23 @@ def _height(a: Heights, b: Heights, both: np.ndarray, lag: float, receiver: bool
     return {"max": float(d[i]), "t": float(t[i]), "all": mid if still else None}
 
 
-def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optional[Dict[str, Heights]] = None) -> List[Dict[str, Any]]:
-    """`ref`: reference.choose's; `heights`: by name, only of those above one known zero (the reference's with them). Of each solution, the farthest first:
-    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones farther out than the gap], shift, shared (None: nearly all), sparse (for the reference's samples being far apart), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
+def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optional[Dict[str, Heights]] = None, rows: Optional[List[Dict[str, Any]]] = None,
+         found: Optional[Dict[str, Any]] = None, own: Optional[float] = None) -> List[Dict[str, Any]]:
+    """`ref`: reference.choose's; `heights`: by name, only of those above one known zero (the reference's with them). `rows`: reference.compare's of these solutions, where
+    the recording was asked already, and the `found` it left; `own`: a person's own limit, where it is asked here. Of each solution, the farthest first:
+    {name, d, t, lag, scatter, far: [{of: whose, d: off its own track, t, n: samples} - wild ones that are not in the gap], often: whose of them come again and again (they lead), go: the moment of what is named first, shift, shared (None: nearly all), sparse (for the reference's samples being far apart), upright (the heights were compared too), height (None: not the larger one, or not known)}"""
     a = ref["track"]
     if a is None:
         return []
-    clean, stray = cleaned(a)
-    solved = {o["name"]: cleaned(tr) for o, tr in navs}
-    got = rf.compare({**ref, "track": a}, navs, found={ref["obj"]["name"]: (clean, stray), **solved})
+    found = {} if found is None else found
+    rows = rows if rows is not None else rf.compare(ref, navs, own=own, found=found)["nav"]
+    for o, tr in [(ref["obj"], a), *navs]:
+        found.setdefault(o["name"], None)
+        found[o["name"]] = found[o["name"]] or cleaned(tr)
+    clean = found[ref["obj"]["name"]][0]
     out = []
-    for n in got["nav"]:
-        mine, lag = solved[n["name"]][0], float(n.get("lag") or 0.0)
+    for n in rows:
+        mine, lag = found[n["name"]][0], float(n.get("lag") or 0.0)
         h, seen = None, False
         names = (ref["obj"]["name"], n["name"])
         if heights and all(x in heights for x in names):
@@ -118,6 +123,12 @@ def gaps(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], heights: Optio
             seen = h is not None
             h = h if h and abs(h["max"]) > n["max"] else None
         part, sparse = _shared(clean, mine)
-        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"],
+        out.append({"name": n["name"], "d": n["max"], "t": n["t"], "lag": lag, "scatter": n.get("scatter"), "far": n["far"], "often": n["often"],
+                    "go": next(f["t"] for f in n["far"] if f["of"] == n["often"]) if n["often"] else h["t"] if h and h["all"] is None else n["t"],
                     "shift": _shift(clean, mine, lag), "shared": part if part < SHARED else None, "sparse": sparse and part < SHARED, "upright": seen, "height": h})
-    return sorted(out, key=lambda q: -q["d"])
+    return sorted(out, key=leads)
+
+
+def leads(q: Dict[str, Any]) -> float:
+    """For a sort: the largest first, by the number that is said first."""
+    return -max([q["d"], *(f["d"] for f in q["far"] if f["of"] == q["often"])])
