@@ -19,13 +19,14 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **3 of at most 12** (since 2027-01-01 16:12). Stage 1 (the vision) done; stage 2 (the engineering base) done; stage 4, round 1 (the flagships and the leap) in work; **stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit wholly green: 1b65bac35** (`agent/map-never-vanish`, M3: run 53200149020, 21 of 21, one job on its second run); main has the same code. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
+**The last commit wholly green: 66cdc678e** (main itself: run 53228208413, 21 of 21), with M3 and the times of why-here. Development, before -> now: a check while writing 13 minutes -> 16 - 50 s (`quick_check --fast`); the whole check 17 - 20 -> 10.5 - 11.7; the packages 23.3 -> 16.
 
 ## Next step: in this order
 1. **The spread, screen B** (`LEAP.md`; a first drawing: `agent/spread` e300a49b0, to be taken up, not merged as it is). Its trial stopped it at 25 wrong of 102, and the engine was mended (`../reviews/2_0/why_times_adi.md`, `why_times_result.md`; on main): of the same 102 one is wrong.
    Now, in this order: (a) under *it cannot be told* the three nearest, with no order (today no line at all, in 28 % of the questions); a clearly larger move in the moment of the jump leads over an earlier small one; two with the very same band are *with*.
    (b) The trial again, as the contract says: new recordings made by another than the mender, the truth committed before the answers, two judges; the 102 are spent. (c) The screen: `agent/spread`'s brief, stage 2, is in LEAP.md (B) and in the contract's *Rules decided*.
    The recordings and the questions of (b) are made and never asked: `agent/spread-trial-2` (da8686713; whoever mends the engine does not read them).
+   (a) is in work: `agent/why-nearest` (Tal).
    **In work beside it:** `agent/map-gap-far-2` (Tal: M4, the largest gap said from the first look; mended after a reading that found 3 musts in `agent/map-gap-far`).
    Each merges only after: a reading with no must-fix left, the whole check green on the branch, no test red twice without a cause, `python tools/layers.py gone` read.
 2. (B is 1.)
