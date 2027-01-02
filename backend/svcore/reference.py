@@ -540,7 +540,8 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
         return got and {**{k: v for k, v in got.items() if k != "read"}, "far": [], "often": None, "alone": False}
     clean = _together([(o, known[o["name"]][0]) for o, _tr in own])
     clean = clean if clean is not None else got
-    side = _beside(clean["max"], lone, *got["read"], max(float(tr[0][-1] - tr[0][0]) for _o, tr in own))
+    t, d = got["read"]
+    side = _beside(clean["max"], lone, t, d, max(float(tr[0][-1] - tr[0][0]) for _o, tr in own))
     return {**{k: v for k, v in clean.items() if k != "read"}, "stands": got["stands"], "alone": bool(got["stands"] and not clean["stands"] and side["far"]), **side}
 
 

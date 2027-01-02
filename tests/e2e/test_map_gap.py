@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import until  # noqa: E402
-from test_features import MAP_LABELS, S, camera_rests, env, frames, open_files, pg, save_as, set_language  # noqa: E402,F401
+from test_features import MAP_LABELS, S, camera_rests, env, file_menu, frames, open_files, pg, save_as, set_language  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
 GAP = ".ground-note .strong"
@@ -71,6 +71,9 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
         assert more in b.get_attribute("aria-label") and str(n) in b.get_attribute("aria-label") and min(box["width"], box["height"]) >= 24
         b.focus(); pg.keyboard.press("Enter")
         assert pg.locator(".ground-more li").count() == n and b.get_attribute("aria-expanded") == "true"
+        pg.keyboard.press("Tab")                                     # (what it opened comes after it)
+        assert pg.evaluate("!document.querySelector('.ground-more button') || !!document.activeElement.closest('.ground-more')")
+        assert pg.evaluate("document.querySelector('.note-more').compareDocumentPosition(document.querySelector('.ground-more')) & Node.DOCUMENT_POSITION_FOLLOWING")
         pg.keyboard.press("Escape")
         assert pg.locator(".ground-more").count() == 0
     set_language(pg, "en")
@@ -98,6 +101,55 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
     pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs.flatMap((t) => t.plots).find((p) => p.mode === '3d'); delete p.clean; p.objects = p.objects.filter((o) => o.name !== 'ekf'); return ws; })")
     camera_rests(pg); frames(pg)
     assert "gap" not in pg.evaluate(WORDS)
+
+
+def _growing(path, rows):
+    t, M = np.arange(0, 400, 0.1), 111_194.93
+    n, e = 300 * np.sin(t / 20), 300 * np.cos(t / 20)
+    a = np.c_[t, 32 + n / M, 35 + e / M, 32 + (n + 0.05 * t + 0.5) / M, 35 + e / M]
+    lines = [",".join("%.9f" % v for v in r) + "\n" for r in a]
+    with open(path, "w") as f:
+        f.write("Time,truth.lat [deg],truth.lon [deg],nav.lat [deg],nav.lon [deg]\n")
+        f.writelines(lines[:rows])
+    return lines
+
+
+SPY = """(() => { window.__asked = 0; window.__told = []; window.__said = []; const f = window.fetch; window.fetch = (u, ...a) => { if (String(u).includes('track_gaps')) window.__asked++; return f(u, ...a); };
+  const look = () => { for (const [list, sel] of [[window.__told, '.map-told'], [window.__said, '.ground-note .strong']]) { const x = (document.querySelector(sel)?.textContent ?? '').replace(/[\u2066-\u2069]/g, ''); if (list.at(-1) !== x) list.push(x); } };
+  look(); new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true }); })()"""
+METRES = "Number(%s.match(/nav ([\\d.]+) m/)?.[1] ?? 0)" % WORDS
+
+
+def test_while_a_recording_comes_in_the_line_follows_and_new_data_does_not_put_it_out(pg):
+    path = os.path.join(pg.env["data"], "grow.csv")
+    lines = _growing(path, 1500)
+    _drawn(pg, "full")
+    pg.evaluate(SPY)
+    open_files(pg, "grow.csv", clear=False)
+    until(pg, 60000, said=f"{METRES} > 7.5")                                      # (0.5 m and 5 cm more each second: 8 at 150 s)
+    camera_rests(pg)
+    # new data, the same question: the line stays until the new answer is here
+    pg.evaluate("window.__said = []")
+    n = pg.evaluate("window.__asked")
+    pg.evaluate("window.__sv.setState({ dataVersion: window.__sv.state().dataVersion + 1 })")
+    until(pg, 30000, asked=f"window.__asked > {n}")
+    frames(pg)
+    assert "" not in pg.evaluate("window.__said")
+    file_menu(pg, "Live: follow")
+    pg.wait_for_function("window.__sv.state().streaming", timeout=20000)
+    n, was, i = pg.evaluate("window.__asked"), pg.evaluate(METRES), 1500
+    with open(path, "a") as f:                                                    # it never rests: the next two seconds of the flight are there as soon as the last were read
+        for _ in range(60):
+            f.writelines(lines[i:i + 20]); f.flush()
+            i += 20
+            pg.wait_for_function("(n) => window.__sv.state().runs[0].samples >= n", arg=i, timeout=20000)
+            asked = pg.evaluate("window.__asked") - n
+            if asked >= 3 and pg.evaluate(METRES) > was + 1:
+                break
+    assert asked >= 3 and pg.evaluate(METRES) > was + 1, (asked, was, pg.evaluate(METRES))
+    assert "" not in pg.evaluate("window.__said")
+    told = [x for x in pg.evaluate("window.__told") if x]
+    assert len(told) == 1 and "nav" in told[0], told                              # who does not see it was told once
 
 
 def test_two_vehicles_in_one_recording_each_with_its_own_truth(pg):

@@ -310,7 +310,7 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
         return None
     by = lambda c: [o for o in objs if o.get("cls") == c]                                           # noqa: E731
     ids = [f"{rid}/{n}" for n in store.get(rid).run.signals]
-    a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "truths": by("truth"), "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),
+    a = chain_answer.navigation({"truth": next(iter(by("truth")), None), "truths": by("truth"), "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),
                                  "labels": store.labels, "own": own_limit(store, rid)}, read, ids)
     said = words(a, lang)
     if said:

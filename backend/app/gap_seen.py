@@ -1,6 +1,6 @@
 """What a map says of the largest gap between its tracks (MAP M4): which of them are one vehicle, what each is compared with, and svcore/track_gap.py's
 facts of it. The same reference and the same number as app/run_nav.py, where the recording's own are on the map."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -49,7 +49,8 @@ class _Run:
 
     def __init__(self, store, rid: str, objects: Objects) -> None:
         self.rid, self.there = rid, rid in store.runs
-        self.own, self._read = run_nav.placed(store, rid) if self.there else ([], store.signal)
+        placed: Tuple[Objects, Callable[[str], Any]] = run_nav.placed(store, rid) if self.there else ([], store.signal)
+        self.own, self._read = placed
         self.mine = [q for q in (_read(store, o, self.own) for o in objects) if q]
         if len({q["c"]["name"] for q in self.mine}) < len(self.mine):        # (one twice on the map: by what the map calls them)
             for q in self.mine:
