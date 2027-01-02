@@ -171,7 +171,9 @@ export interface UiSlice {
   condEdit: { id: string; draft?: { name?: string; text?: string } } | null;
   /** Investigation step 4: "What changed?" around this span (the panel shows it), and the first-change
    *  moments drawn as dashed lines on the plots (signal id -> time). */
-  whatChanged: { a: number; b: number; /** IV6: a case opened again - its settings (WhatChanged.tsx starts from them) */ init?: WcSettings; /** the signal asked about (WhyHere.tsx), and the moment pointed at */ about?: string; at?: number } | null;
+  whatChanged: { a: number; b: number; /** IV6: a case opened again - its settings (WhatChanged.tsx starts from them) */ init?: WcSettings; } | null;
+  /** *Why did this jump here?*: the signal asked about, the stretch round its jump and the moment pointed at - its picture stands in the plots' place (WhyHere.tsx) until it is left; not saved */
+  why: { about: string; a: number; b: number; at?: number } | null;
   /** IV5: What changed's mode *where two runs parted* is shown (its settings and last answer's summary - one plain
    *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
   parted: PartedCase | null;
@@ -458,6 +460,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   whereElse: null,
   condEdit: null,
   whatChanged: null,
+  why: null,
   parted: null,
   statsSplit: null,
   wcAsk: 0,

@@ -68,6 +68,8 @@ function SkipLink() {
   return <a className="skip-link" href="#main" onClick={go}>{t("skipToContent")}</a>;
 }
 
+const WhyHere = lazyPreload(() => import("./components/WhyHere"));
+
 export default function App() {
   countRender("App");
   useEffect(() => { preloadAll(); }, []);          // panels / dialogs: ready before their first open
@@ -78,7 +80,8 @@ export default function App() {
   const restoring = useApp((s) => s.restoring);
   const startOpen = useApp((s) => s.startOpen);
   // UX5.1: the Inspector is the plots' properties - not beside a page that is in their place
-  const inspectorOpen = useApp((s) => s.inspectorOpen && !pageOnScreen(s));
+  const inspectorOpen = useApp((s) => s.inspectorOpen && !pageOnScreen(s) && !s.why);
+  const why = useApp((s) => !!s.why);              // the picture of *Why did this jump here?* in the plots' place; the plots stay as they are under it
   const hasFiles = runs.some((r) => r.format !== "derived");      // D7: Checks for any open file
   const pristine = useApp((s) => !s.runs.length && s.ws.tabs.length === 1 && s.ws.tabs[0].rows === 1 && s.ws.tabs[0].cols === 1
     && s.ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length));
@@ -149,7 +152,11 @@ export default function App() {
             {place === "stage" && area === "recordings" && <div className="notices"><div className="notices-in"><Toasts /></div></div>}
           </div>
         ) : <div style={{ gridColumn: 2, gridRow: 1 }} />}
-        {place === "stage" ? null : <main className="stage" style={{ gridColumn: 3, gridRow: 1 }}>
+        {why && place !== "stage" && area === "recordings" && <main className="stage stage-panel stage-why" style={{ gridColumn: 3, gridRow: 1 }}>
+          <Suspense fallback={<div className="rd" />}><WhyHere /></Suspense>
+          <div className="notices"><div className="notices-in"><Toasts /></div></div>
+        </main>}
+        {place === "stage" ? null : <main className="stage" style={{ gridColumn: 3, gridRow: 1, ...(why ? { display: "none" } : {}) }}>
           {/* UR5: an empty start - no file, the one empty tab as it came - has no plots to act on: the welcome alone */}
           {!pristine && <StageBar />}
           {runs.length > 0 && area === "recordings" && <DemoGuide />}

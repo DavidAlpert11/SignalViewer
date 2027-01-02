@@ -4,7 +4,7 @@ import { api } from "./api";
 import { clockTicks } from "./components/chartUtil";
 import { translate, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
-import { forgetPlotsBeside } from "./components/rail";
+import { forgetPlotsBeside, pageOnScreen, showPlotsBeside } from "./components/rail";
 import type { RunInfo } from "./api";
 import { card } from "./operations";
 import { canPart, type PartedCase } from "./parted";
@@ -33,14 +33,14 @@ export function openWhatChanged(span: { a: number; b: number }, o: { init?: WcSe
     caseOpen: o.caseId ?? null, caseFresh: null, wcAsk: useApp.getState().wcAsk + 1 });
 }
 
-/** *Why did this jump here?*: What changed told which signal it is about (WhyHere.tsx). `at`: a moment pointed at on the line - the stretch round it is a
- *  thirtieth of the view on each side; without it, the stretch between the cursors. The cursors stand on the stretch: drag them to ask about another. */
+/** *Why did this jump here?*: the picture of it, in the plots' place (WhyHere.tsx). `at`: a moment pointed at on the line - the stretch round it is a
+ *  thirtieth of the view on each side; without it, the stretch between the cursors. Nothing else changes: leaving it, the plots, the cursors and the panel are as they were. */
 export function openWhyHere(about: string, q: { span: { a: number; b: number } } | { at: number; view: number }) {
   const half = "view" in q ? Math.max(q.view / 30, 1e-9) : 0;
   const span = "span" in q ? q.span : { a: q.at - half, b: q.at + half };
-  openWhatChanged(span);
-  useApp.setState((s) => ({ whatChanged: { ...span, about, ...("at" in q ? { at: q.at } : {}) },
-    cursor: { ...s.cursor, on: true, dual: true, t1: span.a, t2: span.b } }));
+  const st = useApp.getState();
+  if (pageOnScreen(st)) { showPlotsBeside(); if (pageOnScreen(useApp.getState())) useApp.setState({ panel: "data" }); }          // (asked from a page: it gives way, as to the plots)
+  useApp.setState({ why: { ...span, about, ...("at" in q ? { at: q.at } : {}) } });
 }
 
 /** IV5: What changed's mode *where two runs parted*, with these settings (parted.ts; compareRuns.ts opens it with its

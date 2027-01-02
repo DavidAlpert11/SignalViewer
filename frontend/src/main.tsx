@@ -16,6 +16,7 @@ import "./styles/app.css";
 import "./styles/plots.css";
 import "./styles/review.css";
 import "./styles/panels.css";   // L5: the side panels (D7+)
+import "./styles/spread.css";    // why did this jump here, drawn
 import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)

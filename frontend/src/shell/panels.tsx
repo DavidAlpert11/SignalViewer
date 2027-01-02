@@ -4,7 +4,7 @@
 import { useEffect, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
-import { RAIL, canFill, isFull, setFull, shownPanel, showPlotsBeside } from "../components/rail";
+import { RAIL, canFill, isFull, pageOnScreen, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
 import { wantsMessages } from "../fewer";
@@ -41,12 +41,14 @@ export function usePlotsComeBack() {
     };
     let last = sigOf(useApp.getState());
     return useApp.subscribe((s) => {
+      if (s.why && pageOnScreen(s)) useApp.setState({ why: null });       // (a page goes where the picture stood)
       const sig = sigOf(s);
       if (sig === last) return;
       last = sig;
       // the time moving by itself - playback, live mode following the newest data - is not an action that needs the
       // plots: a page stays a page while it plays (review 2026-11-24)
       if (s.playing || s.streaming) return;
+      if (s.why) useApp.setState({ why: null });                // (the picture that stands in their place, too)
       showPlotsBeside();
     });
   }, []);

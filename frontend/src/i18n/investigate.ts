@@ -706,6 +706,11 @@ export const en = {
   weNo_gaps: "The marked stretch has missing data. Mark one without gaps.",
   /* why did this signal jump here (jumpHere.ts): what the recording shows, never that one did it. *Moved before it* is said only of what came before every one of 3 jumps or more
      (jumpHere.ts movedBefore); of all else, where it was *first seen*. Said the same in backend/signalviewer/investigation.py */
+  /* the same answer, drawn (components/Spread.tsx) */
+  spRows: "The signals, in the order of time", spAt: "at {t} s", spHere: "The jump you asked about", spStretch: "Shaded: the stretch you asked about", spBack: "Back to the plots",
+  spBand: "It began somewhere in here", spAsked: "{name} began somewhere in here",
+  spBehind: "The {n} other jumps of {name}, each laid by its own time", spBehindOne: "The other jump of {name}, laid by its own time", spBehindSome: "{n} drawn of the {of} other jumps of {name}, the nearest, each laid by its own time",
+  spAnother: "Ask about another stretch", spFrom: "From (s)", spTo: "To (s)", spAsk: "Ask",
   whTitle: "Why did {name} jump here?", whAsk: "Why did {name} jump here?", whAskHint: "What it is about: this one line. The other signals that moved near its jump, each by when it was first seen.",
   whStep: "{name} jumped by {size} at {t} s", whRamp: "{name} rose by {size} in {rise} s, from {t} s", whRampDown: "{name} fell by {size} in {rise} s, from {t} s",
   whState: "{name} went from {a} to {b} at {t} s", whSpike: "A spike of {n} samples in {name}, {size} high, at {t} s", whSpikeOne: "A spike of one sample in {name}, {size} high, at {t} s",
@@ -726,7 +731,7 @@ export const en = {
   whWhy_noise: "Its noise and its slow rise hide when {name} began: between {lo} and {hi} s.", whWhy_clock: "It is in another file, whose clock may differ.",
   whWhy_smoothed: "It may be {name} itself, smoothed.",
   whWhy_near: "Too near to order for how they were recorded there: a beginning is often seen a sample or two late.",
-  whTogether: "Whether it came before {names} or after cannot be told.",
+  whTogether: "Whether it came before {names} or after cannot be told.", whTogetherMore: "Whether it came before {names} and {n} more or after cannot be told.",
   whOnly: "This is its only jump like this here, so what was seen before it may be chance.", whByChance: "And it is not rare: at {p} % of all times some one of these signals had moved in the {s} s before.",
   whEvery: "Before all {n} of its jumps, more often than chance", whBoth: "Seen first at both of its jumps",
   whSeenFirst: "Seen first at {k} of its {n} jumps", whSeenFirstMore: "Seen first at {k} of its {n} jumps, more often than chance",

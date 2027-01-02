@@ -21,11 +21,16 @@ const n3 = (v: number, lang: Lang) => ltrIn(fmtNum(v, lang, 3));
 const at = (v: number, lang: Lang) => momentText(v, lang);
 const roughly = (x: JumpChange) => x.why !== "sample";
 
+/** A level, with so many digits. */
+export const plainLevel = (v: number, lang: Lang, digits: number) => { const a = Math.abs(v); return a >= 1e6 || a && a < 1e-3 ? String(Number(v.toPrecision(digits))) : fmtNum(v, lang, digits); };
+/** When a change began: its moment where that is known to its own sample, else the two times it lies between. */
+export const whenSaid = (t: T, lang: Lang, x: JumpChange): string => (x.lo === x.hi || x.why === "sample" && x.hi - x.lo < 0.05 ? t("spAt", { t: at(x.t, lang) }) : t("whBetween", { lo: at(x.lo, lang), hi: at(x.hi, lang) }));
+
 /** What the signal did: the headline. */
-export function jumpSaid(t: T, lang: Lang, name: string, x: JumpChange): string {
+export function jumpSaid(t: T, lang: Lang, name: string, x: JumpChange, labels?: Record<string, string>): string {
   const p = { name: nameIn(name), t: at(x.t, lang) };
   if (x.kind === "spike") return x.samples === 1 ? t("whSpikeOne", { ...p, size: n3(x.size, lang) }) : t("whSpike", { ...p, n: x.samples, size: n3(x.size, lang) });
-  if (x.kind === "state") return t("whState", { ...p, a: n3(x.before, lang), b: n3(x.after, lang) });
+  if (x.kind === "state") return t("whState", { ...p, a: nameIn(labels?.[String(x.before)] ?? n3(x.before, lang)), b: nameIn(labels?.[String(x.after)] ?? n3(x.after, lang)) });
   if (x.kind === "ramp") return t(x.size > 0 ? "whRamp" : "whRampDown", { ...p, size: n3(Math.abs(x.size), lang), rise: n3(x.rise, lang) });
   return t("whStep", { ...p, size: n3(x.size, lang) });
 }
@@ -102,15 +107,21 @@ const ALSO_KEY = { before: "whAlsoBefore", with: "whAlsoWith", after: "whAlsoAft
 export const alsoSaid = (t: T, lang: Lang, x: JumpCandidate): string => (x.also.length && x.why !== "clock"
   ? t("whAlso", { list: x.also.map((a) => t(a.rel === 0 ? "whAlsoWith" : ALSO_KEY[a.group], { size: n3(a.size, lang), s: n3(Math.abs(a.rel), lang) })).join("; ") }) : "");
 
-/** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying). */
-export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length && (x.group === "before" || x.group === "after") ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");
+const BESIDE = 4;
+/** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying): a few by name, those in `first` before the others, and how many more. */
+export function togetherSaid(t: T, x: JumpCandidate, first: string[] = []): string {
+  if (!x.together.length || x.group !== "before" && x.group !== "after") return "";
+  const all = [...x.together.filter((n) => first.includes(n)), ...x.together.filter((n) => !first.includes(n))];
+  const names = (all.length > BESIDE ? all.slice(0, BESIDE - 1) : all).map(nameIn).join(", ");
+  return all.length > BESIDE ? t("whTogetherMore", { names, n: all.length - BESIDE + 1 }) : t("whTogether", { names });
+}
 
 /* ---- what to look at first: the lines the backend marked (svcore/jump_short.py), the rest folded with its counts, a repeated reason once ---- */
 
 /** The jump's old headline, what else is known of it and what was looked at: one quiet line. */
-export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
+export function factSaid(t: T, lang: Lang, r: JumpHere, name: string, labels?: Record<string, string>): string {
   const j = r.jump!, k = r.looked!;
-  return joined([changed(jumpSaid(t, lang, name, j), (s) => `${s}.`), ...jumpNotes(t, lang, r),
+  return joined([changed(jumpSaid(t, lang, name, j, labels), (s) => `${s}.`), ...jumpNotes(t, lang, r),
     ...(k.cut ? [t("whLookedCut", { name: nameIn(name), s: n3(j.t - k.begins, lang) })] : []),
     t("whLooked", { from: at(k.from, lang), s: n3(k.seconds, lang), to: at(k.to, lang) })], " ");
 }
