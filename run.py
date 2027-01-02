@@ -128,6 +128,12 @@ def ensure_ui(force: bool = False, skip: bool = False) -> None:
     _build_ui(src_hash)
 
 
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class PortBusy(RuntimeError):
     """C8 (student review): --port names a port another program (often a Signal Viewer already running) holds."""
 
@@ -137,19 +143,15 @@ def port_busy_message(port: int) -> str:
             f"or start with another --port (or without --port: a free one is chosen)")
 
 
-def take_port(port: int) -> socket.socket:
-    """The port the server will answer on (0: a free one), held from here on: looked at first and taken when the server was up, another program could come
-    between (its own outgoing connection is enough), and the app stopped while starting. It listens at once: who asks early waits."""
-    s = socket.socket()
-    # (a port only in TIME_WAIT is free to a server; on Windows that option would let two share one)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if sys.platform == "win32" else socket.SO_REUSEADDR, 1)
-    try:
-        s.bind(("127.0.0.1", port))
-        s.listen(2048)
-    except OSError:
-        s.close()
-        raise PortBusy(port_busy_message(port)) from None
-    return s
+def port_taken(port: int) -> bool:
+    with socket.socket() as s:
+        if sys.platform != "win32":       # a port only in TIME_WAIT is free to a server (uvicorn reuses it)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return True
+    return False
 
 
 def _log_to_file_when_windowless():
@@ -403,11 +405,12 @@ def _serve(args, paths, leading):
     offload.enable(HEAVY_JOBS)
     atexit.register(offload.shutdown)
 
-    held = take_port(args.port or 0)
-    port = held.getsockname()[1]
+    if args.port and port_taken(args.port):
+        raise PortBusy(port_busy_message(args.port))
+    port = args.port or free_port()
     url = f"http://127.0.0.1:{port}"
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    th = threading.Thread(target=server.run, kwargs={"sockets": [held]}, daemon=True)
+    th = threading.Thread(target=server.run, daemon=True)
     th.start()
     while not server.started:
         if not th.is_alive():
