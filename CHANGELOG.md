@@ -29,6 +29,9 @@
   Each object of a recording has its own zero, and an altitude in feet is read as feet.
 - **Fixed: a key pressed while the map's camera is moving counts.** *0* (Fit everything) and at once an arrow or *+*: the map stood still, as if nothing was pressed; the same with *F* and then an arrow. Now the camera is at its end at once, and the step is from there.
 - **Fixed:** when *what stands out* could not be worked out, the line over the plots was simply missing, as if nothing stood out. Now it says so, with the reason and *Try again*.
+- **Fixed:** after *Disconnect*, a live link could go on being shown as recording.
+- **Fixed:** *Choose this folder*, pressed while the folder was still being listed, took the one before it.
+- **Fixed:** the app could stop while starting when another program took its port at that very moment. It now holds the port from the start.
 - **Fixed:** the first 3D map of the day stayed in the computer's memory after it was closed.
 - **Fixed:** changing the language while a map with waypoints was on the screen took the map away, with an error in its place.
 - **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.
@@ -38,7 +41,7 @@
   It also says before how many of the signal's jumps each one moved, and how often it moved with no jump after. *More often than chance* is said only from three jumps on, and only when it is so. For a signal you made: how much of the jump comes from each signal it is made of.
   In the command line: `changed FILE --from T0 --to T1 --about NAME`.
   The answer starts with one sentence (*Most likely worth a look: MODE.Mode changed in the same moment*, or *Nothing that can be told from chance moved before it*), shows at most three signals, each with its reason, and folds the rest with their counts: one press opens them all.
-  It does not make up an order: signals that left in the same sample, or one sample apart, are told as together, and what has no clear beginning says so. A stretch that only shakes more is told as one, from when to when. You can point anywhere along a long rise.
+  It does not make up an order: *before* and *after* are said only when more than two samples of the slower signal lie between the two (one, where both step at once), else that they are too near to order, and what has no clear beginning says so. A stretch that only shakes more is told as one, from when to when. You can point anywhere along a long rise.
   Where it cannot be told what came first, the three nearest signals are shown with the times they are known between, commands and modes first. A clearly larger move in the jump's own moment is told before a small earlier one.
 - **A time that starts again, or a column that rises only in places, is no longer an error.** The app finds the stretches that rise steadily and shows them on a small picture: compare them on one plot, each from its own start, use only one, or put them all one after the other.
   You can also mark a stretch yourself, by dragging on the picture or by its first and last sample, also in a column where nothing was found. A counter that wraps, or a clock that passes midnight, is read as one rising clock. It is in *Time axis…* (right-click a file), and a notice offers it when such a file opens; it replaces *Open as N files*.

@@ -92,6 +92,8 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 
 ## Log
 
+- 2027-01-02, 2.0 session 3: *a request never answered* was five races: Disconnect and *Choose this folder* (app), three tests; the app holds its port while starting (`run.py take_port`, Nagle off); a file closed while it is asked about is a 404 everywhere (`svcore/closed.py OpenRuns`). The whole check, and the start on three systems.
+- 2027-01-02, 2.0 session 3: *before* needs more than two samples of the slower signal (`jump_here.py order`); the third trial (236 new questions, two judges) was not passed by one case. e2e: the whole check.
 - 2027-01-02, 2.0 session 3, MAP M4: the largest gap on the map, in the run's line, Story and the report, by one calculation (`svcore/reference.py`, `wild.py`, `track_gap.py`; `globe/gap.ts`); two builders, four readings. e2e: the map files and the whole check.
 - 2027-01-02, 2.0 session 3: where no order can be told the three nearest are shown (`jump_short.py`, WhyHere.tsx, the command line). The port held while starting was tried and reverted (`NEXT.md`, *failed*). e2e: the whole check.
 - 2027-01-02, 2.0 session 3: *Why did this jump here?* no longer gives an order the data has not (`svcore/jump_begins.py`, `jumps.py`, `jump_here.py`): two builders' rounds, three readings, 13 worlds more in row 16, 4 misses written down. e2e: test_why_here, test_story_what_changed, the whole check.

@@ -236,10 +236,12 @@ def test_a_table_that_joins_leaves_the_charts_their_choice(pg):
     """The moment the test above fell on: while the answer for a table that had just joined was on its way, Charts and maps was an empty page that said
     "Reading..." - no way back, no row to choose what a point is, and PgUp went nowhere."""
     combine, answer = [], []
-    pg.route("**/api/sweep/combine", combine.append)                            # the joined table waits until the charts are on the screen
+    # the joined table waits until the charts are on the screen. Its preview (what the merge would give) is asked at the same address, now before it
+    # and now after it: held as well, the one let go was sometimes the preview, and the merge stayed here for ever
+    pg.route("**/api/sweep/combine", lambda r: r.continue_() if r.request.post_data_json.get("preview") else combine.append(r))
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.locator(".sw-examples").click()
-    with pg.expect_request("**/api/sweep/combine"):
+    with pg.expect_request(lambda r: r.url.endswith("/api/sweep/combine") and not r.post_data_json.get("preview")):
         pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     until(pg, here="window.__svSweeps.state().studies[0]?.tables.length === 2", answered="window.__svSweeps.state().studies[0]?.answer")
     pg.evaluate("document.activeElement.blur()")
@@ -251,7 +253,8 @@ def test_a_table_that_joins_leaves_the_charts_their_choice(pg):
     pg.keyboard.press("PageDown")
     until(pg, runs=f"{on} === 'runs'", answered="window.__svSweeps.idle()")
     pg.route("**/api/sweep/evaluate", answer.append)                            # ... and its answer until PgUp was pressed
-    combine.pop().continue_()
+    held, = combine
+    held.continue_()
     until(pg, joined="window.__svSweeps.state().studies[0].tables.length === 3 && !window.__svSweeps.state().studies[0].answer",
           reading="document.querySelector('.fr-answer').textContent.startsWith('Reading')")
     assert pg.evaluate(on) == "runs"                                             # what was chosen stands

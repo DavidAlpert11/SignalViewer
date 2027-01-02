@@ -31,33 +31,37 @@ export async function linkListen(conn: string, opts: { baud?: number; structure?
 
 export async function linkStop() {
   const st = useApp.getState();
+  stopWatch();                            // before it is asked: a status on its way, answered after it, said "running" for good
   try {
     const s = await api.linkStop();
     useApp.setState({ rawlink: s });
+    if (s.running) watch();               // (its last bytes take longer: watched until it ends)
     if (s.path) st.toast({ kind: "info", text: translate(st.lang, "linkSaved", { path: s.path }), ms: 12000 });
     checkRecording(s.path);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
+    watch();                              // not stopped, as far as is known: what it does is still said
   }
-  window.clearInterval(timer);
-  timer = 0;
 }
 
+function stopWatch() { window.clearInterval(timer); timer = 0; }
+
 function watch() {
-  window.clearInterval(timer);
+  stopWatch();
   let asking = false;
-  timer = window.setInterval(async () => {
+  const mine = timer = window.setInterval(async () => {
     if (asking) return;
     asking = true;
     try {
       let s;
       try { s = await api.linkStatus(); } catch { return; }
+      if (timer !== mine) return;         // stopped, or another link, since it was asked
       useApp.setState({ rawlink: s });
-      if (!s.running) { window.clearInterval(timer); timer = 0; return; }
+      if (!s.running) { stopWatch(); return; }
       if (s.path && !opened && (s.written ?? 0) > 0) {
         opened = s.path;
         await openPaths([s.path]);
-        if (!useApp.getState().streaming && !useApp.getState().liveStarting) await startLive();
+        if (timer === mine && !useApp.getState().streaming && !useApp.getState().liveStarting) await startLive();
       }
     } finally { asking = false; }
   }, 1000);

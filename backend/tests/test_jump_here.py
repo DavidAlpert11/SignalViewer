@@ -43,7 +43,7 @@ def test_each_case_of_the_senior_has_its_answer(name):
     assert not false and right == len(SEEDS)
 
 
-def _by_the_best_guess(p, s, dt_p, dt_s):
+def _by_the_best_guess(p, s, dt_p, dt_s, slow=None):
     return ("before" if p.t < s.t else "after" if p.t > s.t else "with"), ""
 
 
@@ -336,11 +336,13 @@ def test_an_entry_in_the_very_sample_of_the_jump_is_with_it_whichever_is_asked_a
             assert stands == {n: "with" for n in others}, (late, name)
 
 
-def test_an_entry_a_sample_before_or_after_keeps_its_order():
+def test_an_entry_one_sample_from_a_step_is_with_it_and_from_two_on_it_has_its_order():
+    """(the step is seen at sample 750, and may have been any time since 749: one whole sample lies between that and an entry at 748)"""
     t = np.arange(0, 60, .04)
-    sig = {"S": (t, 10.0 * (np.arange(len(t)) >= 750)), "E": (np.array([1.0, 9.0, t[749]]), np.arange(3.0)), "L": (np.array([1.0, 9.0, t[751]]), np.arange(3.0))}
-    stands = W.groups(asked_of(sig, "S", 29, 31, ("E", "L")))
-    assert stands == {"E": "before", "L": "after"}
+    sig = {"S": (t, 10.0 * (np.arange(len(t)) >= 750)), "E": (np.array([1.0, 9.0, t[749]]), np.arange(3.0)), "L": (np.array([1.0, 9.0, t[751]]), np.arange(3.0)),
+           "E2": (np.array([1.0, 9.0, t[748]]), np.arange(3.0))}
+    stands = W.groups(asked_of(sig, "S", 29, 31, ("E", "L", "E2")))
+    assert stands == {"E": "with", "L": "after", "E2": "before"}
 
 
 def test_an_event_log_is_asked_about_from_its_second_entry_by_the_time_it_stood_and_not_by_its_samples():

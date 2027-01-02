@@ -202,12 +202,12 @@ def goto_folder(pg, folder):
     folder = os.path.abspath(folder)
     try:
         pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''", timeout=30000)
-        # fill puts the path in the box at once: wait for the server's listing too, or the folder is not yet
-        # the one shown (and remembered) when the test goes on (test_rl_loading failed ~1 run in 2)
+        # fill puts the path in the box at once, and the response is told of at its first bytes: the folder is the one shown (and
+        # remembered) only when the page has read the answer and says so itself (data-folder)
         with pg.expect_response(lambda r: "/api/fs/list" in r.url and json.dumps(folder)[1:-1] in (r.request.post_data or ""),
                                 timeout=30000):
             pg.fill(".crumbs input", folder); pg.press(".crumbs input", "Enter")
-        pg.wait_for_function(f"document.querySelector('.crumbs input').value === {json.dumps(folder)}", timeout=8000)
+        pg.wait_for_function(f"document.querySelector('.crumbs').dataset.folder === {json.dumps(folder)}", timeout=8000)
     except Exception:
         info = pg.evaluate("""() => ({ dialog: !!document.querySelector('.dialog .crumbs'),
             value: document.querySelector('.crumbs input')?.value, error: document.querySelector('.dialog .err, .dialog .error')?.innerText,

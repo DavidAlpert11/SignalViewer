@@ -283,6 +283,29 @@ def test_a_folder_of_tables_is_the_tables_and_the_other_way_is_offered(pg, tmp_p
     assert pg.locator(".tp-chip").count() == 0
 
 
+def test_this_folder_is_the_one_typed_also_while_it_is_being_listed(pg, tmp_path):
+    """*Choose this folder* at once after Enter took the folder listed before it, with no word. The answer is held until the button was pressed."""
+    d = tmp_path / "late"
+    d.mkdir()
+    for k in "AB":
+        (d / f"design_{k}.csv").write_bytes(("Kp,wind,fuel\n" + "".join(f"{x},{w},{x + w}\n" for x in range(1, 9) for w in (0, 5))).encode())
+    _to_sweeps(pg)
+    pg.locator(".sw-open-any").click()
+    pg.wait_for_function("!!document.querySelector('.crumbs input')?.value")
+    held = []
+    pg.route("**/api/fs/list", lambda r: held.append(r) if (r.request.post_data_json.get("path") or "") == str(d) else r.continue_())
+    pg.fill(".crumbs input", str(d))
+    with pg.expect_request("**/api/fs/list"):
+        pg.press(".crumbs input", "Enter")
+    with pg.expect_request("**/api/fs/list"):                                       # (the button asks for the folder in the box too)
+        pg.locator(".dialog-foot .fs-this-folder").click()
+    assert pg.locator(".dialog .crumbs").is_visible()
+    for r in held:
+        r.continue_()
+    pg.wait_for_selector(".tp-chip:has-text('design_B')")
+    assert pg.locator(".tp-chip").count() == 2
+
+
 def test_an_assumption_and_where_one_was_after_a_reload(pg):
     folder = _program(pg)
     _to_sweeps(pg)

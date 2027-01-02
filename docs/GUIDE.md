@@ -180,7 +180,7 @@ flight. Nothing is copied; each file keeps its own rate.
   about the stretch between them). The answer is about that line and no other: its jump - how much, when, and within what;
   a drift before it, or a level it came back to - or *There is no jump here*, or only a slow climb that begins there. The answer starts with one sentence and at most three signals worth a look, each with its reason; the rest is folded with its counts. Then the signals that **moved before it**,
   **with it** and **after it**, each with its time. A signal recorded slowly, noise, a slow rise or a gap hide when a change
-  began; when the two times overlap it stands under *Which came first cannot be told*, with the reason. What changes
+  began; when the two times overlap, or no more than two samples of the slower signal lie between them it stands under *Which came first cannot be told*, with the reason. What changes
   all the time, and what is made from the signal itself, is said apart.
   Its other changes beside the jump (the way back after a rise) are said under it, each with how much and when.
   Under each one: before how many of the signal's jumps in this recording it moved, and how often it moved with no jump
