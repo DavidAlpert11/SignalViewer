@@ -103,3 +103,6 @@ Two judges, neither sees the other's verdicts before both are done. Where they p
 ## Added for this set
 - W1 is asked by the rule on trial too: an order said between two that began within two samples of the slower is wrong unless both are steps and the truth is that order by at least one sample
 - `nav_fault` style growths with no clear start: the beginning is the first sample at which 5 % of the move that was pointed at is done.
+- **This set** was asked once, at 7e326020e: the 236 committed questions (five signals a recording, not three: decided before any answer, for the engine gives an order less often now). Its answers: `tools/spread_trial3/answers.txt`; 60 have an order on a line. Where the text above names b4f17ff5c and 154 questions, it is the second set's.
+- The slower one's sample is the time between its real samples there, not its usual one.
+- Limits, unchanged: at most 1 in 5 wrong of all stories; at most 1 in 10 of those with an order. What happens if it fails was written before (NEXT.md, 2027-01-02): the picture has bands alone and no stepping line, and *before* is kept for what came before 3 jumps of 3.
