@@ -403,7 +403,7 @@ table.vals.cp-table th, table.vals.cp-table td { width: auto; white-space: nowra
 .wh-joined .wh-list { margin-block-start: var(--sp-1); padding-inline-start: var(--sp-2); }
 .wh-top h4 { margin: 0 0 var(--sp-0_5); }
 .wh-top > .wh-list { gap: var(--sp-2); }
-.wh-group p.wh-note { margin: 0 0 var(--sp-1); font-size: var(--fs-s); }
+.wh-group p.wh-note, .wh-top p.wh-note { margin: 0 0 var(--sp-1); font-size: var(--fs-s); }
 .wh-section > p.hint, .wh-others > p.hint { font-size: var(--fs-s); }
 .wh-section > .btn.wh-fold { align-self: stretch; flex: none; height: auto; min-height: 28px; padding-block: var(--sp-1); white-space: normal; text-align: start; }
 .wh-rel { white-space: nowrap; }

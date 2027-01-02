@@ -1284,3 +1284,19 @@ Read again by another (Adi, with worlds and seeds of their own): 246 tests pass,
 - ***It cannot be told* is said of 28 % of the questions over the examples (16 % before).** Of 17 stories that lost their lines 13 had been wrong and 4 right.
 - *Before* is said less often, by more than the 5 points allowed: a slow process -7.3, ramps in 10 % noise -5.3 (true losses); a lag with its command -16.0, an event log in the very sample -6.0 (the rule *one sample apart is one moment*).
 - Two that are logged at different rates are ordered by the record: one logged a slow sample late is told *after*, and a slope logged at 5 Hz *before* its 100 Hz source.
+
+### 2027-01-02, commit b4f17ff5c, rows 16 (by the builder; the worlds of *when did it begin*, and the older lines the change can touch)
+
+Scored once, on the seeds from 9600000 (cut by a restart of the machine after 56 kinds, the other 18 asked after it with the same engine and seeds), after the third change (the three nearest are shown where no order can be told): 74 kinds, **4 misses, the same four as before**. The engine is frozen at this commit for the second trial of the picture. The older lines not asked again: none of their 60
+tuning answers differed between the two engines. All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md), *The third mend*.
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 16 | one step of one loop, noise 1 % / 3 %: an order, 1.10 / 1.05 % | 1 % | **MISS** |
+| 16 | a growth with no clear start, noise 3 %: before, 1.10 % | 1 % | **MISS** |
+| 16 | found: smooth starts, noise 3 %: 58.7 % | 60 % | **MISS** |
+| 16 | a predecessor that moves twice: 0.70 / 0.45 %; a small move, then a large one: 0 / 0 %; one signal written twice: 0.90 / 0 %; the command in a crowd: 0 % | 2; 5; 2; 1 % | ok |
+| 16 | the older lines asked: at most 0.90 % | 1 % | ok |
+
+To know beside the numbers: *it cannot be told* is still said of 27 % of the first trial's questions, and now always with at least one signal. Where many signals step in one sample, which three are shown is decided by the order of the file (question 78).
+Found by the reading after it (Adi), for the next change of the engine, neither in the first trial's 161 questions: a command that steps first and again, larger, in the jump's own moment loses the headline (`jump_short.py:84-88`, `:104`); three copies of the asked signal can fill all three lines (`:57`, `:106`). The seeds 9,750,000 - 9,750,149 were used in that reading: the next score begins at 9,800,000.

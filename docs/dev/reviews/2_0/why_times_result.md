@@ -159,3 +159,68 @@ and *ramps, noise 10 %* -5.3 (true losses: wider bands). Bursts and manoeuvres a
 - The roll at 207.092: its band begins at 206.85 and holds the sample (206.93) in which the command turns. At 60.7 it is asked to be there, and not when.
 - One expected answer changed: the plant's controller at 1,501 s, written once a second, beside the inflow at 1,500.0: *before* -> *cannot tell*.
 - A signal that only shakes more about the jump is still counted among those that *did not move*: what the answer says of a burst, it says of the signal asked about.
+
+# The third mend: the last change before the trial (Tal, 2027-01-02)
+
+Rules, worlds and limits were written and committed before the engine was changed. *Today*: the engine as it was, 100 answers of seeds from 8,800,000, asked after the limits were written.
+
+**Why.** *Whether anything moved before it cannot be told* is said of 44 of the first trial's 161 questions (27 %), and then no signal at all is shown.
+
+**The rules**
+1. Under that sentence, and only there, up to three of *cannot be told* are shown: an event or a command first (a state, then a value that is set), then the larger beside its own scatter, then the nearer: the rule `jump_short.py` already has.
+   Those that may be the asked signal itself, smoothed, come last. Those in another file are never shown there: how far off they are is not known, so *about the same time* would be a claim. Each with the band it is known in. Ties stand as in the file.
+2. *Clearly larger*: **1.5 times** the largest change that was surely before (a spike counts half, as before). Then the one that may be in the jump's moment leads, and the earlier one is said beside it. The headline does not say then that nothing before can be told.
+3. *One signal written twice*: both bands the same (to a tenth of a sample), **and** the samples of the rise and 8 on each side lie on one straight line against each other to 1 % of the jump (rms) and the last digits, and what is left is not the same a whole sample later (added while tuning, before any score: 0.3 s late on a climb of 40 s is less than 1 %). The same band alone may be chance, and stays *cannot be told*.
+
+**The new worlds and their limits** (`tools/accuracy_why_times.py`)
+
+| World | False when | Limit | Today |
+|---|---|---|---|
+| P moves a little 0.5 - 2.5 s before, and 1.6 - 1.85 times as much in the jump's very moment; no noise / 3 % | P told before or after; the earlier not said beside; the headline says that nothing can be told | 5 % | 8 / 100 % |
+| one signal written twice, turned over or scaled; no noise / 3 % | anything but *with* | 2 % | 9 / 100 % |
+| a command among ten others that set off about then, S a growth with no clear start | under *cannot be told*: no line, more than three, one of another group, or the command not among them | 1 % | 76 % |
+
+(The third was corrected after its first run on tuning seeds and before any score: the ten set off about the jump's middle, and so nearly all of them after it; now about the command. And a command that is itself told *after* is not missed.)
+
+As they were: *it moves twice* 2 %; every other limit of the contract and of row 16.
+**The older lines that are scored again:** those in which at least one answer of 60 tuning seeds differs between the two engines, found by comparing whole answers, and every world of *when did it begin*.
+
+## Scored once: seeds from 9,600,000, the engine of b4f17ff5c (the next unused seeds: from 9,700,000)
+
+Tuned on seeds from 8,800,000 to 8,803,000. 74 kinds: every world of *when did it begin*, and the older lines that the change can touch. On 60 tuning seeds of each of the 102 older lines the whole answers of both engines were compared: 21 lines differ, all of them bursts,
+shared manoeuvres or busy unrelated signals, for only there a signal has two changes beside one jump. So all lines of those families were asked (and the two smoothed copies, for rule 3); in the other older lines no answer of 60 differed, and they were not asked again.
+300 answers, 2,000 where one was false. The run was cut off once by a restart of the machine after 56 kinds and went on with the 18 that were left, with the same engine and seeds.
+
+**Four misses, and they stay misses** (the same four lines as in the second mend):
+
+| | Third mend | Second mend | Limit |
+|---|---|---|---|
+| one step of one loop, noise 1 % | **1.10 % (22 of 2,000)** | 1.65 % | 1 % |
+| one step of one loop, noise 3 % | **1.05 % (21 of 2,000)** | 1.15 % | 1 % |
+| a growth with no clear start, noise 3 % | **1.10 % (22 of 2,000)** | 1.05 % | 1 % |
+| found: smooth, half to a whole rise before, noise 3 % | **58.7 %** | 54.7 % | 60 % |
+
+The last two are the same engine with other dice: this change touched no answer of theirs.
+
+| The new worlds | False | Limit |
+|---|---|---|
+| it moves a little before, and far more in the jump's moment, no noise / 3 % | 0 / 0 of 300 | 5 % |
+| one signal written twice, no noise / 3 % | 0.90 % (18 of 2,000) / 0 of 300 | 2 % |
+| a command among ten others | 0 of 300 | 1 % |
+| **it moves twice** (must not come back), 1 jump / 3 jumps | 0.70 % / 0.45 % | 2 % |
+
+The other worlds: one step of one loop with no noise 0.80 %, a growth 0 / 0.70 %, all begin with the recording 0.45 %, a step in a stretch 5 times louder 0.50 / 1.90 / 9.55 % (limits 2 / 5 / 10.55), all others 0. Found: steps 100 / 100 %, smooth with no noise 77.7 % (75), one sample before each of 3 / 7 jumps 100 / 99.7 %.
+The older lines: at most 0.90 % (a smoothed copy), then 0.75 % (bursts of 20 changes, 10 others); the true predecessor at least 99.0 %, more often than chance 94.3 % of 3 jumps (85) and 99.7 % of 7 (99).
+60 signals of 1 M samples: 1.5 s (limit 2), and the engine before the change the same on the same machine, loaded as it was (1.4 - 1.8 and 1.5 - 1.7 s).
+
+**Lost:** of no older line *before* fell by more than 0.9 points (60 tuning seeds; limit 5). *Cannot tell* over all lines: 16.36 -> 16.39 % of the signals listed.
+
+## The first trial's questions (161, asked as they were)
+- *Whether anything moved before it cannot be told*: 44 of 161 (27 %), as before the change. At least one signal is now shown in **44 of 44** (before: 0). In 110, 111 and 112 `ctrl.pitch_cmd` is among the three; in 78 the phase, the waypoint and its latitude:
+  seven signals stepped in that one sample, and nothing the engine knows tells `gdn.acc_y_cmd` from `wp.lat`, so the order of the file decides.
+- A clearly larger move now leads in 3 signals of 2 questions, and in `132` (the pitch: 14 at 0.68 s before, 28 in the moment). None of them was in a headline.
+- Written twice: the climb rates of 46, the pressure and two heights of 49, a rate in two units (38), the aileron of 108, and two that are nearly so: the altitude and its estimate (26), the two front wheels (34).
+- `heavy_payload.csv`, 38 and 91 s: Wind, Vibe_Z and Motor3 before the roll, more often than chance (3 of 3). Of the 12 true steps 11 still step; 49+ does not, as before.
+
+**Known and left.** A signal written twice and rounded after it was scaled can have another band, for its last digit looks finer than it is: it stays *cannot be told* (the 18 of 2,000).
+A candidate of another file is never among the three; where there is nothing else the sentence stands alone, and the fold counts it.

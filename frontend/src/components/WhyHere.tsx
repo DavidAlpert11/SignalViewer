@@ -4,7 +4,7 @@ import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { openWhyHere } from "../investigation";
-import { alsoSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
+import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, GROUP_KEY, GROUPS, groupSaid, joinedSaid, nearOnly, nearWhy, noneSaid, reasonSaid, relSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
 import { usePlace } from "../shell/PanelFrame";
@@ -52,10 +52,10 @@ export default function WhyHere() {
   const c = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null && cursor.t1 !== cursor.t2 ? { a: Math.min(cursor.t1, cursor.t2), b: Math.max(cursor.t1, cursor.t2) } : null;
   const num = (v: number) => ltrIn(fmtNum(v, lang, 3));
   /** A row of a list: when it moved, and what there is to say of it. */
-  const row = (x: JumpCandidate, said: string[], extra?: ReactNode) => (
+  const row = (x: JumpCandidate, said: string[], extra?: ReactNode, when = relSaid(t, lang, x)) => (
     <li key={x.id} className="wh-row" data-name={x.name} data-group={x.group} data-said={x.count.said}>
       <button className="linklike wc-name" title={t("occDifferAdd")} onClick={() => actions.addSignalsToOneNewPlot([x.id])}><bdi>{x.name}</bdi></button>
-      <span className="wh-rel num">{relSaid(t, lang, x)}</span>
+      <span className="wh-rel num">{when}</span>
       {said.filter(Boolean).map((s, i) => <p key={i} className="hint">{s}</p>)}
       {extra}
     </li>);
@@ -63,16 +63,18 @@ export default function WhyHere() {
   const groups = r?.jump ? GROUPS.filter((g) => r[g].length) : [];
   const top = r?.jump ? topLines(r) : [];
   const others = r?.jump ? folded(r) : [];
+  const near = r?.jump && nearOnly(r) ? nearWhy(t, lang, r) : null;
   const line = ({ head: x, more }: (typeof top)[number]) => {
     const open = opened.includes(x.line);
     const apart = { ...x, together: x.together.filter((n) => !more.some((m) => m.name === n)) };
     const said = joinedSaid(t, more.length, x.name);
-    return row(x, [reasonSaid(t, lang, x), whySaid(t, lang, r!, x), alsoSaid(t, lang, x), x.tier === 1 ? "" : countSaid(t, x, true), togetherSaid(t, apart)],
+    const why = near ? near.on(x) : whySaid(t, lang, r!, x);
+    return row(x, [reasonSaid(t, lang, x), why, alsoSaid(t, lang, x), x.tier === 1 ? "" : countSaid(t, x, !near), togetherSaid(t, apart)],
       more.length > 0 && <div className="wh-joined">
         <button className="linklike wh-more" aria-expanded={open} aria-label={t("whJoinedName", { said, name: nameIn(x.name) })}
           onClick={() => setOpened(open ? opened.filter((n) => n !== x.line) : [...opened, x.line])}>{said}</button>
         {open && <ul className="wh-list">{more.map((y) => plain(y))}</ul>}
-      </div>);
+      </div>, near ? bandSaid(t, lang, x) : undefined);
   };
   // one jump: what moved before it may be chance (a first sentence that names an event has said it already)
   const only = r?.others && r.others.n < 2 && groups.length > 0 ? [
@@ -103,6 +105,7 @@ export default function WhyHere() {
         </div>
         {top.length > 0 && <div className="wh-top">
           <h4 className="eyebrow">{t(topKey(r))}</h4>
+          {near?.notes.map((s, i) => <p key={i} className="hint wh-note">{s}</p>)}
           <ul className="wh-list">{top.map(line)}</ul>
         </div>}
         {others.length > 0 && <button className="btn outline sm wh-fold" aria-expanded={rest} onClick={() => setRest(!rest)}>{foldSaid(t, others)}</button>}

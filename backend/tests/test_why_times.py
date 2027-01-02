@@ -305,3 +305,102 @@ def test_the_command_line_says_one_sample_earlier(tmp_path, capsys):
     code, out = told_by_the_command_line(tmp_path, capsys, {"S": up((200, 600, 1000)), "P": up((199, 599, 999))}, 59.5, 60.5)
     assert code == 0 and "P moved with it, and was seen first at 3 of 3 jumps like this, more often than chance." in out
     assert "first seen one sample earlier" in next(x for x in out.splitlines() if x.strip().startswith("P "))
+
+
+# ------------------------------------------------------------------ the third mend: the last before the trial
+def test_what_could_not_be_ordered_is_shown_by_the_command_line_with_its_bands_and_no_order(tmp_path, capsys):
+    """(a slow soft start in noise, the command that started it, and a second answer to it: the sentence, and nothing under it)"""
+    soft, r = W.soft(T, 60, 2, 3), np.random.default_rng(4)
+    sig = {"S": 10 * soft + r.normal(0, .2, len(T)), "Cmd": 5.0 * (np.arange(len(T)) >= K), "Other": -4 * soft + r.normal(0, .1, len(T))}
+    _code, out = told_by_the_command_line(tmp_path, capsys, sig, 59, 62)
+    lines = out.splitlines()
+    i = lines.index("Moved about the same time; which came first cannot be told:")
+    assert "Whether anything moved before it cannot be told." in lines[:i]
+    assert lines[i + 1].startswith("  Cmd: ") and lines[i + 1].endswith("; a mode or a state changed") and lines[i + 2].startswith("  Other: ") and "times its usual scatter" in lines[i + 2]
+    assert all(" s of it;" in x or " s before and " in x for x in lines[i + 1:i + 3])
+
+
+def test_the_command_is_among_the_three_of_the_first_trials_questions():
+    from test_why_here_real import opened
+    for f, name, at, half, want in (("nav_fault/ref.csv", "ctrl.elevator [deg]", 6.25, .133, "ctrl.pitch_cmd [deg]"), ("nav_fault/ref.csv", "true.qw", 2.63, .133, "ctrl.pitch_cmd [deg]"),
+                                    ("gnc_split/nominal_guidance.csv", "gdn.acc_y", 140.7, .8, "mode")):
+        st, rid = opened(f)
+        r = H.why_here(st._source(), H.Asked(f"{rid}/{name}", at - half, at + half, at, runs=[rid]))
+        assert r["short"]["said"] == "untold" and want in [x["name"] for x in r["cannotTell"] if x["lead"]], name
+
+
+def moves(*steps, rise=0.0):
+    """Steps (the sample, how much) and then, from K on, a soft rise of 10."""
+    n = np.arange(len(T))
+    return sum((size * (n >= k) for k, size in steps), np.zeros(len(T))) + (10 * W.soft(T, 60, 0, rise) if rise else 10.0 * (n >= K))
+
+
+@pytest.mark.parametrize("small, leads", ((6, "cannotTell"), (-6, "cannotTell"), (-8, "before"), (-9, "before")))
+def test_a_clearly_larger_move_in_the_jumps_moment_leads_and_the_small_one_before_is_said_beside_it(small, leads):
+    """(it was told by the small one, *3.4 s before*, and the far larger one stood behind *it also moved*. 1.5 times is clearly; 1.1 and 1.25 are not: then what was surely before leads)"""
+    r = np.random.default_rng(6)
+    ans = ask({"S": moves(rise=1.5) + r.normal(0, .3, len(T)), "P": moves((K - 20, small), rise=1.5) + r.normal(0, .3, len(T))}, 57, 62, at=60.5)
+    g, x = stands(ans)["P"]
+    assert g == leads and x["line"] == 1
+    beside = [(a["group"], round(a["rel"])) for a in x["also"]]
+    assert beside == ([("before", -2)] if leads == "cannotTell" else [("cannotTell", 0)])
+    # something was surely before it: the first sentence does not say that this cannot be told
+    assert ans["short"]["said"] == "chance"
+
+
+def test_a_step_back_that_goes_clearly_farther_is_no_way_back_of_the_step_before_it():
+    """(down by 6, and up by 10 in the very sample of the jump: it was told by its step down, 0.5 s before)"""
+    for small, want in ((-6, "with"), (-4, "with"), (-9, "before")):
+        y = moves((K - 5, small))
+        ans = ask({"S": moves() * .7, "P": y}, 59, 61, at=60)
+        g, x = stands(ans)["P"]
+        assert g == want, small
+        if want == "with":
+            assert [a["group"] for a in x["also"]] == ["before"]
+
+
+@pytest.mark.parametrize("factor", (-1, 180 / np.pi, -.1))
+def test_one_signal_written_twice_is_with_itself_however_little_is_known_of_when_it_began(factor):
+    """(a climb rate and the same turned over: both 64.4 .. 67.6, and *which came first cannot be told*)"""
+    noise = np.random.default_rng(8).normal(0, .3, (2, len(T)))
+    s = np.round(moves(rise=3) + noise[0], 4)
+    ans = ask({"S": s, "P": np.round(factor * s, 6), "Like": moves(rise=3) + noise[1], "Cmd": 5.0 * (np.arange(len(T)) >= K)}, 59, 62, at=61)
+    got = stands(ans)
+    g, x = got["P"]
+    assert ans["jump"]["hi"] - ans["jump"]["lo"] > 3 * DT                  # (it is not by the narrow band)
+    assert g == "with" and x["itself"] and x["rel"] == x["relLo"] == x["relHi"] == 0 and x["line"]
+    # one that is measured with a noise of its own is another signal, and what cannot be ordered is shown all the same
+    assert got["Like"][0] == "cannotTell" and not got["Like"][1]["itself"]
+    assert ans["short"]["said"] == "untold" and got["Cmd"][1]["line"] == 1
+
+
+def test_the_same_band_of_another_course_is_chance_and_stays_untold():
+    f = J.find(T, np.round(moves(rise=3), 4))
+    line = J.find(T, np.round(10 * W.soft(T, 60, 1, 3), 4))
+    a = b = J.Jump(60.2, 59.8, 60.6, "ramp", 10, 0, 10, 3, "noise")
+    assert H.twins(f, a, f, b) and not H.twins(line, a, f, b)
+    # a climb of 40 s three samples later is nowhere 1 % of it off, and is no copy; half a sample later nobody can tell
+    a = b = J.Jump(60.2, 59.0, 62.0, "ramp", 10, 0, 10, 40, "noise")
+    first, late, hardly = (J.find(T, 10 * W.soft(T, 60 + d * DT, 0, 40)) for d in (0, 3, .5))
+    assert not H.twins(late, a, first, b) and not H.twins(first, a, late, b) and H.twins(hardly, a, first, b)
+    assert H.place(f, a, f, b) == ("with", "") and H.place(line, a, f, b)[0] == "cannotTell"
+
+
+def test_one_signal_written_twice_is_counted_with_each_of_its_jumps():
+    """(the count beside it says what its place says: with it, and before none)"""
+    at = (150, 600, 1000)
+    s = np.round(sum(10 * W.soft(T, T[k], 0, 3) - 10 * (np.arange(len(T)) >= k + 90) for k in at), 4)
+    g, f = J.find(T, s), J.find(T, -s)
+    f.noise = 0.0                                                          # (only of a state or of what has no noise is it tallied with how many it changed)
+    mine = [q for q in range(len(g)) if g.fit(q) and g.fit(q).size > 5]
+    wide = [J.Jump(x.t, x.lo - .3, x.hi + .3, x.kind, x.size, x.before, x.after, x.rise, "noise", i=x.i, j=x.j) for x in map(g.fit, mine)]
+    f.fit = dict(zip(mine, wide)).get
+    got = H.count(f, mine[1], wide, 1.0, (0, 120), 1, False, True, asked_of=g)
+    assert len(mine) == 3 and (got["k"], got["n"], got["same"]) == (0, 3, 3)
+    assert H.count(f, mine[1], wide, 1.0, (0, 120), 1, False, True)["same"] == 0              # (by their bands alone: it could not be told at any)
+
+
+def test_the_command_line_says_that_it_is_the_same_turned_over(tmp_path, capsys):
+    s = np.round(moves(rise=3) + np.random.default_rng(8).normal(0, .3, len(T)), 4)
+    _code, out = told_by_the_command_line(tmp_path, capsys, {"S": s, "P": -s, "Cmd": 5.0 * (np.arange(len(T)) >= K)}, 59, 62)
+    assert "  P: at the same moment; the same course as S: as it is, turned over or in another scale" in out and "  Cmd: " in out

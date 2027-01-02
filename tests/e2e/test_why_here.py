@@ -155,6 +155,33 @@ def test_a_long_fall_pointed_at_on_its_way_and_what_was_seen_a_sample_earlier(pg
     assert p.errors == []
 
 
+def test_where_nothing_can_be_ordered_the_nearest_are_shown_the_command_among_them(pg):  # noqa: F811
+    """The elevator is known to have moved only to 0.2 s, and the command that moved it stepped inside that."""
+    p = pg
+    d = os.path.join(p.env["data"], "why_near")
+    os.makedirs(d, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "examples", "nav_fault", "ref.csv"), d)
+    data, p.env["data"] = p.env["data"], d
+    open_files(p, "ref.csv")
+    p.env["data"] = data
+    p.evaluate("""() => { const st = window.__sv.state(), id = st.runs.flatMap((r) => r.signals).find((x) => x.name.startsWith('ctrl.elevator')).id;
+      window.__sv.setState({ panel: 'investigate', parted: null, whatChanged: { about: id, a: 6.12, b: 6.38, at: 6.25 } }); }""")
+    answered(p)
+    assert plain(p.locator(".wh-first").inner_text()) == "Whether anything moved before it cannot be told."
+    assert plain(p.locator(".wh-top h4").inner_text()).lower() == "moved about the same time; which came first cannot be told"
+    top = p.locator(".wh-top > ul > .wh-row")
+    assert top.count() == 3 and p.locator(".wh-top .wh-note").count() == 0 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
+    said = [plain(x) for x in p.locator(".wh-top .wh-rel").all_inner_texts()]
+    assert all(re.fullmatch(r"between \S+ s before and \S+ s after|within \S+ s of it", x) for x in said), said
+    # the fold holds the others, and counts them
+    n = int(re.search(r"(\d+) cannot be told", plain(p.locator(".wh-fold").inner_text())).group(1))
+    p.locator(".wh-fold").click()
+    assert p.locator(".wh-group[data-group=cannotTell] .wh-row").count() == n == 6
+    set_language(p, "he")
+    p.wait_for_function("document.querySelector('.wh-top h4')?.innerText.includes('אי אפשר לדעת מה זז קודם')")
+    assert p.errors == []
+
+
 def test_with_no_signal_chosen_it_is_what_it_was(heavy):
     p = heavy
     asked = []

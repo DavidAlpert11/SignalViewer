@@ -7,8 +7,8 @@ from svcore.investigate import Source
 from svcore.jump_short import brief
 
 
-def cand(name, group="with", kind="ramp", scatter=5.0, rel=0.0, more=False, written=False, t=30.0, lo=29.9, hi=30.0, run="r", k=0, n=1, steady=False, same=0, either=None):
-    return {"id": f"{run}/{name}", "name": name, "group": group, "rel": rel, "scatter": scatter, "written": written,
+def cand(name, group="with", kind="ramp", scatter=5.0, rel=0.0, more=False, written=False, t=30.0, lo=29.9, hi=30.0, run="r", k=0, n=1, steady=False, same=0, either=None, why=""):
+    return {"id": f"{run}/{name}", "name": name, "group": group, "rel": rel, "scatter": scatter, "written": written, "why": why, "also": [],
             "change": {"kind": kind, "t": t, "lo": lo, "hi": hi}, "count": {"more": more, "k": k, "n": n, "steady": steady, "same": same, "either": max(k, same) if either is None else either}}
 
 
@@ -70,6 +70,46 @@ def test_what_is_said_when_there_is_nothing_to_name():
     assert brief(answer())["said"] == "nothing"
     assert brief(answer(busy=[{"name": "B"}]))["said"] == "alone"
     assert brief(answer(madeFrom=[{"name": "S2"}]))["said"] == "alone"
+
+
+def test_where_nothing_can_be_ordered_the_nearest_are_shown_an_event_or_a_command_first():
+    u = lambda name, **kw: cand(name, "cannotTell", **{"why": "noise", **kw})                       # noqa: E731
+    a = answer(u("huge", scatter=900, rel=-3), u("itself", scatter=9000, why="smoothed"), u("big", scatter=40, rel=.5), u("nearer", scatter=40, rel=-.1), u("other file", kind="state", scatter=None, why="clock"),
+               u("set", kind="step", scatter=None, rel=2), u("MODE", kind="state", scatter=None, rel=-4), cand("later", "after", kind="state", scatter=None))
+    # (a state, then what is set, then by size)
+    assert brief(a) == {"said": "untold", **dict.fromkeys(("name", "s", "k", "n", "same", "extra", "none"))} and names(a) == ["MODE", "set", "huge"]
+    assert [x["tier"] for x in sorted(a["cannotTell"], key=lambda x: x["line"]) if x["lead"]] == [2, 2, 3] and sum(not x["line"] for x in a["cannotTell"]) == 4
+    # of equal size the nearer; what may be the signal itself is last; of one in another file nobody knows how far off it was
+    a = answer(u("big", scatter=40, rel=.5), u("itself", scatter=9000, why="smoothed"), u("nearer", scatter=40, rel=-.1), u("other file", kind="state", scatter=None, why="clock"))
+    assert brief(a)["said"] == "untold" and names(a) == ["nearer", "big", "itself"]
+    a = answer(u("other file", kind="state", scatter=None, why="clock"))
+    assert brief(a)["said"] == "untold" and names(a) == []
+    # entries of one record and moment are one line here too, and where anything was surely before or with it nothing of this is shown
+    a = answer(*(entry(f"MODE.{n}", group="cannotTell", why="noise") for n in ("Mode", "Num")), u("P"))
+    brief(a)
+    assert [x["line"] for x in a["cannotTell"]] == [1, 1, 2]
+    a = answer(u("MODE", kind="state", scatter=None), cand("P", "before", rel=-1))
+    assert brief(a)["said"] == "chance" and names(a) == ["P"]
+
+
+def test_what_a_smaller_move_before_it_says_is_not_denied():
+    """(its larger move may be in the jump's moment, and a small one was surely before: then that something moved before it can be told)"""
+    small = [{"t": 27, "rel": -3, "size": 2, "group": "before"}]
+    a = answer({**cand("P", "cannotTell", why="noise"), "also": small})
+    assert brief(a)["said"] == "chance" and names(a) == ["P"]
+    # by another file's clock nothing is known to be before
+    assert brief(answer({**cand("P", "cannotTell", why="clock"), "also": small}))["said"] == "untold"
+
+
+def test_the_signal_itself_written_twice_hides_nothing_that_could_not_be_ordered():
+    twin = {**cand("turned over", "with", scatter=5), "itself": True}
+    a = answer(twin, cand("big", "cannotTell", scatter=900, why="noise"), cand("MODE", "cannotTell", kind="state", scatter=None, why="noise"), cand("small", "cannotTell", scatter=4, why="noise"))
+    assert brief(a)["said"] == "untold" and names(a) == ["MODE", "turned over", "big"]
+    # alone it is what moved with it, and another that did is told as ever
+    a = answer(dict(twin))
+    assert brief(a)["said"] == "chance" and names(a) == ["turned over"]
+    a = answer(dict(twin), cand("P", "with", scatter=9), cand("big", "cannotTell", scatter=900, why="noise"))
+    assert brief(a)["said"] == "chance" and names(a) == ["P", "turned over"]
 
 
 def test_only_entries_written_in_the_very_same_moment_are_one_line():
