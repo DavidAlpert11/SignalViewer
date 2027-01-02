@@ -120,3 +120,6 @@ reads *10 %* looks for himself; no line at all would look like no gap. The miss 
 Single runs differ by 2 s and more, so half a second cannot be told here. The question is sent after the first picture, so its work (1.5 s over a million samples) is not in it. One track that is no navigation asks nothing.
 
 **Later:** the filter's own sigma as a soft band (*the filter's own 1 sigma*), where the recording has it.
+
+**The row on a narrow map:** one row of 24 px, nothing over it (measured at 1440, 900 and 700 x 600, in both languages, also with an illustrated ground): the gap, *Illustrated ground, not real*, *+4*.
+**The budget of a calm first map** (`test_map_calm`) was raised for it: 31 -> 32 controls (the press), 45 -> 52 words (13 are the line). The second solution is said by its size alone where nothing more has to be said of it.

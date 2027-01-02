@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import until  # noqa: E402
-from test_features import MAP_LABELS, S, camera_rests, env, frames, open_files, pg, set_language  # noqa: E402,F401
+from test_features import MAP_LABELS, S, camera_rests, env, frames, open_files, pg, save_as, set_language  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
 GAP = ".ground-note .strong"
@@ -42,6 +42,15 @@ def test_the_gap_is_said_at_the_first_look_and_a_press_goes_there(pg):
     # where the solutions went on with no receiver, as the recording says: once in words, on both tracks
     until(pg, 30000, lost=f"{MAP_LABELS}.filter((x) => x.includes('no GNSS')).length === 1")
 
+    # the saved picture says it too, in rows that fit it (sky.ts)
+    pg.evaluate("""() => { window.__words = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__words.push(String(t)); return f.call(this, t, ...a); }; }""")
+    plot = pg.locator(".plot", has=pg.locator(".globe3d")).first
+    plot.locator(".plot-more").click()
+    pg.locator(".menu.ctx button", has_text="Save / export").hover()
+    pg.locator(".menu.ctx.sub button", has_text="(PNG)").first.click()
+    pg.locator(".dialog").wait_for()
+    save_as(pg, "gap.png")
+    until(pg, 30000, written="window.__sv.state().toasts.some((x) => x.text.includes('gap.png'))", said="window.__words.some((x) => x.replace(/[\\u2066-\\u2069]/g, '').includes('ins 25.8 m from 6dof, at 199.9 s'))")
     camera_rests(pg)
     pg.locator(GAP).first.click()
     until(pg, 20000, time="Math.abs(window.__sv.state().cursor.t1 - 199.9) < 0.06 && window.__sv.state().cursor.on")

@@ -122,7 +122,7 @@ def test_the_route_says_the_gaps_and_where_there_was_no_receiver(monkeypatch):
 def test_the_reports_map_says_it_in_the_maps_words():
     from app import scene3d
     st, rid, objs = _example()
-    for lang, said in (("en", "Largest gap: ins 25.8 m from 6dof, at 199.9 s · ekf 10.3 m from 6dof, at 117 s"), ("he", "הפער הגדול ביותר: ins 25.8 מ׳ מ־6dof, ב־199.9 שנ׳")):
+    for lang, said in (("en", "Largest gap: ins 25.8 m from 6dof, at 199.9 s · ekf 10.3 m"), ("he", "הפער הגדול ביותר: ins 25.8 מ׳ מ־6dof, ב־199.9 שנ׳")):
         sd = scene3d.scene_data(st, {"lang": lang, "scene": {"objects": objs, "primary": "6dof", "secondary": "ins"}, "geo": {}})
         assert __import__("gap_words").plain(sd["gap"]["text"]).startswith(said) and sd["gap"]["t"] == pytest.approx(199.9)
         by = {o["name"]: o for o in sd["objects"]}
