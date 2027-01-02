@@ -149,3 +149,43 @@ Single runs differ by 2 s and more, so half a second cannot be told here. The qu
 Asked, each a test: 10 Hz going on at one fix each 2 s: none; the same with a pause of 20 s in the slow part: that one; two vehicles: each by its own receivers only, one without any: nothing said of it.
 
 **Cost:** `compare` at most 1.3 times main's at 30,000, 200,000 and 1,000,000 samples, for the simulation's track and for the shapes of row A. The limits of *Cost* above stay.
+
+## Measured (seed 47, never used before, once: `tools/measure_track_gap.py made` and `lone`; 300 of each)
+The first column is the old result on seed 2. The last, seed 49, is a second run after one change that seed 47 had shown (below).
+| | Seed 2, before | **Seed 47** | Limit | | Seed 49, after the change |
+|---|---|---|---|---|---|
+| A | 299 | 299 of 300 | 98 % | holds | 299 |
+| B, in the solution / the reference (not at an end) | 300 / 299 | 299 / 297 of 300 | 98 % | holds | 299 / 299 |
+| B-ends, in the solution | - | 163 of 164 | 98 % | holds | 159 of 160 |
+| B-ends, in the reference | - | **117 of 189** | 98 % | **missed** | 108 of 171 |
+| C | 251 of 259 | 263 of 268 | 95 % | holds | 248 of 251 |
+| C0, a shift said falsely | 2 | 1 of 300 | 2 % | holds | 1 |
+| D | 299 | **297 of 298** | 100 % | **missed by one** | 298 of 299 |
+| E1, E2, E3 | 300, 293, 300 | 300, 295, 300 of 300 | 100, 95, 98 % | holds | 300, 294, 300 |
+| F | 299 | 300 of 300 | 100 % | holds | **299** |
+| H | 287 | 289 of 300 | 95 % | holds | 292 |
+| I, 20 - 30 samples / 200,000 | 294 / 30 of 30 | 299 of 300 / 30 of 30 | 95 % | holds | 300 / 30 |
+| I, uneven | **43** | **40 of 300** | 95 % | **missed** as before; over the share it says it read 297 | 41; 296 |
+| J1, chance does not lead | - | 299 of 300 | 98 % | holds | 299 |
+| J2, what repeats is said first | - | 300 of 300 | 98 % | holds | 300 |
+| K, judged as main: a receiver / an own limit | - | 300 / 300 of 300 | 100 % | holds | 300 / 300 |
+| L, nothing lone in a simulation | - | 300 of 300 | 100 % | holds | 300 |
+
+- **B-ends in the reference:** the distance is read at the solution's samples. The reference's last place, 1,000 m off, is between two of them or after them all, and what the distance reads is a part of it or nothing. What is
+  said is the largest the distance reads, nothing taken out: 300 of 300 on other tracks. Main says the same. The row had asked for a number that the distance does not hold.
+- **The change after seed 47:** in 2 of row B a wild sample of a fast reference fell between two samples of a slow solution: it was taken out and not said, for the distance read only a part of it. It is said now.
+  (Two tracks that both went there and back in one moment did not part: nothing is said of that.)
+
+**Cost**, `compare` here against main's, in turn, the quickest of 12: 1.05 at 30,000, 1.07 - 1.10 at 200,000, 1.02 - 1.14 at a million, for the simulation and for legs, circles, eights (0.94 s against 0.83 for the simulation's million; it was 32 s). Limit 1.3: holds.
+Of the map's whole answer: 24 ms for 3,000 samples (limit 50: holds); **1.1 - 1.5 s for a million (limit 1 s: missed**, as before); over HTTP 1.4 s.
+The first picture was not measured again (not asked; its reader found 2.2 - 2.5 s on both sides).
+
+**Numbers of the examples against main** (123 recordings: the run's line, its verdicts, what stands out, Story). Nothing changed in the run's line, a verdict or the list. In Story, beside the table of stage 2:
+| | Main | Is | Raw |
+|---|---|---|---|
+| `mission_run`, ins | 25.9 m | 25.8 m (the app's own metres) | 25.8 |
+| `ardupilot_lanes`, GPS[0] against POS | 5.3 m at 13.0 s (one fix) | 5.0 m at 1.6 s | 5.28; 5.0 |
+| `ardupilot_lanes`, XKF1[1] against POS | 1.5 m at 0.3 s | 1.5 m at 37.8 s | 1.5; 1.5 |
+The last two: POS is a solution and no truth, so it is read as a receiver is (`reference.kind_of`). On the map: `same`, 26 solutions, 0 differ.
+
+**Live:** asked each 3 s at most, or a third of the time where the answer takes longer. **Left as it is:** the line of what stands alone in the table of the navigation's solutions (`stage_cards`) is only in the sentence over it.
