@@ -4,7 +4,8 @@
 import { useEffect, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
-import { RAIL, canFill, isFull, setFull, shownPanel, showPlotsBeside } from "../components/rail";
+import { pressPanel, useWhyFolds } from "./whyFolds";
+import { RAIL, canFill, isFull, pageOnScreen, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
 import { wantsMessages } from "../fewer";
@@ -40,13 +41,17 @@ export function usePlotsComeBack() {
       return `${tb.id}|${tb.plots.map((p) => p.id + ":" + p.signals.map((x) => x.sig).join(",")).join(";")}|${s.cursor.on ? `${s.cursor.t1}|${s.cursor.t2}` : ""}`;
     };
     let last = sigOf(useApp.getState());
-    return useApp.subscribe((s) => {
+    return useApp.subscribe((s, prev) => {
+      // (an Undo or a Redo acts on the plots, whatever of them it changed: what it did is to be seen)
+      if (s.why && (s.past.length < prev.past.length || s.future.length < prev.future.length)) useApp.setState({ why: null });
+      if (s.why && pageOnScreen(s)) useApp.setState({ why: null });       // (a page goes where the picture stood)
       const sig = sigOf(s);
       if (sig === last) return;
       last = sig;
       // the time moving by itself - playback, live mode following the newest data - is not an action that needs the
       // plots: a page stays a page while it plays (review 2026-11-24)
       if (s.playing || s.streaming) return;
+      if (s.why) useApp.setState({ why: null });                // (the picture that stands in their place, too)
       showPlotsBeside();
     });
   }, []);
@@ -72,6 +77,7 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
   // OR-N1: what Checks would say about the active file (failed + to look at, as the overview strip counts them; a
   // log's errors are in it) - a count on the Checks button, red with a failure, amber with points to look at only;
   // it used to mark a log's errors only
+  const folds = useWhyFolds();                         // a press then brings the panel, and leaves the picture that folded it
   const messages = useApp(wantsMessages);              // H: with a file that has messages, or a link
   const found = useApp((s) => s.checksMark);
   const nMark = found ? found.bad + found.warn : logErrors ?? 0;
@@ -83,10 +89,10 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
       {RAIL.filter((r) => !r.hidden && (r.id === "data" || panel === r.id || (r.id === "messages" ? messages : hasFiles))).map((r) => {
         const I = Icon[r.icon];
         return (
-          <button key={r.id} className={`${panel === r.id ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
+          <button key={r.id} className={`${panel === r.id && !folds ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
             data-tour={r.id === "compare" ? "compare" : undefined}
-            aria-label={t(r.key)} aria-pressed={panel === r.id}
-            onClick={() => useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
+            aria-label={t(r.key)} aria-pressed={panel === r.id && !folds}
+            onClick={() => pressPanel(r.id)}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
             {r.id === "log" && (nMark > 0 || waits) && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
               title={waits ? t("chkNotYet") : undefined}
               aria-label={waits ? t("chkNotYet") : logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{waits ? "?" : nMark > 99 ? "99+" : nMark}</span>}

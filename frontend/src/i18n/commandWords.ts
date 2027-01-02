@@ -514,7 +514,7 @@ export const en = {
   hp_soloplot: "One plot at a time.",
   "hp_span-note": "A note on the time between the cursors (Shift+N).",
   "hp_span-similar": "Every place with the shape of the marked stretch, in every open file; can be kept as a check.",
-  "hp_span-why": "Which signals moved before, with and after the chosen signal's jump.",
+  "hp_span-why": "The signals that moved near the chosen signal's jump, each by when it was first seen.",
   "hp_span-changed": "Which signals behave differently in the span.",
   "hp_runs-parted": "Two runs lined up in time: which signals parted first, and in what order (a candidate, not a cause).",
   "hp_cases": "The investigation's cases: each question asked, its answer, your notes and conclusion - open one to run it again.",

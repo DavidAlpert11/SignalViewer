@@ -110,9 +110,10 @@ signalviewer-cli changed FILE --from T0 --to T1 --about NAME --json
 
 `investigation.short` is the first thing to say (`said`, `name`, `k` of `n` jumps): say *worth a look* only for `more*`, `with` and `before` (these two: one jump, may be chance); `*Few` / `*Many` / `*Steady` are a fact with its count, not a finding; `chance`, `untold`, `alone`: name none as found.
 `investigation.jump`: `size`, `t` and the band it is known in (`lo` .. `hi`); null: it does not jump there (exit 3; `none` says why, `nearest` its nearest jump) - say that, and
-name no other signal. The others stand in `before`, `with`, `after` and `cannotTell` (`why`: sample, gap, noise, clock, smoothed, near: too few samples between the two). Never turn a `cannotTell` into an
-order. `count`: before `k` of its `n` jumps, `without`: times with no jump after; say *more often than chance* only when `more` is true, and with `n` of 1 say that it may be chance.
-`made`: of a made signal, the share of the jump each input makes. Say *before*, never *caused*: something not recorded may have moved both.
+name no other signal. The others stand in `before`, `with`, `after` and `cannotTell` (`why`: sample, gap, noise, clock, smoothed, near: too near to order for how they were recorded there). Never turn a `cannotTell` into an
+order. `before` and `after` say where a signal was *first seen*: one jump tells no order, so say *first seen 0.8 s before it*, and *moved before it* only where `count.every` is true and
+`count.close` is 0 or absent (before each of 3 jumps or more). `count`: seen first at `k` of its `n` jumps, `without`: times with no jump after; say *more often than chance* only when `more` is true, and with `n` of 1 say that it may be chance.
+`made`: of a made signal, the share of the jump each input makes. Never say *caused*: something not recorded may have moved both.
 
 ## Navigation objects
 

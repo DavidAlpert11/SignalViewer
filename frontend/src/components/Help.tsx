@@ -11,7 +11,7 @@ export default function Help() {
   const t = useT();
   const open = useApp((s) => s.helpOpen);
   const [q, setQ] = useState("");
-  useEscape(() => useApp.setState({ helpOpen: false }), open);
+  useEscape(() => { useApp.setState({ helpOpen: false }); setQ(""); }, open);
   if (!open) return null;
   const close = () => { useApp.setState({ helpOpen: false }); setQ(""); };
   const copyDetails = () => copyErrorDetails(t, useApp.getState().toast);
@@ -22,8 +22,7 @@ export default function Help() {
   const mouse = MOUSE_ROWS.filter(([a, b]) => keep(t(a), t(b)));
   return (
     <div className="scrim" onMouseDown={close}>
-      <div className="dialog help" role="dialog" aria-label={t("shortcuts")} onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+      <div className="dialog help" role="dialog" aria-label={t("shortcuts")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("shortcuts")}</h2>
           <label className="filter dialog-filter"><Icon.Search />
             <input className="help-filter" type="search" autoFocus value={q} placeholder={t("keysFilter")} aria-label={t("keysFilter")}

@@ -10,6 +10,7 @@ import { isMapPlot } from "../mapObjects";
 import { mapSeen } from "../globeBridge";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
+import { useEscape } from "./away";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { api, type FsPlaces } from "../api";
 import { tieredSort } from "../fuzzy";
@@ -221,6 +222,7 @@ export default function CommandPalette() {
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { listRef.current?.querySelector(".pal-item.on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
+  useEscape(() => { if (sub) setSub(null); else close(); }, open);
   if (!open) return null;
   const tab = activeTab(useApp.getState().ws);
   return (
@@ -229,8 +231,7 @@ export default function CommandPalette() {
         <input className="palette-input" autoFocus value={q} placeholder={mode === "open" ? t("quickOpen") : t("commands")} aria-label={mode === "open" ? t("quickOpen") : t("commands")}
           onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") { if (sub) setSub(null); else close(); }
-            else if (e.key === "Backspace" && sub && !q) { e.preventDefault(); setSub(null); }
+            if (e.key === "Backspace" && sub && !q) { e.preventDefault(); setSub(null); }
             else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             // 1.40: the row picked, or the first - a row the pointer rested on in the longer list before the typing

@@ -18,6 +18,7 @@ import { asBuilt } from "./keymap";
 import { nextPart, showLetters } from "./letters";
 import { translate } from "./i18n";
 import { setInspectorByUser } from "./store";
+import { pressPanel } from "./shell/whyFolds";
 
 export const TEXT_SCALES = [1, 1.12, 1.25, 1.5, 2] as const;
 /** the one-time word about Space's new meaning was shown (prefs: once per user, not per workspace) */
@@ -54,6 +55,8 @@ function act(e: KeyboardEvent): void {
   // (it moved cursor 1 by a sample, so the span changed and the question was asked again, closing what was opened)
   if (e.defaultPrevented && k.startsWith("Arrow")) return;
   const rec = st.area === "recordings";        // files, sessions, tabs and refresh are the Recordings area's
+  // the plots' own keys act on plots that are seen: with the picture of a jump in their place (WhyHere.tsx) none of them does anything, and the browser scrolls it with Space
+  const plots = rec && !st.why;
   // a dialog, a menu or a popover is open: the browser's own meaning of a chord is still held back, nothing else happens
   const over = overlayOpen(e.target);
   // ... but the command palette is a launcher: the file chords act from it, and it gives way to what they open
@@ -72,8 +75,8 @@ function act(e: KeyboardEvent): void {
   if (mod && (k === "-" || k === "_")) { e.preventDefault(); const i = TEXT_SCALES.indexOf(st.uiScale); useApp.setState({ uiScale: TEXT_SCALES[Math.max(0, i - 1)] }); return; }
   if (mod && k === "0") { e.preventDefault(); useApp.setState({ uiScale: 1 }); return; }
   // F22: next / previous tab (Ctrl+Tab too where the window lets it through - a browser keeps it)
-  if (rec && mod && (k === "PageDown" || k === "PageUp")) { e.preventDefault(); if (!over) actions.cycleTab(k === "PageDown" ? 1 : -1); return; }
-  if (rec && e.ctrlKey && k === "Tab") { e.preventDefault(); if (!over) actions.cycleTab(e.shiftKey ? -1 : 1); return; }
+  if (rec && mod && (k === "PageDown" || k === "PageUp")) { e.preventDefault(); if (!over && plots) actions.cycleTab(k === "PageDown" ? 1 : -1); return; }
+  if (rec && e.ctrlKey && k === "Tab") { e.preventDefault(); if (!over && plots) actions.cycleTab(e.shiftKey ? -1 : 1); return; }
   // never a page reload, in any area (owner, 2026-12-10: F5 in Sweeps reloaded the window, and a reload whose files
   // did not come left "Signal Viewer did not start"): Recordings reads its files again, Sweeps its table
   if (k === "F5" || (mod && !e.shiftKey && k === "r")) {
@@ -85,7 +88,7 @@ function act(e: KeyboardEvent): void {
   }
   // Ctrl+B: the Data panel (the editors' side bar) - also from a search box; the Report's editor keeps it for bold
   if (rec && mod && !e.shiftKey && !e.altKey && k === "b" && !over && !e.defaultPrevented && (e.target as { tagName?: string } | null)?.tagName !== "TEXTAREA") {
-    e.preventDefault(); useApp.setState({ panel: st.panel === "data" ? null : "data", panelChosen: true }); return;
+    e.preventDefault(); pressPanel("data"); return;
   }
   // Sweeps' Ctrl+Enter (the step's main button) also from a field: what was typed is taken first, as a click outside does
   if (!rec && typing && !over && mod && (k === "Enter" || k === "s")) {      // (Ctrl+S too: what was typed is saved)
@@ -108,6 +111,7 @@ function act(e: KeyboardEvent): void {
   // the keys below act on the Recordings area (undo, cursor, plots, timeline)
   if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); st.undo(); return; }
   if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); st.redo(); return; }
+  if (!plots) return;
   // N2: Ctrl+Shift+arrow moves the active plot to its neighbour's place (Q1's default; not Ctrl+Alt:
   // it turns the screen on many Windows machines, nor Alt+Shift: it switches the keyboard language)
   if (e.ctrlKey && e.shiftKey && !e.altKey && k.startsWith("Arrow")) {

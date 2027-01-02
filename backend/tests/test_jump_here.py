@@ -427,3 +427,37 @@ def test_the_command_says_first_what_the_app_says_first(capsys):
     said = capsys.readouterr().out
     assert said.splitlines()[2] == "Most likely worth a look: Wind moved before it, more often than chance."
     assert all(n in said for n in ("Wind", "Vibe_Z", "Motor3", "Battery_V", "Motor1"))
+
+
+def _moved(group="before", k=1, n=1, every=False, close=0, said="one", **o):
+    return {"name": "P", "group": group, "why": "", "change": H.as_change(J.Jump(29.7, 29.69, 29.7, "step", 5.0, 0.0, 5.0, 0.0, "sample")), "rel": -.3, "relLo": -.31, "relHi": -.29, "itself": False, "earlier": False,
+            "together": ["Z"], "also": [{"t": 29.0, "rel": -1.0, "size": 2.0, "group": "before"}], "scatter": 10.0, "written": False, "line": 1, "lead": True, "tier": 3,
+            "count": {"k": k, "n": n, "without": 0, "close": close, "every": every, "more": every, "steady": False, "said": said}, **o}
+
+
+def _said(said, *xs, n=1):
+    from signalviewer.investigation import about_lines
+    return about_lines({"name": "r", "from": 29, "to": 31, "about": {"name": "S"}, "jump": {**H.as_change(J.Jump(30.0, 29.99, 30.0, "step", 5.0, 0.0, 5.0, 0.0, "sample")), "drift": None, "cameBack": None}, "none": None,
+                        "looked": {"from": 29, "to": 31, "seconds": 1, "begins": 0, "cut": False}, **{g: [x for x in xs if x["group"] == g] for g in H.GROUPS}, "busy": [], "madeFrom": [], "moving": [], "still": 0, "noData": [], "made": None,
+                        "others": {"n": n, "against": 0, "byChance": .2, "jumps": []}, "short": {"said": said, "name": "P", "s": .3, "k": xs[0]["count"]["k"] if xs else 1, "n": n, "same": 0, "extra": 1, "none": 0}})
+
+
+def test_one_jump_is_never_said_to_come_after_something_moved():
+    """(docs/dev/reviews/2_0/spread_trial3.md: one jump tells no order; what the recording shows is where a signal was first seen)"""
+    import re
+
+    from signalviewer.investigation import FIRST
+    order = re.compile(r"moved (\S+ s )?before", re.I)
+    for said in FIRST:
+        if not re.search("^more|Few|Many|Same|Steady", said):
+            for g in H.GROUPS:
+                lines = _said(said, _moved(g, why="near" if g == "cannotTell" else ""))
+                assert not order.search("\n".join(lines)), lines
+    assert "First seen before it (1):" in _said("before", _moved()) and "First seen after it (1):" in _said("chance", _moved("after"))
+    # every one of three, by more than chance: that is said; not when one of them was only seen first, nor of a group in which one is not such
+    often = _moved(k=3, n=3, every=True, said="every")
+    assert "Moved before it (1):" in _said("more", often, n=3)
+    assert "First seen before it (1):" in _said("moreSeen", _moved(k=3, n=3, every=True, close=1, said="every"), n=3)
+    assert "First seen before it (2):" in _said("more", often, _moved(k=2, n=3, said="count"), n=3)
+    # before this one, and before four of five: more often than chance, and yet not before each
+    assert "Most likely worth a look: P was first seen before it, here and at 4 of 5 jumps like this in all, more often than chance." in _said("more", _moved(k=4, n=5, said="more"), n=5)

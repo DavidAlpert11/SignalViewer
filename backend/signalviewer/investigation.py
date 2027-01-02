@@ -444,7 +444,19 @@ def changed_lines(inv: Dict[str, Any]) -> List[str]:
 
 # ------------------------------------------------------------------ changed --about NAME
 CAVEAT_ABOUT = "Before is not because: something not recorded may have moved both."
-GROUP_HEADS = (("before", "Moved before it"), ("with", "Moved with it"), ("cannotTell", "Which came first cannot be told"), ("after", "Moved after it"))
+GROUP_HEADS = (("before", "First seen before it"), ("with", "Moved with it"), ("cannotTell", "Which came first cannot be told"), ("after", "First seen after it"))
+MOVED_BEFORE = "Moved before it"
+
+
+def _moved_before(x: Dict[str, Any]) -> bool:
+    """It came before this jump and before every other like it, 3 or more of them, by more than chance. One jump tells no order (docs/dev/reviews/2_0/spread_trial3.md): of all
+    else it is said where it was first seen. The app's own rule (movedBefore in frontend/src/jumpHere.ts)."""
+    return x["group"] == "before" and x["count"]["every"] and not x["count"].get("close")
+
+
+def _head(g: str, rows: List[Dict[str, Any]]) -> str:
+    """A group's heading: what is said of all its rows."""
+    return MOVED_BEFORE if g == "before" and all(map(_moved_before, rows)) else dict(GROUP_HEADS)[g]
 
 
 def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str, Any], List[str]]:
@@ -465,13 +477,14 @@ def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str
     for g in GROUPS:
         for x in res[g]:
             rows.append(vd.row(f"moved · {x['name']}", vd.FAIL, run=rec.name, signal=x["name"], kind="changed", measured=x["change"]["size"], at=x["change"]["t"],
-                               rule=f"{dict(GROUP_HEADS)[g].lower()} ({got[0]})"))
+                               rule=f"{_head(g, [x]).lower()} ({got[0]})"))
     settings = {"from": a.t0, "to": a.t1, "about": got[0], "signals": a.signals}
     command = _command("changed", [a.file], {"--from": a.t0, "--to": a.t1, "--about": got[0], "--signals": a.signals})
     inv = {"file": a.file, "name": rec.name, "from": a.t0, "to": a.t1, **{k: _bare(v) for k, v in res.items()}}
     doc = _doc("jumped", [a.file], rows, settings, command, inv)
     doc["investigation"]["caveat"] = CAVEAT_ABOUT
-    return (0 if jump else 3), doc, about_lines(doc["investigation"])
+    t: Any = st.signal(sid)[0] if res["none"] == "nodata" else ()
+    return (0 if jump else 3), doc, about_lines(doc["investigation"], one=len(t) == 1 and a.t0 <= t[0] <= a.t1)
 
 
 def _bare(v: Any) -> Any:
@@ -496,7 +509,7 @@ def _counted(c: Dict[str, Any]) -> str:
     if c["n"] < 2:
         return "-"
     if c.get("same") and not c["more"]:
-        before = f", {'seen first at' if c.get('close') else 'before'} {c['either'] - c['same']} more" if c["either"] > c["same"] else ""
+        before = f", seen first at {c['either'] - c['same']} more" if c["either"] > c["same"] else ""
         return (f"with {c['same']} of {c['n']}{before}" + (", but both repeat by themselves: cannot tell" if c["steady"] else "")
                 + f"; {c['without'] or 'never'} without" + (" one" if not c["without"] else ""))
     tail = {"more": ", more often than chance", "every": ", more often than chance", "steady": ", but both repeat by themselves: cannot tell"}.get(c["said"], "")
@@ -504,34 +517,34 @@ def _counted(c: Dict[str, Any]) -> str:
 
 
 WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "noise": "noise or a slow rise hides when it began", "clock": "another file, its clock may differ",
-           "smoothed": "may be the signal itself, smoothed", "near": "too near to order: no more than two samples of the slower lie between them"}
+           "smoothed": "may be the signal itself, smoothed", "near": "too near to order for how they were recorded there"}
 
 
 FIRST = {"more": "Most likely worth a look: {name} moved before it, more often than chance.",
-         "moreSeen": "Most likely worth a look: {name} moved before it, and was seen first at {k} of {n} jumps like this, more often than chance.",
+         "moreSeen": "Most likely worth a look: {name} was first seen before it, here and at {k} of {n} jumps like this in all, more often than chance.",
          "moreWith": "Most likely worth a look: {name} moved with it, and was seen first at {k} of {n} jumps like this, more often than chance.",
          "moreUntold": "Most likely worth a look: {name} was seen first at {k} of {n} jumps like this, more often than chance; here which came first cannot be told.",
-         "moreAfter": "Most likely worth a look: {name} was seen first at {k} of {n} jumps like this, more often than chance; here it moved after it.",
+         "moreAfter": "Most likely worth a look: {name} was seen first at {k} of {n} jumps like this, more often than chance; here it was first seen after it.",
          "with": "Most likely worth a look: {name} changed in the same moment; one jump only, so it may be chance.",
-         "before": "Most likely worth a look: {name} changed {s} s before it; one jump only, so it may be chance.",
+         "before": "Most likely worth a look: {name} changed, first seen {s} s before it; one jump only, so it may be chance.",
          "withFew": "{name} changed in the same moment; in {none} of {n} jumps like this it was not seen to change before or with it.",
-         "beforeFew": "{name} changed {s} s before it; in {none} of {n} jumps like this it was not seen to change before or with it.",
+         "beforeFew": "{name} changed, first seen {s} s before it; in {none} of {n} jumps like this it was not seen to change before or with it.",
          "withMany": "{name} changed in the same moment, as in {same} of {n} jumps like this.",
          "withManyMore": "{name} changed in the same moment, as in {same} of {n} jumps like this, and it was seen first at {extra} more.",
-         "beforeSame": "{name} changed {s} s before it; it changed with {same} of {n} jumps like this.",
-         "beforeSameMore": "{name} changed {s} s before it; it changed with {same} of {n} jumps like this, and was seen first at {extra} more.",
-         "beforeMany": "{name} changed {s} s before it; it was seen first at {k} of {n} jumps like this, which may be chance.",
+         "beforeSame": "{name} changed, first seen {s} s before it; it changed with {same} of {n} jumps like this.",
+         "beforeSameMore": "{name} changed, first seen {s} s before it; it changed with {same} of {n} jumps like this, and was seen first at {extra} more.",
+         "beforeMany": "{name} changed, first seen {s} s before it; it was seen first at {k} of {n} jumps like this, which may be chance.",
          "withSteady": "{name} changed in the same moment; both repeat by themselves, so it cannot be told whether that says anything.",
-         "beforeSteady": "{name} changed {s} s before it; both repeat by themselves, so it cannot be told whether that says anything.",
-         "chance": "Nothing that can be told from chance moved before it.", "untold": "Whether anything moved before it cannot be told.",
+         "beforeSteady": "{name} changed, first seen {s} s before it; both repeat by themselves, so it cannot be told whether that says anything.",
+         "chance": "Nothing was seen before it that can be told from chance.", "untold": "Whether anything came before it cannot be told.",
          "nothing": "No other signal moved in this time.",
          "moving": "No other signal set off in this time; some were on their way already, or moved slowly.", "alone": "Nothing else to set beside it."}     # the app's own words (whFirst_* in frontend/src/i18n/investigate.ts)
 
 
 def _beside(y: Dict[str, Any]) -> str:
     """Another change of the same signal: by how much, and where beside the jump."""
-    where = {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")
-    return f"by {_num(y['size'])} {where}"
+    where = {"before": f"first seen {abs(y['rel']):.3g} s before it", "after": f"first seen {abs(y['rel']):.3g} s after it", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")
+    return f"by {_num(y['size'])}, {where}"
 
 
 def _near(name: str, x: Dict[str, Any]) -> str:
@@ -548,23 +561,23 @@ def _near(name: str, x: Dict[str, Any]) -> str:
     # (what it surely did before the jump is an order, and is said)
     early = [a for a in x["also"] if a["group"] == "before"]
     return f"  {x['name']}: {band}; {why}" + (f"; it may be {name} itself, smoothed" if x["why"] == "smoothed" else "") \
-        + (f"; moved also {', '.join(_beside(a) for a in early)}" if early else "")
+        + (f"; moved also {' and '.join(_beside(a) for a in early)}" if early else "")
 
 
-def about_lines(inv: Dict[str, Any]) -> List[str]:
+def about_lines(inv: Dict[str, Any], one: bool = False) -> List[str]:
     name, jump = inv["about"]["name"], inv["jump"]
     out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
     if not jump:
         out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
                     "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
-                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here.",
+                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has one sample here: too little to tell a jump." if one else f"{name} has no samples here.",
                     "shakes": f"There is no jump in {name} here: from about {_t(inv.get('at'))} to {_t(inv.get('until'))} it shakes, up to {_num(inv.get('shakes') or 0)} times more than elsewhere. "
                               "Which sample of a shaking came first says nothing."}[inv["none"]])
         if inv.get("nearest") is not None:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
         return out
     first = inv["short"]
-    out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0), **{x: first[x] for x in ("k", "n", "same", "extra", "none")}))
+    out.append(FIRST["moreSeen" if first["said"] == "more" and first["k"] != first["n"] else first["said"]].format(name=first["name"], s=_num(first["s"] or 0), **{x: first[x] for x in ("k", "n", "same", "extra", "none")}))
     near = sorted((x for g in GROUPS for x in inv[g] if x["lead"]), key=lambda x: x["line"])
     if first["said"] in ("untold", "chance") and any(x["group"] == "cannotTell" for x in near) and all((x["group"] == "cannotTell" or x["itself"]) and x["tier"] != 1 for x in near):
         out += ["", "Moved about the same time; which came first cannot be told:", *(_near(name, x) for x in near), ""]
@@ -582,9 +595,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed", "near") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
         early = "first seen one sample earlier" if x.get("earlier") else "the same course: as it is, turned over or in another scale" if x["itself"] else ""
-        also = ", ".join(_beside(y) for y in x["also"]) if x["why"] != "clock" else ""
+        also = " and ".join(_beside(y) for y in x["also"]) if x["why"] != "clock" else ""
         return "; ".join(filter(None, [early, whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
-    moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
+    moved = [(g, _head(g, inv[g])) for g, _ in GROUP_HEADS if inv[g]]
     for g, head in moved:
         out += ["", f"{head} ({len(inv[g])}):"]
         rows = [[x["name"], _when_moved(x["change"]), f"{x['rel']:+.3g} s" if x["why"] != "clock" else "-", _num(x["change"]["size"]), _counted(x["count"]), note(g, x)] for x in inv[g]]
@@ -594,7 +607,7 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         if inv["others"]["n"] < 2:
             rare = f"And it is not rare: at {100 * inv['others']['byChance']:.0f} % of all times some one of these signals had moved in the {_num(lk['seconds'])} s before." if inv["others"]["byChance"] >= .1 else ""
             # (a first sentence that names an event says already that one jump may be chance)
-            said = "" if first["said"] in ("with", "before") else "This is its only jump like this here, so what moved before it may be chance."
+            said = "" if first["said"] in ("with", "before") else "This is its only jump like this here, so what was seen before it may be chance."
             if said or rare:
                 out.append(" ".join(filter(None, [said, rare])))
         out.append(CAVEAT_ABOUT)
