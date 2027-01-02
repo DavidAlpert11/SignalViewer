@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { shownPanel } from "../components/rail";
 import { useApp, type PanelId } from "../store";
 
 const NARROW = "(max-width: 1199px)";
@@ -10,8 +11,8 @@ export function useWhyFolds(): boolean {
   return why && narrow;
 }
 
-/** A panel's button or key: it opens, and a second press closes it. One that is folded under the picture is not seen: the press brings it, and leaves the picture. */
+/** A panel's button or key: it opens, and a second press closes it (the one that is shown: with no file open the chosen one is not). One that is folded under the picture is not seen: the press brings it, and leaves the picture. */
 export function pressPanel(id: PanelId): void {
   const st = useApp.getState(), folded = !!st.why && !!window.matchMedia?.(NARROW).matches;
-  useApp.setState({ panel: st.panel === id && !folded ? null : id, panelChosen: true, ...(folded ? { why: null } : {}) });
+  useApp.setState({ panel: shownPanel(st) === id && !folded ? null : id, panelChosen: true, ...(folded ? { why: null } : {}) });
 }
