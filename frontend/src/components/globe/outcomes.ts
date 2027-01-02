@@ -7,6 +7,7 @@ import { fmtNum, translate, type Lang } from "../../i18n";
 import { fmtDistance, visualOrder } from "../../mapObjects";
 import { useApp, type MapObject } from "../../store";
 import { heightAt, isCoarse } from "../globe3dParts";
+import type { Ranked } from "./names";
 import type { GlobeView } from "./view";
 
 type Cart = import("cesium").Cartesian3;
@@ -32,20 +33,6 @@ export function tagText(k: number, many: boolean, p: Outcomes["points"][number] 
  *  began ("-120 m up" was said of one 700 m over the ground, 120 m lower than it began). */
 export const endUp = (h: number, ground: number | undefined, step: number | null | undefined, overStart: number, lang: Lang): string =>
   (ground !== undefined && h >= ground ? translate(lang, "endAirOver", { h: `${isCoarse(step) ? "≈ " : ""}${fmtDistance(h - ground, lang)}` }) : translate(lang, "endAir", { h: fmtDistance(overStart, lang) }));
-
-/** Where each tag stands: the first of its places (below its point, above, lower, higher, to the sides) that no earlier tag has. `at`: the
- *  points on the screen (null: behind the camera); -1: none is free, it keeps the first. */
-export function spread(at: ({ x: number; y: number; w: number } | null)[]): { dx: number; dy: number }[] {
-  const taken: { x: number; y: number; w: number }[] = [], H = 17;
-  return at.map((p) => {
-    const first = { dx: 0, dy: 14 };
-    if (!p) return first;
-    const side = p.w / 2 + 12, places = [first, { dx: 0, dy: -16 }, { dx: side, dy: 0 }, { dx: -side, dy: 0 }, { dx: 0, dy: 32 }, { dx: 0, dy: -34 }, { dx: side, dy: 18 }, { dx: -side, dy: 18 }];
-    const free = places.find(({ dx, dy }) => taken.every((b) => Math.abs(b.x - p.x - dx) > (b.w + p.w) / 2 || Math.abs(b.y - p.y - dy) > H)) ?? first;
-    taken.push({ x: p.x + free.dx, y: p.y + free.dy, w: p.w });
-    return free;
-  });
-}
 
 /** Draws them; the returned function sets them to a moment (called with every move of the time). */
 export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, objKey, objLook, tracks, clean }: GlobeView, { refId }: { refId: string | null | undefined }) {
@@ -78,6 +65,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       // by its shape and its words first: a missed one is hollow, its distance said
       g.label.backgroundColor = missed ? cz.Color.fromCssColorString("#0b1118").withAlpha(0.88) : cz.Color.fromCssColorString(g.color).withAlpha(0.95);
       g.label.fillColor = missed ? cz.Color.fromCssColorString("#ffb84d") : cz.Color.WHITE;
+      (g.label as Ranked).svPrio = missed ? 1 : 4;      // (a missed one is a finding: it takes its place first - names.ts)
     }
     for (const e of ends.current) e.mark.show = e.label.show = at === null || at >= e.t - 0.05;
   }, [cz]);
@@ -126,22 +114,10 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     S.tags = tags.current.map((g) => g.label); S.ends = ends.current.map((e) => e.label);      // (their places: names.ts)
     (window as unknown as { __svOutcomes?: unknown }).__svOutcomes = { tags: tags.current, ends: ends.current };   // for tests
     place(last.current);
-    // the tags keep off each other as the camera and the time move; a missed one takes its place first
-    let seen = "";
-    const offSpread = !tags.current.length ? () => {} : w.scene.postRender.addEventListener(() => {
-      const shown = tags.current.filter((g) => g.label.show).sort((a, b) => Number(b.p?.state === "missed") - Number(a.p?.state === "missed"));
-      const at = shown.map((g) => { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, g.label.position); return s ? { x: Math.round(s.x), y: Math.round(s.y), w: g.label.text.length * 7 + 8 } : null; });
-      const key = at.map((p) => (p ? `${p.x},${p.y},${p.w}` : "")).join("|");
-      if (key === seen) return;
-      seen = key;
-      let moved = false;
-      spread(at).forEach(({ dx, dy }, i) => { const l = shown[i].label; if (l.pixelOffset.x !== dx || l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(dx, dy); moved = true; } });
-      if (moved) w.scene.requestRender();
-    });
     updateRef.current();
     w.scene.requestRender();
     return () => { S.tags = []; S.ends = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
-      if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
+      if (!w.isDestroyed()) { w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);
   return place;
