@@ -391,9 +391,9 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
                 if q is not None and len(q[1]) >= 20 and q[1].max() * ENDS <= top:
                     _top, _at, d_, t_ = largest(q, *keep)
                     # (true as a sentence: nothing that is read after it, or before it, is larger - one that comes in from far off over some seconds is no bad end)
-                    ts, ds = said if truth else told[o["name"]]
-                    rest = ds[ts > most[1]] if side == "first" else ds[ts < most[1]]
-                    if len(rest) and float(rest.max()) <= 1.05 * d_:
+                    read = said if truth else told[o["name"]]
+                    left_ = read[1][read[0] > most[1]] if side == "first" else read[1][read[0] < most[1]]
+                    if len(left_) and float(left_.max()) <= 1.05 * d_:
                         then = {"d": d_, "t": t_, "side": side}
                         break
         long = float(t[-1] - t[0])
