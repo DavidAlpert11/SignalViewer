@@ -1,0 +1,1890 @@
+[
+ {
+  "recording": "t3_investigate_1/recording.csv",
+  "signal": "Wind",
+  "at": 79.92500000000001,
+  "view": 8.4,
+  "a": 79.64500000000001,
+  "b": 80.20500000000001
+ },
+ {
+  "recording": "t3_investigate_1/recording.csv",
+  "signal": "Motor3",
+  "at": 21.0625,
+  "view": 8.4,
+  "a": 20.7825,
+  "b": 21.3425
+ },
+ {
+  "recording": "t3_investigate_1/recording.csv",
+  "signal": "Motor1",
+  "at": 80.0875,
+  "view": 8.4,
+  "a": 79.8075,
+  "b": 80.3675
+ },
+ {
+  "recording": "t3_investigate_1/recording.csv",
+  "signal": "Roll",
+  "at": 22.0125,
+  "view": 8.4,
+  "a": 21.732499999999998,
+  "b": 22.2925
+ },
+ {
+  "recording": "t3_investigate_1/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 21.0375,
+  "view": 8.4,
+  "a": 20.7575,
+  "b": 21.317500000000003
+ },
+ {
+  "recording": "t3_investigate_2/recording.csv",
+  "signal": "Motor3",
+  "at": 80.01875,
+  "view": 8.4,
+  "a": 79.73875,
+  "b": 80.29875
+ },
+ {
+  "recording": "t3_investigate_2/recording.csv",
+  "signal": "Wind",
+  "at": 48.51875,
+  "view": 8.4,
+  "a": 48.238749999999996,
+  "b": 48.79875
+ },
+ {
+  "recording": "t3_investigate_2/recording.csv",
+  "signal": "Motor1",
+  "at": 79.08125000000001,
+  "view": 8.4,
+  "a": 78.80125000000001,
+  "b": 79.36125000000001
+ },
+ {
+  "recording": "t3_investigate_2/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 47.425,
+  "view": 8.4,
+  "a": 47.144999999999996,
+  "b": 47.705
+ },
+ {
+  "recording": "t3_investigate_2/recording.csv",
+  "signal": "Roll",
+  "at": 47.6625,
+  "view": 8.4,
+  "a": 47.3825,
+  "b": 47.9425
+ },
+ {
+  "recording": "t3_investigate_3/recording.csv",
+  "signal": "Roll",
+  "at": 28.1,
+  "view": 8.4,
+  "a": 27.82,
+  "b": 28.380000000000003
+ },
+ {
+  "recording": "t3_investigate_3/recording.csv",
+  "signal": "Motor1",
+  "at": 52.3,
+  "view": 8.4,
+  "a": 52.019999999999996,
+  "b": 52.58
+ },
+ {
+  "recording": "t3_investigate_3/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 53.45,
+  "view": 8.4,
+  "a": 53.17,
+  "b": 53.730000000000004
+ },
+ {
+  "recording": "t3_investigate_3/recording.csv",
+  "signal": "Wind",
+  "at": 53.349999999999994,
+  "view": 8.4,
+  "a": 53.06999999999999,
+  "b": 53.629999999999995
+ },
+ {
+  "recording": "t3_investigate_3/recording.csv",
+  "signal": "Motor3",
+  "at": 53.2,
+  "view": 8.4,
+  "a": 52.92,
+  "b": 53.480000000000004
+ },
+ {
+  "recording": "t3_investigate_4/recording.csv",
+  "signal": "Wind",
+  "at": 26.515625,
+  "view": 8.4,
+  "a": 26.235625,
+  "b": 26.795625
+ },
+ {
+  "recording": "t3_investigate_4/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 49.4453125,
+  "view": 8.4,
+  "a": 49.1653125,
+  "b": 49.7253125
+ },
+ {
+  "recording": "t3_investigate_4/recording.csv",
+  "signal": "Motor1",
+  "at": 49.1328125,
+  "view": 8.4,
+  "a": 48.8528125,
+  "b": 49.4128125
+ },
+ {
+  "recording": "t3_investigate_4/recording.csv",
+  "signal": "Motor3",
+  "at": 80.9296875,
+  "view": 8.4,
+  "a": 80.6496875,
+  "b": 81.2096875
+ },
+ {
+  "recording": "t3_investigate_5/recording.csv",
+  "signal": "Motor3",
+  "at": 28.625,
+  "view": 8.4,
+  "a": 28.345,
+  "b": 28.905
+ },
+ {
+  "recording": "t3_investigate_5/recording.csv",
+  "signal": "Roll",
+  "at": 49.3875,
+  "view": 8.4,
+  "a": 49.1075,
+  "b": 49.667500000000004
+ },
+ {
+  "recording": "t3_investigate_5/recording.csv",
+  "signal": "Motor1",
+  "at": 73.75,
+  "view": 8.4,
+  "a": 73.47,
+  "b": 74.03
+ },
+ {
+  "recording": "t3_investigate_5/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 73.6125,
+  "view": 8.4,
+  "a": 73.3325,
+  "b": 73.8925
+ },
+ {
+  "recording": "t3_investigate_5/recording.csv",
+  "signal": "Wind",
+  "at": 48.325,
+  "view": 8.4,
+  "a": 48.045,
+  "b": 48.605000000000004
+ },
+ {
+  "recording": "t3_investigate_6/recording.csv",
+  "signal": "Motor1",
+  "at": 23.890625,
+  "view": 8.4,
+  "a": 23.610625,
+  "b": 24.170625
+ },
+ {
+  "recording": "t3_investigate_6/recording.csv",
+  "signal": "Wind",
+  "at": 77.71875,
+  "view": 8.4,
+  "a": 77.43875,
+  "b": 77.99875
+ },
+ {
+  "recording": "t3_investigate_6/recording.csv",
+  "signal": "Vibe_Z",
+  "at": 51.25,
+  "view": 8.4,
+  "a": 50.97,
+  "b": 51.53
+ },
+ {
+  "recording": "t3_investigate_6/recording.csv",
+  "signal": "Motor3",
+  "at": 77.5625,
+  "view": 8.4,
+  "a": 77.2825,
+  "b": 77.8425
+ },
+ {
+  "recording": "t3_nav_fault_1/recording.csv",
+  "signal": "air.speed [m/s]",
+  "at": 62.88,
+  "view": 3.66,
+  "a": 62.758,
+  "b": 63.002
+ },
+ {
+  "recording": "t3_nav_fault_1/recording.csv",
+  "signal": "true.qw",
+  "at": 49.41,
+  "view": 3.66,
+  "a": 49.288,
+  "b": 49.532
+ },
+ {
+  "recording": "t3_nav_fault_1/recording.csv",
+  "signal": "ctrl.limited",
+  "at": 59.88,
+  "view": 3.66,
+  "a": 59.758,
+  "b": 60.002
+ },
+ {
+  "recording": "t3_nav_fault_1/recording.csv",
+  "signal": "imu.ay [m/s/s]",
+  "at": 63.120000000000005,
+  "view": 3.66,
+  "a": 62.998000000000005,
+  "b": 63.242000000000004
+ },
+ {
+  "recording": "t3_nav_fault_1/recording.csv",
+  "signal": "imu.az [m/s/s]",
+  "at": 63.150000000000006,
+  "view": 3.66,
+  "a": 63.028000000000006,
+  "b": 63.272000000000006
+ },
+ {
+  "recording": "t3_nav_fault_2/recording.csv",
+  "signal": "true.qx",
+  "at": 64.44,
+  "view": 3.8239999999999994,
+  "a": 64.31253333333333,
+  "b": 64.56746666666666
+ },
+ {
+  "recording": "t3_nav_fault_2/recording.csv",
+  "signal": "true.roll [deg]",
+  "at": 64.76,
+  "view": 3.8239999999999994,
+  "a": 64.63253333333334,
+  "b": 64.88746666666667
+ },
+ {
+  "recording": "t3_nav_fault_2/recording.csv",
+  "signal": "nav.pitch [deg]",
+  "at": 64.72,
+  "view": 3.8239999999999994,
+  "a": 64.59253333333334,
+  "b": 64.84746666666666
+ },
+ {
+  "recording": "t3_nav_fault_2/recording.csv",
+  "signal": "true.qy",
+  "at": 64.47999999999999,
+  "view": 3.8239999999999994,
+  "a": 64.35253333333333,
+  "b": 64.60746666666665
+ },
+ {
+  "recording": "t3_nav_fault_2/recording.csv",
+  "signal": "true.qz",
+  "at": 50.239999999999995,
+  "view": 3.8239999999999994,
+  "a": 50.11253333333333,
+  "b": 50.36746666666666
+ },
+ {
+  "recording": "t3_param_change_1/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 17.8,
+  "view": 3.9975,
+  "a": 17.66675,
+  "b": 17.93325
+ },
+ {
+  "recording": "t3_param_change_1/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 17.8,
+  "view": 3.9975,
+  "a": 17.66675,
+  "b": 17.93325
+ },
+ {
+  "recording": "t3_param_change_1/recording.csv",
+  "signal": "shaft.speed [rad/s]",
+  "at": 19.2,
+  "view": 3.9975,
+  "a": 19.06675,
+  "b": 19.33325
+ },
+ {
+  "recording": "t3_param_change_2/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 18.9,
+  "view": 3.99875,
+  "a": 18.76670833333333,
+  "b": 19.033291666666667
+ },
+ {
+  "recording": "t3_param_change_2/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 18.9,
+  "view": 3.99875,
+  "a": 18.76670833333333,
+  "b": 19.033291666666667
+ },
+ {
+  "recording": "t3_param_change_2/recording.csv",
+  "signal": "line.pressure [bar]",
+  "at": 22.09375,
+  "view": 3.99875,
+  "a": 21.96045833333333,
+  "b": 22.22704166666667
+ },
+ {
+  "recording": "t3_param_change_3/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 32.5,
+  "view": 3.99375,
+  "a": 32.366875,
+  "b": 32.633125
+ },
+ {
+  "recording": "t3_param_change_3/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 32.5,
+  "view": 3.99375,
+  "a": 32.366875,
+  "b": 32.633125
+ },
+ {
+  "recording": "t3_param_change_4/recording.csv",
+  "signal": "motor.torque [N*m]",
+  "at": 6.625,
+  "view": 3.996875,
+  "a": 6.491770833333334,
+  "b": 6.758229166666666
+ },
+ {
+  "recording": "t3_param_change_4/recording.csv",
+  "signal": "cmd.current [A]",
+  "at": 6.625,
+  "view": 3.996875,
+  "a": 6.491770833333334,
+  "b": 6.758229166666666
+ },
+ {
+  "recording": "t3_sim_vs_flight_1/recording.csv",
+  "signal": "RATE.P",
+  "at": 27.43,
+  "view": 4.7940000000000005,
+  "a": 27.2702,
+  "b": 27.5898
+ },
+ {
+  "recording": "t3_sim_vs_flight_1/recording.csv",
+  "signal": "RATE.R",
+  "at": 17.11,
+  "view": 4.7940000000000005,
+  "a": 16.9502,
+  "b": 17.2698
+ },
+ {
+  "recording": "t3_sim_vs_flight_1/recording.csv",
+  "signal": "IMU.GyrY",
+  "at": 28.98577142857143,
+  "view": 4.7988,
+  "a": 28.825811428571427,
+  "b": 29.14573142857143
+ },
+ {
+  "recording": "t3_sim_vs_flight_1/recording.csv",
+  "signal": "RATE.RDes",
+  "at": 9.19,
+  "view": 4.7940000000000005,
+  "a": 9.030199999999999,
+  "b": 9.3498
+ },
+ {
+  "recording": "t3_sim_vs_flight_1/recording.csv",
+  "signal": "ATT.Roll",
+  "at": 9.55,
+  "view": 4.7940000000000005,
+  "a": 9.3902,
+  "b": 9.709800000000001
+ },
+ {
+  "recording": "t3_sim_vs_flight_2/recording.csv",
+  "signal": "ATT.Pitch",
+  "at": 8.209999999999999,
+  "view": 4.792,
+  "a": 8.050266666666666,
+  "b": 8.369733333333333
+ },
+ {
+  "recording": "t3_sim_vs_flight_2/recording.csv",
+  "signal": "IMU.GyrY",
+  "at": 8.802,
+  "view": 4.798399999999999,
+  "a": 8.642053333333333,
+  "b": 8.961946666666666
+ },
+ {
+  "recording": "t3_sim_vs_flight_2/recording.csv",
+  "signal": "RATE.R",
+  "at": 38.13,
+  "view": 4.792,
+  "a": 37.97026666666667,
+  "b": 38.28973333333334
+ },
+ {
+  "recording": "t3_sim_vs_flight_2/recording.csv",
+  "signal": "ATT.Roll",
+  "at": 38.010000000000005,
+  "view": 4.792,
+  "a": 37.85026666666667,
+  "b": 38.16973333333334
+ },
+ {
+  "recording": "t3_sim_vs_flight_2/recording.csv",
+  "signal": "ATT.DesPitch",
+  "at": 7.970000000000001,
+  "view": 4.792,
+  "a": 7.810266666666667,
+  "b": 8.129733333333334
+ },
+ {
+  "recording": "t3_sim_vs_flight_3/recording.csv",
+  "signal": "IMU.GyrX",
+  "at": 38.092,
+  "view": 4.798,
+  "a": 37.932066666666664,
+  "b": 38.251933333333334
+ },
+ {
+  "recording": "t3_sim_vs_flight_3/recording.csv",
+  "signal": "IMU.GyrY",
+  "at": 28.35285714285714,
+  "view": 4.798,
+  "a": 28.192923809523805,
+  "b": 28.512790476190474
+ },
+ {
+  "recording": "t3_sim_vs_flight_3/recording.csv",
+  "signal": "ATT.Pitch",
+  "at": 28.06,
+  "view": 4.79,
+  "a": 27.900333333333332,
+  "b": 28.219666666666665
+ },
+ {
+  "recording": "t3_sim_vs_flight_3/recording.csv",
+  "signal": "ATT.DesRoll",
+  "at": 37.51,
+  "view": 4.79,
+  "a": 37.35033333333333,
+  "b": 37.669666666666664
+ },
+ {
+  "recording": "t3_sim_vs_flight_3/recording.csv",
+  "signal": "RATE.R",
+  "at": 37.51,
+  "view": 4.79,
+  "a": 37.35033333333333,
+  "b": 37.669666666666664
+ },
+ {
+  "recording": "t3_can_bus_1/recording.csv",
+  "signal": "Battery.voltage",
+  "at": 12.7,
+  "view": 4.8,
+  "a": 12.54,
+  "b": 12.86
+ },
+ {
+  "recording": "t3_can_bus_1/recording.csv",
+  "signal": "Brake.pressure",
+  "at": 37.72,
+  "view": 4.8,
+  "a": 37.56,
+  "b": 37.879999999999995
+ },
+ {
+  "recording": "t3_can_bus_1/recording.csv",
+  "signal": "WheelSpeeds.fl",
+  "at": 19.9,
+  "view": 4.8,
+  "a": 19.74,
+  "b": 20.06
+ },
+ {
+  "recording": "t3_can_bus_1/recording.csv",
+  "signal": "Motor.torque_cmd",
+  "at": 36.07,
+  "view": 4.8,
+  "a": 35.910000000000004,
+  "b": 36.23
+ },
+ {
+  "recording": "t3_can_bus_1/recording.csv",
+  "signal": "Brake.abs_state",
+  "at": 20.02,
+  "view": 4.8,
+  "a": 19.86,
+  "b": 20.18
+ },
+ {
+  "recording": "t3_can_bus_2/recording.csv",
+  "signal": "Brake.abs_state",
+  "at": 19.52,
+  "view": 4.8,
+  "a": 19.36,
+  "b": 19.68
+ },
+ {
+  "recording": "t3_can_bus_2/recording.csv",
+  "signal": "Motor.torque",
+  "at": 37.76,
+  "view": 4.8,
+  "a": 37.6,
+  "b": 37.919999999999995
+ },
+ {
+  "recording": "t3_can_bus_2/recording.csv",
+  "signal": "WheelSpeeds.fr",
+  "at": 39.57828571428571,
+  "view": 4.8,
+  "a": 39.418285714285716,
+  "b": 39.73828571428571
+ },
+ {
+  "recording": "t3_can_bus_2/recording.csv",
+  "signal": "Battery.voltage",
+  "at": 37.8,
+  "view": 4.8,
+  "a": 37.64,
+  "b": 37.959999999999994
+ },
+ {
+  "recording": "t3_can_bus_2/recording.csv",
+  "signal": "Motor.torque_cmd",
+  "at": 41.72,
+  "view": 4.8,
+  "a": 41.56,
+  "b": 41.879999999999995
+ },
+ {
+  "recording": "t3_can_bus_3/recording.csv",
+  "signal": "Steering.angle",
+  "at": 28.42,
+  "view": 4.8,
+  "a": 28.26,
+  "b": 28.580000000000002
+ },
+ {
+  "recording": "t3_can_bus_3/recording.csv",
+  "signal": "Motor.torque_cmd",
+  "at": 11.83,
+  "view": 4.8,
+  "a": 11.67,
+  "b": 11.99
+ },
+ {
+  "recording": "t3_can_bus_3/recording.csv",
+  "signal": "WheelSpeeds.rr",
+  "at": 37.629999999999995,
+  "view": 4.8,
+  "a": 37.47,
+  "b": 37.78999999999999
+ },
+ {
+  "recording": "t3_can_bus_3/recording.csv",
+  "signal": "Battery.soc",
+  "at": 10.899999999999999,
+  "view": 4.8,
+  "a": 10.739999999999998,
+  "b": 11.059999999999999
+ },
+ {
+  "recording": "t3_can_bus_3/recording.csv",
+  "signal": "Battery.current",
+  "at": 10.0,
+  "view": 4.8,
+  "a": 9.84,
+  "b": 10.16
+ },
+ {
+  "recording": "t3_dyno_1/recording.csv",
+  "signal": "Power_kW",
+  "at": 17.6,
+  "view": 4.36,
+  "a": 17.454666666666668,
+  "b": 17.745333333333335
+ },
+ {
+  "recording": "t3_dyno_1/recording.csv",
+  "signal": "Vibration_g",
+  "at": 36.0,
+  "view": 4.36,
+  "a": 35.85466666666667,
+  "b": 36.14533333333333
+ },
+ {
+  "recording": "t3_dyno_1/recording.csv",
+  "signal": "BSFC_g_kWh",
+  "at": 8.600000000000001,
+  "view": 4.36,
+  "a": 8.454666666666668,
+  "b": 8.745333333333335
+ },
+ {
+  "recording": "t3_dyno_1/recording.csv",
+  "signal": "Throttle_pct",
+  "at": 8.8,
+  "view": 4.36,
+  "a": 8.654666666666667,
+  "b": 8.945333333333334
+ },
+ {
+  "recording": "t3_dyno_1/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 8.600000000000001,
+  "view": 4.36,
+  "a": 8.454666666666668,
+  "b": 8.745333333333335
+ },
+ {
+  "recording": "t3_dyno_2/recording.csv",
+  "signal": "Vibration_g",
+  "at": 36.5,
+  "view": 6.0,
+  "a": 36.3,
+  "b": 36.7
+ },
+ {
+  "recording": "t3_dyno_2/recording.csv",
+  "signal": "RPM",
+  "at": 24.5,
+  "view": 6.0,
+  "a": 24.3,
+  "b": 24.7
+ },
+ {
+  "recording": "t3_dyno_2/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 24.5,
+  "view": 6.0,
+  "a": 24.3,
+  "b": 24.7
+ },
+ {
+  "recording": "t3_dyno_2/recording.csv",
+  "signal": "BSFC_g_kWh",
+  "at": 48.5,
+  "view": 6.0,
+  "a": 48.3,
+  "b": 48.7
+ },
+ {
+  "recording": "t3_dyno_2/recording.csv",
+  "signal": "Power_kW",
+  "at": 12.5,
+  "view": 6.0,
+  "a": 12.3,
+  "b": 12.7
+ },
+ {
+  "recording": "t3_dyno_3/recording.csv",
+  "signal": "BSFC_g_kWh",
+  "at": 32.8,
+  "view": 5.36,
+  "a": 32.62133333333333,
+  "b": 32.97866666666666
+ },
+ {
+  "recording": "t3_dyno_3/recording.csv",
+  "signal": "Coolant_C",
+  "at": 11.2,
+  "view": 5.36,
+  "a": 11.021333333333333,
+  "b": 11.378666666666666
+ },
+ {
+  "recording": "t3_dyno_3/recording.csv",
+  "signal": "Throttle_pct",
+  "at": 22.0,
+  "view": 5.36,
+  "a": 21.82133333333333,
+  "b": 22.17866666666667
+ },
+ {
+  "recording": "t3_dyno_3/recording.csv",
+  "signal": "Torque_Nm",
+  "at": 44.0,
+  "view": 5.36,
+  "a": 43.821333333333335,
+  "b": 44.178666666666665
+ },
+ {
+  "recording": "t3_dyno_3/recording.csv",
+  "signal": "Vibration_g",
+  "at": 32.8,
+  "view": 5.36,
+  "a": 32.62133333333333,
+  "b": 32.97866666666666
+ },
+ {
+  "recording": "t3_servo_1/recording.csv",
+  "signal": "plant.pos",
+  "at": 10.527000000000001,
+  "view": 1.1994,
+  "a": 10.487020000000001,
+  "b": 10.566980000000001
+ },
+ {
+  "recording": "t3_servo_1/recording.csv",
+  "signal": "drive.current",
+  "at": 5.04,
+  "view": 1.1985,
+  "a": 5.00005,
+  "b": 5.07995
+ },
+ {
+  "recording": "t3_servo_1/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 10.185,
+  "view": 1.1985,
+  "a": 10.145050000000001,
+  "b": 10.22495
+ },
+ {
+  "recording": "t3_servo_2/recording.csv",
+  "signal": "drive.current",
+  "at": 4.74,
+  "view": 1.198,
+  "a": 4.700066666666667,
+  "b": 4.779933333333333
+ },
+ {
+  "recording": "t3_servo_2/recording.csv",
+  "signal": "plant.pos",
+  "at": 7.5088,
+  "view": 1.1992,
+  "a": 7.468826666666667,
+  "b": 7.548773333333333
+ },
+ {
+  "recording": "t3_servo_2/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 7.1,
+  "view": 1.198,
+  "a": 7.060066666666667,
+  "b": 7.139933333333333
+ },
+ {
+  "recording": "t3_servo_3/recording.csv",
+  "signal": "cmd.pos_cmd",
+  "at": 4.2675,
+  "view": 1.1985,
+  "a": 4.22755,
+  "b": 4.30745
+ },
+ {
+  "recording": "t3_servo_3/recording.csv",
+  "signal": "plant.pos",
+  "at": 4.710771428571428,
+  "view": 1.1994,
+  "a": 4.6707914285714285,
+  "b": 4.750751428571428
+ },
+ {
+  "recording": "t3_servo_3/recording.csv",
+  "signal": "drive.current",
+  "at": 4.8825,
+  "view": 1.1985,
+  "a": 4.84255,
+  "b": 4.92245
+ },
+ {
+  "recording": "t3_homework_1/recording.csv",
+  "signal": "sim.y",
+  "at": 2.4459999999999997,
+  "view": 0.5,
+  "a": 2.429333333333333,
+  "b": 2.4626666666666663
+ },
+ {
+  "recording": "t3_homework_1/recording.csv",
+  "signal": "meas.y",
+  "at": 2.4850000000000003,
+  "view": 0.5,
+  "a": 2.4683333333333337,
+  "b": 2.501666666666667
+ },
+ {
+  "recording": "t3_homework_1/recording.csv",
+  "signal": "meas.u",
+  "at": 2.18,
+  "view": 0.5,
+  "a": 2.1633333333333336,
+  "b": 2.1966666666666668
+ },
+ {
+  "recording": "t3_homework_1/recording.csv",
+  "signal": "sim.u",
+  "at": 2.18,
+  "view": 0.5,
+  "a": 2.1633333333333336,
+  "b": 2.1966666666666668
+ },
+ {
+  "recording": "t3_press_1/recording.csv",
+  "signal": "ram.vel [mm/s]",
+  "at": 11.91,
+  "view": 2.7495000000000003,
+  "a": 11.81835,
+  "b": 12.00165
+ },
+ {
+  "recording": "t3_press_1/recording.csv",
+  "signal": "ctrl.valve_cmd",
+  "at": 13.335,
+  "view": 2.748,
+  "a": 13.243400000000001,
+  "b": 13.4266
+ },
+ {
+  "recording": "t3_press_1/recording.csv",
+  "signal": "valve.spool",
+  "at": 10.308,
+  "view": 2.7498,
+  "a": 10.21634,
+  "b": 10.399659999999999
+ },
+ {
+  "recording": "t3_press_1/recording.csv",
+  "signal": "valve.p_b [bar]",
+  "at": 3.084,
+  "view": 2.7498,
+  "a": 2.99234,
+  "b": 3.17566
+ },
+ {
+  "recording": "t3_press_1/recording.csv",
+  "signal": "ram.force [kN]",
+  "at": 3.09,
+  "view": 2.7495000000000003,
+  "a": 2.99835,
+  "b": 3.18165
+ },
+ {
+  "recording": "t3_press_2/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 17.34,
+  "view": 3.3,
+  "a": 17.23,
+  "b": 17.45
+ },
+ {
+  "recording": "t3_press_2/recording.csv",
+  "signal": "pump.current [A]",
+  "at": 17.4,
+  "view": 3.3,
+  "a": 17.29,
+  "b": 17.509999999999998
+ },
+ {
+  "recording": "t3_press_2/recording.csv",
+  "signal": "valve.p_b [bar]",
+  "at": 17.394,
+  "view": 3.3,
+  "a": 17.284,
+  "b": 17.503999999999998
+ },
+ {
+  "recording": "t3_press_2/recording.csv",
+  "signal": "valve.spool",
+  "at": 17.328,
+  "view": 3.3,
+  "a": 17.218,
+  "b": 17.438
+ },
+ {
+  "recording": "t3_press_2/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 18.639000000000003,
+  "view": 3.3,
+  "a": 18.529000000000003,
+  "b": 18.749000000000002
+ },
+ {
+  "recording": "t3_press_3/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 2.52,
+  "view": 3.3,
+  "a": 2.41,
+  "b": 2.63
+ },
+ {
+  "recording": "t3_press_3/recording.csv",
+  "signal": "valve.spool",
+  "at": 2.512,
+  "view": 3.3,
+  "a": 2.402,
+  "b": 2.622
+ },
+ {
+  "recording": "t3_press_3/recording.csv",
+  "signal": "ram.pos [mm]",
+  "at": 2.69,
+  "view": 3.3,
+  "a": 2.58,
+  "b": 2.8
+ },
+ {
+  "recording": "t3_press_3/recording.csv",
+  "signal": "ram.force [kN]",
+  "at": 24.740000000000002,
+  "view": 3.3,
+  "a": 24.630000000000003,
+  "b": 24.85
+ },
+ {
+  "recording": "t3_press_3/recording.csv",
+  "signal": "ctrl.valve_cmd",
+  "at": 2.52,
+  "view": 3.3,
+  "a": 2.41,
+  "b": 2.63
+ },
+ {
+  "recording": "t3_press_4/recording.csv",
+  "signal": "valve.p_supply [bar]",
+  "at": 2.394,
+  "view": 3.3,
+  "a": 2.2840000000000003,
+  "b": 2.504
+ },
+ {
+  "recording": "t3_press_4/recording.csv",
+  "signal": "ctrl.pos_cmd [mm]",
+  "at": 2.34,
+  "view": 3.3,
+  "a": 2.23,
+  "b": 2.4499999999999997
+ },
+ {
+  "recording": "t3_press_4/recording.csv",
+  "signal": "valve.spool",
+  "at": 3.5940000000000003,
+  "view": 3.3,
+  "a": 3.4840000000000004,
+  "b": 3.704
+ },
+ {
+  "recording": "t3_press_4/recording.csv",
+  "signal": "valve.p_b [bar]",
+  "at": 2.406,
+  "view": 3.3,
+  "a": 2.2960000000000003,
+  "b": 2.516
+ },
+ {
+  "recording": "t3_press_4/recording.csv",
+  "signal": "valve.p_a [bar]",
+  "at": 2.409,
+  "view": 3.3,
+  "a": 2.299,
+  "b": 2.5189999999999997
+ },
+ {
+  "recording": "t3_battery_1/recording.csv",
+  "signal": "load.demand [A]",
+  "at": 23.82,
+  "view": 5.298,
+  "a": 23.6434,
+  "b": 23.9966
+ },
+ {
+  "recording": "t3_battery_1/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 15.75,
+  "view": 5.25,
+  "a": 15.575,
+  "b": 15.925
+ },
+ {
+  "recording": "t3_battery_1/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 27.75,
+  "view": 5.279999999999999,
+  "a": 27.574,
+  "b": 27.926
+ },
+ {
+  "recording": "t3_battery_1/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 15.375,
+  "view": 5.25,
+  "a": 15.2,
+  "b": 15.55
+ },
+ {
+  "recording": "t3_battery_1/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 26.625,
+  "view": 5.25,
+  "a": 26.45,
+  "b": 26.8
+ },
+ {
+  "recording": "t3_battery_2/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 33.0,
+  "view": 7.0,
+  "a": 32.766666666666666,
+  "b": 33.233333333333334
+ },
+ {
+  "recording": "t3_battery_2/recording.csv",
+  "signal": "pack.power [kW]",
+  "at": 25.8,
+  "view": 7.0,
+  "a": 25.566666666666666,
+  "b": 26.033333333333335
+ },
+ {
+  "recording": "t3_battery_2/recording.csv",
+  "signal": "pack.current [A]",
+  "at": 25.8,
+  "view": 7.0,
+  "a": 25.566666666666666,
+  "b": 26.033333333333335
+ },
+ {
+  "recording": "t3_battery_2/recording.csv",
+  "signal": "load.demand [A]",
+  "at": 25.76,
+  "view": 7.0,
+  "a": 25.526666666666667,
+  "b": 25.993333333333336
+ },
+ {
+  "recording": "t3_battery_2/recording.csv",
+  "signal": "env.ambient [degC]",
+  "at": 60.0,
+  "view": 6.8,
+  "a": 59.77333333333333,
+  "b": 60.22666666666667
+ },
+ {
+  "recording": "t3_battery_3/recording.csv",
+  "signal": "load.demand [A]",
+  "at": 9.42,
+  "view": 5.298,
+  "a": 9.2434,
+  "b": 9.5966
+ },
+ {
+  "recording": "t3_battery_3/recording.csv",
+  "signal": "bms.limit [A]",
+  "at": 17.25,
+  "view": 5.279999999999999,
+  "a": 17.074,
+  "b": 17.426
+ },
+ {
+  "recording": "t3_battery_3/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 10.125,
+  "view": 5.25,
+  "a": 9.95,
+  "b": 10.3
+ },
+ {
+  "recording": "t3_battery_3/recording.csv",
+  "signal": "pack.power [kW]",
+  "at": 9.48,
+  "view": 5.298,
+  "a": 9.3034,
+  "b": 9.656600000000001
+ },
+ {
+  "recording": "t3_battery_3/recording.csv",
+  "signal": "heat.cell [degC]",
+  "at": 14.625,
+  "view": 5.25,
+  "a": 14.45,
+  "b": 14.8
+ },
+ {
+  "recording": "t3_battery_4/recording.csv",
+  "signal": "pack.current [A]",
+  "at": 8.96,
+  "view": 5.696,
+  "a": 8.770133333333334,
+  "b": 9.149866666666668
+ },
+ {
+  "recording": "t3_battery_4/recording.csv",
+  "signal": "pump.rpm [rpm]",
+  "at": 22.0,
+  "view": 5.7,
+  "a": 21.81,
+  "b": 22.19
+ },
+ {
+  "recording": "t3_battery_4/recording.csv",
+  "signal": "heat.heat [W]",
+  "at": 9.0,
+  "view": 5.7,
+  "a": 8.81,
+  "b": 9.19
+ },
+ {
+  "recording": "t3_battery_4/recording.csv",
+  "signal": "pump.duty [%]",
+  "at": 22.0,
+  "view": 5.7,
+  "a": 21.81,
+  "b": 22.19
+ },
+ {
+  "recording": "t3_battery_4/recording.csv",
+  "signal": "pump.flow [l/min]",
+  "at": 22.0,
+  "view": 5.7,
+  "a": 21.81,
+  "b": 22.19
+ },
+ {
+  "recording": "t3_lift_1/recording.csv",
+  "signal": "drive.motor_current [A]",
+  "at": 36.088,
+  "view": 6.1,
+  "a": 35.88466666666667,
+  "b": 36.291333333333334
+ },
+ {
+  "recording": "t3_lift_1/recording.csv",
+  "signal": "brake.coil_current [A]",
+  "at": 4.4559999999999995,
+  "view": 6.1,
+  "a": 4.252666666666666,
+  "b": 4.659333333333333
+ },
+ {
+  "recording": "t3_lift_1/recording.csv",
+  "signal": "plc.drive_on",
+  "at": 4.36,
+  "view": 6.1,
+  "a": 4.156666666666667,
+  "b": 4.5633333333333335
+ },
+ {
+  "recording": "t3_lift_1/recording.csv",
+  "signal": "plc.brake_cmd",
+  "at": 4.36,
+  "view": 6.1,
+  "a": 4.156666666666667,
+  "b": 4.5633333333333335
+ },
+ {
+  "recording": "t3_lift_1/recording.csv",
+  "signal": "drive.speed [m/s]",
+  "at": 7.464,
+  "view": 6.1,
+  "a": 7.260666666666667,
+  "b": 7.667333333333334
+ },
+ {
+  "recording": "t3_lift_2/recording.csv",
+  "signal": "car.accel [m/s2]",
+  "at": 55.985,
+  "view": 6.7,
+  "a": 55.76166666666666,
+  "b": 56.208333333333336
+ },
+ {
+  "recording": "t3_lift_2/recording.csv",
+  "signal": "car.position [m]",
+  "at": 44.56471428571429,
+  "view": 6.7,
+  "a": 44.34138095238095,
+  "b": 44.788047619047624
+ },
+ {
+  "recording": "t3_lift_2/recording.csv",
+  "signal": "brake.coil_current [A]",
+  "at": 5.724,
+  "view": 6.7,
+  "a": 5.500666666666667,
+  "b": 5.947333333333334
+ },
+ {
+  "recording": "t3_lift_2/recording.csv",
+  "signal": "brake.open_contact",
+  "at": 5.728,
+  "view": 6.7,
+  "a": 5.504666666666666,
+  "b": 5.951333333333333
+ },
+ {
+  "recording": "t3_lift_2/recording.csv",
+  "signal": "door.position_door [%]",
+  "at": 14.4,
+  "view": 6.7,
+  "a": 14.176666666666668,
+  "b": 14.623333333333333
+ },
+ {
+  "recording": "t3_lift_3/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 3.1799999999999997,
+  "view": 4.9,
+  "a": 3.016666666666666,
+  "b": 3.3433333333333333
+ },
+ {
+  "recording": "t3_lift_3/recording.csv",
+  "signal": "door.current_door [A]",
+  "at": 39.7,
+  "view": 4.9,
+  "a": 39.53666666666667,
+  "b": 39.86333333333334
+ },
+ {
+  "recording": "t3_lift_3/recording.csv",
+  "signal": "brake.coil_current [A]",
+  "at": 12.04,
+  "view": 4.8991999999999996,
+  "a": 11.876693333333332,
+  "b": 12.203306666666666
+ },
+ {
+  "recording": "t3_lift_3/recording.csv",
+  "signal": "car.accel [m/s2]",
+  "at": 21.72,
+  "view": 4.9,
+  "a": 21.556666666666665,
+  "b": 21.883333333333333
+ },
+ {
+  "recording": "t3_lift_3/recording.csv",
+  "signal": "door.position_door [%]",
+  "at": 38.7,
+  "view": 4.9,
+  "a": 38.53666666666667,
+  "b": 38.86333333333334
+ },
+ {
+  "recording": "t3_lift_4/recording.csv",
+  "signal": "plc.speed_ref [m/s]",
+  "at": 6.97,
+  "view": 6.1,
+  "a": 6.766666666666667,
+  "b": 7.173333333333333
+ },
+ {
+  "recording": "t3_lift_4/recording.csv",
+  "signal": "drive.motor_current [A]",
+  "at": 42.552,
+  "view": 6.1,
+  "a": 42.34866666666667,
+  "b": 42.75533333333333
+ },
+ {
+  "recording": "t3_lift_4/recording.csv",
+  "signal": "door.current_door [A]",
+  "at": 19.95,
+  "view": 6.1,
+  "a": 19.746666666666666,
+  "b": 20.153333333333332
+ },
+ {
+  "recording": "t3_lift_4/recording.csv",
+  "signal": "drive.speed [m/s]",
+  "at": 8.784,
+  "view": 6.1,
+  "a": 8.580666666666668,
+  "b": 8.987333333333334
+ },
+ {
+  "recording": "t3_lift_4/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 40.15371428571429,
+  "view": 6.1,
+  "a": 39.950380952380954,
+  "b": 40.35704761904762
+ },
+ {
+  "recording": "t3_lift_5/recording.csv",
+  "signal": "thermal.motor_temp [degC]",
+  "at": 32.0,
+  "view": 6.6,
+  "a": 31.78,
+  "b": 32.22
+ },
+ {
+  "recording": "t3_lift_5/recording.csv",
+  "signal": "drive.motor_current [A]",
+  "at": 31.778,
+  "view": 6.7,
+  "a": 31.554666666666666,
+  "b": 32.001333333333335
+ },
+ {
+  "recording": "t3_lift_5/recording.csv",
+  "signal": "plc.brake_cmd",
+  "at": 5.74,
+  "view": 6.7,
+  "a": 5.516666666666667,
+  "b": 5.963333333333334
+ },
+ {
+  "recording": "t3_lift_5/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 56.23842857142857,
+  "view": 6.7,
+  "a": 56.015095238095235,
+  "b": 56.46176190476191
+ },
+ {
+  "recording": "t3_lift_5/recording.csv",
+  "signal": "door.current_door [A]",
+  "at": 23.25,
+  "view": 6.7,
+  "a": 23.026666666666667,
+  "b": 23.473333333333333
+ },
+ {
+  "recording": "t3_lift_6/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 2.833285714285714,
+  "view": 6.0,
+  "a": 2.633285714285714,
+  "b": 3.0332857142857144
+ },
+ {
+  "recording": "t3_lift_6/recording.csv",
+  "signal": "door.position_door [%]",
+  "at": 40.425,
+  "view": 6.0,
+  "a": 40.224999999999994,
+  "b": 40.625
+ },
+ {
+  "recording": "t3_lift_6/recording.csv",
+  "signal": "plc.drive_on",
+  "at": 4.9,
+  "view": 6.0,
+  "a": 4.7,
+  "b": 5.1000000000000005
+ },
+ {
+  "recording": "t3_lift_6/recording.csv",
+  "signal": "brake.open_contact",
+  "at": 5.008,
+  "view": 6.0,
+  "a": 4.808,
+  "b": 5.208
+ },
+ {
+  "recording": "t3_lift_6/recording.csv",
+  "signal": "car.position [m]",
+  "at": 45.315,
+  "view": 6.0,
+  "a": 45.114999999999995,
+  "b": 45.515
+ },
+ {
+  "recording": "t3_lift_7/recording.csv",
+  "signal": "car.accel [m/s2]",
+  "at": 45.06,
+  "view": 6.1,
+  "a": 44.85666666666667,
+  "b": 45.263333333333335
+ },
+ {
+  "recording": "t3_lift_7/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 52.29,
+  "view": 6.1,
+  "a": 52.086666666666666,
+  "b": 52.49333333333333
+ },
+ {
+  "recording": "t3_lift_7/recording.csv",
+  "signal": "panel.floor_asked",
+  "at": 2.2,
+  "view": 6.1,
+  "a": 1.9966666666666668,
+  "b": 2.4033333333333333
+ },
+ {
+  "recording": "t3_lift_7/recording.csv",
+  "signal": "door.current_door [A]",
+  "at": 25.2,
+  "view": 6.1,
+  "a": 24.996666666666666,
+  "b": 25.403333333333332
+ },
+ {
+  "recording": "t3_lift_7/recording.csv",
+  "signal": "drive.motor_current [A]",
+  "at": 45.048,
+  "view": 6.1,
+  "a": 44.84466666666667,
+  "b": 45.251333333333335
+ },
+ {
+  "recording": "t3_lift_8/recording.csv",
+  "signal": "brake.open_contact",
+  "at": 5.672,
+  "view": 6.7,
+  "a": 5.448666666666666,
+  "b": 5.895333333333333
+ },
+ {
+  "recording": "t3_lift_8/recording.csv",
+  "signal": "car.load [kg]",
+  "at": 38.90842857142857,
+  "view": 6.7,
+  "a": 38.685095238095236,
+  "b": 39.13176190476191
+ },
+ {
+  "recording": "t3_lift_8/recording.csv",
+  "signal": "drive.motor_current [A]",
+  "at": 49.096000000000004,
+  "view": 6.7,
+  "a": 48.87266666666667,
+  "b": 49.31933333333334
+ },
+ {
+  "recording": "t3_lift_8/recording.csv",
+  "signal": "brake.coil_current [A]",
+  "at": 48.844,
+  "view": 6.7,
+  "a": 48.620666666666665,
+  "b": 49.06733333333334
+ },
+ {
+  "recording": "t3_lift_8/recording.csv",
+  "signal": "plc.drive_on",
+  "at": 5.58,
+  "view": 6.7,
+  "a": 5.3566666666666665,
+  "b": 5.803333333333334
+ },
+ {
+  "recording": "t3_lift_9/recording.csv",
+  "signal": "plc.brake_cmd",
+  "at": 5.28,
+  "view": 7.2,
+  "a": 5.04,
+  "b": 5.5200000000000005
+ },
+ {
+  "recording": "t3_lift_9/recording.csv",
+  "signal": "panel.floor_asked",
+  "at": 3.0,
+  "view": 7.2,
+  "a": 2.76,
+  "b": 3.24
+ },
+ {
+  "recording": "t3_lift_9/recording.csv",
+  "signal": "door.current_door [A]",
+  "at": 38.1,
+  "view": 7.2,
+  "a": 37.86,
+  "b": 38.34
+ },
+ {
+  "recording": "t3_lift_9/recording.csv",
+  "signal": "drive.speed [m/s]",
+  "at": 13.596,
+  "view": 7.2,
+  "a": 13.356,
+  "b": 13.836
+ },
+ {
+  "recording": "t3_lift_9/recording.csv",
+  "signal": "car.position [m]",
+  "at": 9.82,
+  "view": 7.2,
+  "a": 9.58,
+  "b": 10.06
+ },
+ {
+  "recording": "t3_water_1/recording.csv",
+  "signal": "valve.position [%]",
+  "at": 15.524999999999999,
+  "view": 13.5,
+  "a": 15.075,
+  "b": 15.974999999999998
+ },
+ {
+  "recording": "t3_water_1/recording.csv",
+  "signal": "pump.pressure [bar]",
+  "at": 84.655,
+  "view": 13.5,
+  "a": 84.205,
+  "b": 85.105
+ },
+ {
+  "recording": "t3_water_1/recording.csv",
+  "signal": "ctl.valve_cmd [%]",
+  "at": 13.0,
+  "view": 13.5,
+  "a": 12.55,
+  "b": 13.45
+ },
+ {
+  "recording": "t3_water_1/recording.csv",
+  "signal": "ops.ph_set",
+  "at": 52.25,
+  "view": 13.5,
+  "a": 51.8,
+  "b": 52.7
+ },
+ {
+  "recording": "t3_water_1/recording.csv",
+  "signal": "pump.current [A]",
+  "at": 15.74,
+  "view": 13.5,
+  "a": 15.290000000000001,
+  "b": 16.19
+ },
+ {
+  "recording": "t3_water_2/recording.csv",
+  "signal": "ops.temp_set [degC]",
+  "at": 47.5,
+  "view": 16.0,
+  "a": 46.96666666666667,
+  "b": 48.03333333333333
+ },
+ {
+  "recording": "t3_water_2/recording.csv",
+  "signal": "valve.position [%]",
+  "at": 26.625,
+  "view": 16.0,
+  "a": 26.091666666666665,
+  "b": 27.158333333333335
+ },
+ {
+  "recording": "t3_water_2/recording.csv",
+  "signal": "ctl.heat_cmd [%]",
+  "at": 48.0,
+  "view": 16.0,
+  "a": 47.46666666666667,
+  "b": 48.53333333333333
+ },
+ {
+  "recording": "t3_water_2/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 16.4,
+  "view": 16.0,
+  "a": 15.866666666666665,
+  "b": 16.933333333333334
+ },
+ {
+  "recording": "t3_water_2/recording.csv",
+  "signal": "ops.demand [%]",
+  "at": 16.5,
+  "view": 16.0,
+  "a": 15.966666666666667,
+  "b": 17.033333333333335
+ },
+ {
+  "recording": "t3_water_3/recording.csv",
+  "signal": "valve.position [%]",
+  "at": 88.56714285714285,
+  "view": 12.5,
+  "a": 88.15047619047618,
+  "b": 88.98380952380953
+ },
+ {
+  "recording": "t3_water_3/recording.csv",
+  "signal": "ops.demand [%]",
+  "at": 16.0,
+  "view": 12.5,
+  "a": 15.583333333333334,
+  "b": 16.416666666666668
+ },
+ {
+  "recording": "t3_water_3/recording.csv",
+  "signal": "ops.ph_set",
+  "at": 49.0,
+  "view": 12.5,
+  "a": 48.583333333333336,
+  "b": 49.416666666666664
+ },
+ {
+  "recording": "t3_water_3/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 15.2,
+  "view": 12.48,
+  "a": 14.783999999999999,
+  "b": 15.616
+ },
+ {
+  "recording": "t3_water_3/recording.csv",
+  "signal": "thermal.temp [degC]",
+  "at": 24.0,
+  "view": 12.4,
+  "a": 23.586666666666666,
+  "b": 24.413333333333334
+ },
+ {
+  "recording": "t3_water_4/recording.csv",
+  "signal": "valve.flow_in [l/s]",
+  "at": 15.375,
+  "view": 13.5,
+  "a": 14.925,
+  "b": 15.825
+ },
+ {
+  "recording": "t3_water_4/recording.csv",
+  "signal": "pump.current [A]",
+  "at": 15.325,
+  "view": 13.5,
+  "a": 14.875,
+  "b": 15.774999999999999
+ },
+ {
+  "recording": "t3_water_4/recording.csv",
+  "signal": "pump.pressure [bar]",
+  "at": 66.015,
+  "view": 13.5,
+  "a": 65.565,
+  "b": 66.465
+ },
+ {
+  "recording": "t3_water_4/recording.csv",
+  "signal": "ctl.dose_cmd [%]",
+  "at": 102.0,
+  "view": 13.5,
+  "a": 101.55,
+  "b": 102.45
+ },
+ {
+  "recording": "t3_water_4/recording.csv",
+  "signal": "quality.dose_flow [ml/s]",
+  "at": 108.0,
+  "view": 13.5,
+  "a": 107.55,
+  "b": 108.45
+ },
+ {
+  "recording": "t3_water_5/recording.csv",
+  "signal": "pump.pressure [bar]",
+  "at": 121.84,
+  "view": 16.0,
+  "a": 121.30666666666667,
+  "b": 122.37333333333333
+ },
+ {
+  "recording": "t3_water_5/recording.csv",
+  "signal": "ops.demand [%]",
+  "at": 15.5,
+  "view": 16.0,
+  "a": 14.966666666666667,
+  "b": 16.033333333333335
+ },
+ {
+  "recording": "t3_water_5/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 15.4,
+  "view": 16.0,
+  "a": 14.866666666666667,
+  "b": 15.933333333333334
+ },
+ {
+  "recording": "t3_water_5/recording.csv",
+  "signal": "ops.temp_set [degC]",
+  "at": 50.0,
+  "view": 16.0,
+  "a": 49.46666666666667,
+  "b": 50.53333333333333
+ },
+ {
+  "recording": "t3_water_5/recording.csv",
+  "signal": "ctl.valve_cmd [%]",
+  "at": 119.0,
+  "view": 16.0,
+  "a": 118.46666666666667,
+  "b": 119.53333333333333
+ },
+ {
+  "recording": "t3_water_6/recording.csv",
+  "signal": "ctl.dose_cmd [%]",
+  "at": 16.0,
+  "view": 12.5,
+  "a": 15.583333333333334,
+  "b": 16.416666666666668
+ },
+ {
+  "recording": "t3_water_6/recording.csv",
+  "signal": "thermal.temp [degC]",
+  "at": 114.0,
+  "view": 12.4,
+  "a": 113.58666666666667,
+  "b": 114.41333333333333
+ },
+ {
+  "recording": "t3_water_6/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 86.69999999999999,
+  "view": 12.5,
+  "a": 86.28333333333332,
+  "b": 87.11666666666666
+ },
+ {
+  "recording": "t3_water_6/recording.csv",
+  "signal": "ctl.heat_cmd [%]",
+  "at": 96.0,
+  "view": 12.5,
+  "a": 95.58333333333333,
+  "b": 96.41666666666667
+ },
+ {
+  "recording": "t3_water_6/recording.csv",
+  "signal": "ops.demand [%]",
+  "at": 87.0,
+  "view": 12.5,
+  "a": 86.58333333333333,
+  "b": 87.41666666666667
+ },
+ {
+  "recording": "t3_water_7/recording.csv",
+  "signal": "ops.temp_set [degC]",
+  "at": 48.0,
+  "view": 13.5,
+  "a": 47.55,
+  "b": 48.45
+ },
+ {
+  "recording": "t3_water_7/recording.csv",
+  "signal": "valve.flow_in [l/s]",
+  "at": 16.38285714285714,
+  "view": 13.5,
+  "a": 15.932857142857141,
+  "b": 16.83285714285714
+ },
+ {
+  "recording": "t3_water_7/recording.csv",
+  "signal": "ctl.heat_cmd [%]",
+  "at": 48.0,
+  "view": 13.48,
+  "a": 47.550666666666665,
+  "b": 48.449333333333335
+ },
+ {
+  "recording": "t3_water_7/recording.csv",
+  "signal": "ctl.valve_cmd [%]",
+  "at": 14.0,
+  "view": 13.48,
+  "a": 13.550666666666666,
+  "b": 14.449333333333334
+ },
+ {
+  "recording": "t3_water_7/recording.csv",
+  "signal": "valve.position [%]",
+  "at": 16.134285714285713,
+  "view": 13.5,
+  "a": 15.684285714285714,
+  "b": 16.584285714285713
+ },
+ {
+  "recording": "t3_water_8/recording.csv",
+  "signal": "thermal.heater_power [kW]",
+  "at": 64.0,
+  "view": 16.0,
+  "a": 63.46666666666667,
+  "b": 64.53333333333333
+ },
+ {
+  "recording": "t3_water_8/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 15.8,
+  "view": 16.0,
+  "a": 15.266666666666667,
+  "b": 16.333333333333336
+ },
+ {
+  "recording": "t3_water_8/recording.csv",
+  "signal": "ops.level_set [m]",
+  "at": 83.5,
+  "view": 16.0,
+  "a": 82.96666666666667,
+  "b": 84.03333333333333
+ },
+ {
+  "recording": "t3_water_8/recording.csv",
+  "signal": "pump.vibration [g]",
+  "at": 122.1,
+  "view": 16.0,
+  "a": 121.56666666666666,
+  "b": 122.63333333333333
+ },
+ {
+  "recording": "t3_water_8/recording.csv",
+  "signal": "valve.flow_in [l/s]",
+  "at": 86.65,
+  "view": 16.0,
+  "a": 86.11666666666667,
+  "b": 87.18333333333334
+ },
+ {
+  "recording": "t3_water_9/recording.csv",
+  "signal": "tank.flow_out [l/s]",
+  "at": 51.8,
+  "view": 16.0,
+  "a": 51.266666666666666,
+  "b": 52.33333333333333
+ },
+ {
+  "recording": "t3_water_9/recording.csv",
+  "signal": "ops.demand [%]",
+  "at": 52.0,
+  "view": 16.0,
+  "a": 51.46666666666667,
+  "b": 52.53333333333333
+ },
+ {
+  "recording": "t3_water_9/recording.csv",
+  "signal": "ctl.dose_cmd [%]",
+  "at": 88.0,
+  "view": 16.0,
+  "a": 87.46666666666667,
+  "b": 88.53333333333333
+ },
+ {
+  "recording": "t3_water_9/recording.csv",
+  "signal": "ops.ph_set",
+  "at": 86.0,
+  "view": 16.0,
+  "a": 85.46666666666667,
+  "b": 86.53333333333333
+ },
+ {
+  "recording": "t3_water_9/recording.csv",
+  "signal": "valve.position [%]",
+  "at": 59.099999999999994,
+  "view": 16.0,
+  "a": 58.56666666666666,
+  "b": 59.633333333333326
+ }
+]
