@@ -82,7 +82,7 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
     if first:
         return "chance"
     # (of one whose larger move may be in the jump's moment, a smaller one was surely before it: then something was)
-    if answer["cannotTell"] and not any(a["group"] == "before" for x in answer["cannotTell"] for a in x["also"]):
+    if answer["cannotTell"] and not any(a["group"] == "before" for x in answer["cannotTell"] if x["why"] != "clock" for a in x["also"]):
         return "untold"
     if any(answer[g] for g in GROUPS):
         return "chance"

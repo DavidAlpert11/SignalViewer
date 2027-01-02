@@ -170,7 +170,7 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_the_command_among_th
     assert plain(p.locator(".wh-first").inner_text()) == "Whether anything moved before it cannot be told."
     assert plain(p.locator(".wh-top h4").inner_text()).lower() == "moved about the same time; which came first cannot be told"
     top = p.locator(".wh-top > ul > .wh-row")
-    assert top.count() == 3 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
+    assert top.count() == 3 and p.locator(".wh-top .wh-note").count() == 0 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
     said = [plain(x) for x in p.locator(".wh-top .wh-rel").all_inner_texts()]
     assert all(re.fullmatch(r"between \S+ s before and \S+ s after|within \S+ s of it", x) for x in said), said
     # the fold holds the others, and counts them

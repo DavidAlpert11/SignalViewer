@@ -125,10 +125,11 @@ export function topLines(r: JumpHere): TopLine[] {
 /** The lines are the nearest of what cannot be ordered: nothing was surely before the jump or with it. */
 export const nearOnly = (r: JumpHere): boolean => { const top = topLines(r); return top.length > 0 && top.some(({ head }) => head.group === "cannotTell") && top.every(({ head }) => (head.group === "cannotTell" || head.itself) && head.tier !== 1); };
 
-/** Why none of these could be ordered, where it is the jump's own time that is not known: once for all of them; the others say it on their own line. */
+/** Why none of these could be ordered, where it is the jump's own time that is not known: once for all of them, and not where its headline has said it
+ *  (`jumpNotes`: known only roughly); the others say it on their own line. */
 export function nearWhy(t: T, lang: Lang, r: JumpHere): { notes: string[]; on: (x: JumpCandidate) => string } {
   const jumps = (x: JumpCandidate) => x.why !== "smoothed" && !ownBand(r, x);
-  return { notes: [...new Set(topLines(r).map((l) => l.head).filter(jumps).map((x) => whySaid(t, lang, r, x)))], on: (x) => (jumps(x) ? "" : whySaid(t, lang, r, x)) };
+  return { notes: !r.jump || roughly(r.jump) ? [] : [...new Set(topLines(r).map((l) => l.head).filter(jumps).map((x) => whySaid(t, lang, r, x)))], on: (x) => (jumps(x) ? "" : whySaid(t, lang, r, x)) };
 }
 
 /** What the lines are, by what the first sentence says. */

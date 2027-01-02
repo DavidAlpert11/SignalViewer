@@ -93,10 +93,12 @@ describe("why did this jump here, in words", () => {
     for (const x of [near(-0.2, 0.2), near(-0.2, -0.01), near(0.01, 0.2), near(-0.2, 1e-13)]) expect(bandSaid(t, "en", x)).toBe("within 0.2 s of it");
     const r = (...xs: JumpCandidate[]) => answer({ jump: { ...answer().jump!, lo: 29, hi: 31, why: "noise" }, cannotTell: xs, short: { said: "untold", name: null, s: null, k: null, n: null, same: null, extra: null, none: null } });
     expect(t(topKey(r(near(-1, 1))))).toBe("Moved about the same time; which came first cannot be told");
-    // that the jump's own time hides it is said once; what another's own time hides, on its line
+    // that the jump's own time hides it is said once at the most; what another's own time hides, on its line
     const own = near(-9, 1, { id: "r/Q", name: "Q", line: 2, change: change({ lo: 22, hi: 30 }) });
     const why = nearWhy(t, "en", r(near(-1, 1), near(-1, 1, { id: "r/R", line: 3 }), own));
-    expect(why.notes).toEqual(["Its noise and its slow rise hide when S began: between 29 and 31 s."]);
+    expect(why.notes).toEqual([]);                                         // (the headline's fact has said *known only roughly: between 29 and 31 s*)
+    const slow = { ...r(near(-1, 1, { why: "sample" }), near(-1, 1, { id: "r/R", line: 3, why: "sample" })), jump: { ...answer().jump!, lo: 29, hi: 31 } };
+    expect(nearWhy(t, "en", slow).notes).toEqual(["S is recorded only every 2 s: it moved between 29 and 31 s."]);
     expect([why.on(near(-1, 1)), why.on(own)]).toEqual(["", "Its noise and its slow rise hide when Q began: between 22 and 30 s."]);
     // the signal itself, turned over, is at the same moment and takes nothing away from that
     const twin = near(0, 0, { id: "r/T", group: "with", why: "", itself: true });

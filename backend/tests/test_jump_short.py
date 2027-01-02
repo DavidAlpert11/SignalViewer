@@ -92,6 +92,15 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_an_event_or_a_comman
     assert brief(a)["said"] == "chance" and names(a) == ["P"]
 
 
+def test_what_a_smaller_move_before_it_says_is_not_denied():
+    """(its larger move may be in the jump's moment, and a small one was surely before: then that something moved before it can be told)"""
+    small = [{"t": 27, "rel": -3, "size": 2, "group": "before"}]
+    a = answer({**cand("P", "cannotTell", why="noise"), "also": small})
+    assert brief(a)["said"] == "chance" and names(a) == ["P"]
+    # by another file's clock nothing is known to be before
+    assert brief(answer({**cand("P", "cannotTell", why="clock"), "also": small}))["said"] == "untold"
+
+
 def test_the_signal_itself_written_twice_hides_nothing_that_could_not_be_ordered():
     twin = {**cand("turned over", "with", scatter=5), "itself": True}
     a = answer(twin, cand("big", "cannotTell", scatter=900, why="noise"), cand("MODE", "cannotTell", kind="state", scatter=None, why="noise"), cand("small", "cannotTell", scatter=4, why="noise"))
