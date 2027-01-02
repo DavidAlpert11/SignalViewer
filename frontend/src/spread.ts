@@ -55,14 +55,15 @@ export function rangeOf(c: SpreadCurves["rows"][string], a: number, b: number): 
   return hi > lo ? [lo, hi] : Number.isFinite(lo) ? [lo - 1, lo + 1] : [0, 1];
 }
 
-/** The line of a piece in a box of 1000 x 100; held: a value stays until the next one. */
+/** The line of a piece in a box of 1000 x 100; held: a value stays until the next one. A sample between two gaps is a line of no length: its round ends are its dot. */
 export function pathOf(p: SpreadPiece, a: number, b: number, [lo, hi]: [number, number], held: boolean): string {
   const X = (t: number) => (((t - a) / (b - a)) * 1000).toFixed(2), Y = (v: number) => (92 - ((v - lo) / (hi - lo)) * 84).toFixed(2);
   let d = "", on = false, last = 0;
   p.t.forEach((t, i) => {
     const v = p.y[i];
     if (v === null) { on = false; return; }
-    d += !on ? `M${X(t)} ${Y(v)}` : held ? `H${X(t)}V${Y(v)}` : `L${X(t)} ${Y(v)}`;
+    const alone = !on && (i + 1 >= p.t.length || p.y[i + 1] === null);
+    d += !on ? `M${X(t)} ${Y(v)}${alone ? "h0" : ""}` : held ? `H${X(t)}V${Y(v)}` : `L${X(t)} ${Y(v)}`;
     on = true; last = t;
   });
   return held && on && last < b ? `${d}H1000` : d;
