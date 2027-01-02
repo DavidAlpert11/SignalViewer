@@ -27,7 +27,9 @@ export function jumpSaid(t: T, lang: Lang, name: string, x: JumpChange): string 
 export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
   const j = r.jump;
   if (!j) return [];
+  const ago = r.looked?.ago;
   return [
+    ago ? t("whOnItsWay", { s: n3(ago, lang) }) : "",
     roughly(j) ? t("whBand", { lo: at(j.lo, lang), hi: at(j.hi, lang) }) : "",
     j.drift ? t("whDrift", { t: at(j.drift.from, lang), by: n3(j.drift.by, lang) }) : "",
     j.cameBack ? t("whCameBack", { t: at(j.cameBack.t, lang) }) : "",
@@ -36,7 +38,7 @@ export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
 
 /** There is nothing to ask about here, and why. */
 export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
-  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang) });
+  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang), to: at(r.until ?? 0, lang), x: n3(r.shakes ?? 0, lang) });
 
 /** When it moved, beside the jump. */
 export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
@@ -45,6 +47,8 @@ export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
   if (x.why === "clock") return "";
   // the two at one time, as far as it is known: never "0 s away", which would say that it is known
   const apart = Math.max(Math.abs(x.relLo), Math.abs(x.relHi));
+  // (one sample earlier, and no order: said, for over many jumps it is counted)
+  if (x.earlier) return t("whRelEarlier");
   return x.group === "with" || x.rel === 0 ? (apart ? t("whRelWith", { s: n3(apart, lang) }) : t("whRelSame")) : t("whRelNear", { s });
 }
 
@@ -69,7 +73,8 @@ export function countSaid(t: T, x: JumpCandidate, none = false): string {
   if (same && !more) return `${t("whSame", { same, n })}${either > same ? `, ${t("whSameMore", { extra: either - same })}` : ""}; ${steady ? t("whSameSteady") : often}`;
   // (before none of them: "never without one" would contradict it)
   if (!k) return none ? `${t("whCount", { k, n })}${without ? `; ${without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}` : ""}` : "";
-  const head = t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
+  // (with it, and first seen a sample earlier: "before all of its jumps" would contradict that)
+  const head = x.earlier && said !== "steady" ? t(more ? "whSeenFirstMore" : "whSeenFirst", { k, n }) : t(({ both: "whBoth", count: "whCount", more: "whMore", every: "whEvery", steady: "whSteady" } as const)[said as "both"], { k, n });
   return `${head}; ${often}`;
 }
 

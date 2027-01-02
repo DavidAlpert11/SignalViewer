@@ -26,13 +26,25 @@ Why: the trial of the spread (branch `agent/spread`, `spread_trial.md`) found th
 **Found, so that wide bands are no way out:** steps 2 samples apart, and 3 apart with noise 5 %: *before* in at least 95 % (today 100). Smooth, the predecessor half to a whole rise earlier: at least 75 % with no noise, 60 % with 3 % (today 81, 67).
 The predecessor one sample before each of 3 / 7 jumps: told as *with*, and *more often than chance* in at least 85 / 99 %.
 
+## Three more worlds (the second reading, 2027-01-01; the limits are the manager's, written before the second mend)
+The first mend (`agent/why-times`) brought three faults that no world above shows. The two last columns are of the seeds from 8,600,000, 300 answers each: the engine of f56087e58, and the first mend's.
+
+| World | Known answer | False when | Limit | f56087e58 | First mend |
+|---|---|---|---|---|---|
+| A growth with no clear start (logistic, exponential; no noise / 1 % / 3 %), P a step when 0 - 10 % of S is behind it | not to be ordered, or *with* | P before S; or more than 5 % of the rise behind the early edge of the band | 1 % | 0 / 3.3 / 6.7 % | 60 / 8.7 / 10.3 % |
+| A step that stays, inside a stretch 5 times louder (8, 5.5, 4 times the noise round it) | there is a jump, at its sample | *no jump here* (or one told more than 15 samples off) | 2 / 5 %; at 4: 10.55 %, which is f56087e58's 7.55 % of 2,000 and 3 points | 0 / 2.7 / 8 % | 25 / 77 / 93 % |
+| A predecessor that moves twice: a step 0.27 / 0.9 s before, then slowly about the jump; 1 and 3 jumps | before, by its step | *cannot tell* with no line for it, or the headline says that nothing can be told (or *after*) | 2 % | 1 / 0 % | 64 / 51 % |
+
+Of the growth, *after* (S had begun before P stepped) is not false, for it had; how often it is said stands beside the number.
+**Decided with them:** less than one sample between two sampled bands is *cannot tell*. It is known to cost *smooth, noise 3 %* some 7 points; its limit of 60 % stays, and a miss is written as one.
+
 ## What must not be lost
 - `heavy_payload.csv`, 38 and 91 s: Wind, Vibe_Z, Motor3 before Roll, *more often than chance*; at 38 s Wind also before Vibe_Z (at 91 s those two bands only touch).
 - Row 16's *found* limits. In no line of it may *before* fall by more than 5 points (steps with no noise: 1); *cannot tell* grows by at most 3 points over all its lines.
 - Of the 12 true steps 32, 34+, 35+, 36+, 49+, 102, 103, 104, 144+, 147+, 153+ and the sketch's own question, at least 11 still step.
 
 ## Rules decided
-- **One sample apart is *with*.** Asked of the width of the two bands together, not of *they touch* (or Wind > Vibe_Z goes too). The plain mend kills the strength (40 of 40 to 0 of 40, for `count` counts only *before*): so *one sample earlier* is counted there, and the row says it: *first seen one sample earlier*.
+- **One sample apart is *with*.** Asked of the width of the two bands together, not of *they touch* (or Wind > Vibe_Z goes too). (And since the second reading: bands with less than a sample between them are no order, *cannot tell* - but for two steps that each went from one sample to the next: there a band is the time between two samples and no guess.) The plain mend kills the strength (40 of 40 to 0 of 40, for `count` counts only *before*): so *one sample earlier* is counted there, and the row says it: *first seen one sample earlier*.
 - **Pointing at a rise.** What began inside the stretch wins; if nothing did, the largest jump whose rise covers the pointer (tried: 159 of 161 get the jump they point at, 92 today, none answered today changes). A step on a long climb still wins; a climb marked slow stays slow; the list of the others
   ends at the jump's own `hi`, not at the pointer, and looks back from its beginning, and says so when that is out of view.
 - **Under *Nothing that can be told from chance*** the picture draws no stepping line and no headline of an order: rows by time with their bands. It is no mend: the next trial judges a false order in the rows' WORDS too, line or none.

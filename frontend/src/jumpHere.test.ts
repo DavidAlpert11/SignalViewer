@@ -29,6 +29,7 @@ describe("why did this jump here, in words", () => {
   it("says there is no jump, and why", () => {
     expect(noneSaid(t, "en", answer({ jump: null, none: "none" }))).toBe("There is no jump in S here.");
     expect(noneSaid(t, "en", answer({ jump: null, none: "wrap", at: 12 }))).toBe("There is no jump here: S is an angle that passed the end of its turn at 12 s.");
+    expect(noneSaid(t, "en", answer({ jump: null, none: "shakes", at: 60, until: 65, shakes: 11.3 }))).toBe("There is no jump in S here: from about 60 to 65 s it shakes, up to 11.3 times more than elsewhere. Which sample of a shaking came first says nothing.");
   });
   it("blames the worse known of the two times when the order cannot be told", () => {
     const slow = cand({ group: "cannotTell", why: "sample", change: change({ t: 30, lo: 29.8, hi: 30 }) });
@@ -40,6 +41,7 @@ describe("why did this jump here, in words", () => {
   });
   it("counts, and says nothing of one jump", () => {
     expect(countSaid(t, cand({}, { n: 1, k: 1, said: "one" }))).toBe("");
+    expect(countSaid(t, cand({ group: "with", earlier: true }))).toBe("Seen first at 3 of its 3 jumps, more often than chance; never without one");
     expect(countSaid(t, cand())).toBe("Before all 3 of its jumps, more often than chance; never without one");
     expect(countSaid(t, cand({}, { said: "count", every: false, more: false, without: 2 }))).toBe("Before 3 of its 3 jumps; 2 times with no jump after");
     expect(countSaid(t, cand({}, { said: "both", n: 2, k: 2, without: 1 }))).toBe("Before both of its jumps; once with no jump after");
@@ -57,6 +59,7 @@ describe("why did this jump here, in words", () => {
     const said = (s: NonNullable<JumpHere["short"]>["said"], name: string | null = "MODE", k = 1, n = 10) => firstSaid(t, "en", answer({ short: { said: s, name, s: 0.5, k, n, same: 3, extra: 2, none: 9 } }));
     expect(said("more", "P")).toBe("Most likely worth a look: P moved before it, more often than chance.");
     expect(said("withFew")).toBe("MODE changed in the same moment; in 9 of 10 jumps like this it was not seen to change before or with it.");
+    expect(said("moreWith")).toBe("Most likely worth a look: MODE moved with it, and was seen first at 1 of 10 jumps like this, more often than chance.");
     expect(said("withManyMore")).toBe("MODE changed in the same moment, as in 3 of 10 jumps like this, and before 2 more.");
     expect(countSaid(t, cand({}, { said: "none", more: false, k: 0, n: 10, same: 10, either: 10 }))).toBe("With 10 of its 10 jumps; never without one");
     expect(countSaid(t, cand({}, { said: "count", more: false, k: 2, n: 10, same: 3, either: 5, without: 1 }))).toBe("With 3 of its 10 jumps, before 2 more; once with no jump after");

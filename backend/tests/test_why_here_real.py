@@ -6,6 +6,7 @@ import os
 import pytest
 
 from signalviewer.investigation import open_files
+from svcore import jumps as J
 from svcore.jump_here import GROUPS, Asked, why_here
 
 EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples")
@@ -26,11 +27,12 @@ ASKED = [
     (GUST, "ctrl.roll [deg]", 59.5, 61, (59.8, 60.0), {"ctrl.roll_cmd [deg]": {B, W, N}}),
     (GUST, "ctrl.roll_cmd [deg]", 149, 151, (149.9, 150.0), {"ctrl.speed_cmd [m/s]": {W}, "ctrl.roll [deg]": {W, A, N}}),
     (GUST, "ctrl.speed_cmd [m/s]", 169, 171, (169.9, 170.0), {"ctrl.speed [m/s]": {W, A, N}}),
-    # the pump starts at 30 s: the phase changes at 30.00, the speed and the flow are exactly 0 at 30.00 and move at 30.02
-    *((f, "RPM", a, b, (30.0, 30.02), {"Phase": {B}, "Flow [l/min]": {W}}) for f in (P7, P8) for a, b in ((29.5, 30.5), (29, 31), (28, 33), (25, 35), (20, 40), (10, 50))),
-    *((f, "Flow [l/min]", a, b, (30.0, 30.02), {"Phase": {B}, "RPM": {W}}) for f in (P7, P8) for a, b in ((29.52, 30.52), (29, 31), (25, 35))),
-    *((f, "Phase", 29, 31, (29.98, 30.0), {"RPM": {A}, "Flow [l/min]": {A}}) for f in (P7, P8)),
-    (P8, "RPM_cmd", 29, 31, (30.0, 30.02), {"RPM": {W}, "Flow [l/min]": {W}, "Phase": {B}}),
+    # the pump starts at 30 s: the phase changes at 30.00, the speed and the flow are exactly 0 at 30.00 and move at 30.02. (One sample apart is one moment: the phase and the
+    # command are written by one clock, and the ramp starts at 30.00 with a height of 0: 0, 0.967, 1.933. So *with*, and that it was seen a sample earlier is said)
+    *((f, "RPM", a, b, (30.0, 30.02), {"Phase": {W}, "Flow [l/min]": {W}}) for f in (P7, P8) for a, b in ((29.5, 30.5), (29, 31), (28, 33), (25, 35), (20, 40), (10, 50))),
+    *((f, "Flow [l/min]", a, b, (30.0, 30.02), {"Phase": {W}, "RPM": {W}}) for f in (P7, P8) for a, b in ((29.52, 30.52), (29, 31), (25, 35))),
+    *((f, "Phase", 29, 31, (29.98, 30.0), {"RPM": {W}, "Flow [l/min]": {W}}) for f in (P7, P8)),
+    (P8, "RPM_cmd", 29, 31, (30.0, 30.02), {"RPM": {W}, "Flow [l/min]": {W}, "Phase": {W}}),
     # the stop: the temperature falls by 9 in the sample in which the phase changes; the pressure falls slowly from there
     (P7, "MotorTemp [°C]", 559, 561, (559.98, 560.0), {"Phase": {W}, "RPM": {W, A, N}}),
     (P7, "Pressure [bar]", 559, 561.5, (559.9, 560.3), {"Phase": {B, W, N}}),
@@ -41,9 +43,15 @@ ASKED = [
     (HEAVY, "Wind", 37.5, 38.5, (37.96, 38.04), {"Roll": {A}, "Motor3": {A}, "Vibe_Z": {A}}),
     (HEAVY, "Roll", 20, 21, None, {}),
     # the setpoint steps at 600: the controller (1 s apart) and the heater (0.1 s apart) in that very sample; the inflow at 1500.0, the controller at 1501
+    # (it is recorded once a second and stood at 1500: its very next sample. Less than a sample between two sampled bands is no order, so that one cannot be told any more)
     (PLANT, "controller/output_kW", 598, 604, (599, 600), {"controller/setpoint_C": {W}, "plant/heater_kW": {W, N}}),
     (PLANT, "plant/heater_kW", 598, 604, (599.9, 600), {"controller/setpoint_C": {W, N}, "controller/output_kW": {W, N}}),
-    (PLANT, "controller/output_kW", 1497, 1508, (1500, 1501), {"plant/inflow_lps": {B}, "controller/setpoint_C": {NONE}}),
+    (PLANT, "controller/output_kW", 1497, 1508, (1500, 1501), {"plant/inflow_lps": {N}, "controller/setpoint_C": {NONE}}),
+    # the command of the pitch falls from 66.50 on; its slope, worked out over the sample before and after, is seen one sample earlier; the pitch still sinks by 0.005 in 0.1 s from
+    # its last move (15.005, 15.004, 15.000 at 66.52) and then falls by 29: never before its command
+    ("sim_vs_flight/sim_attitude_doublets.mat", "ATT.DesPitch", 66.3, 66.9, (66.49, 66.5), {"RATE.PDes": {W}, "ATT.Pitch": {W, A, N}}),
+    # the slope of the elevator's pitch: still settling from the move before (from 5 s), it leaves with the command at 6.00 or one sample later, not at 5.88
+    ("nav_fault/ref.csv", "nav.q [deg/s]", 5.7, 6.1, (5.98, 6.02), {"ctrl.pitch_cmd [deg]": {W}}),
     # a gear change: the speed of the engine falls in the sample in which the gear changes
     (R13, "RPM", 7, 8, (7.27, 7.28), {"Gear": {W}, "DriveMode": {NONE}, "EngineTemp [°C]": {NONE}}),
     (R13, "RPM", 9.5, 10.5, (10.06, 10.07), {"Gear": {W}, "DriveMode": {NONE}}),
@@ -112,16 +120,30 @@ def test_what_is_offered_is_never_inside_what_was_asked():
 
 
 def test_the_copters_mode_is_tallied_as_its_raw_entries_stand():
-    """The roll's ten jumps of one kind, and the mode's entries as written: with it (within a sample of 0.04 s) once, before it (inside the 1 s looked
-    back) once more. At 177.332 the roll's start is known only to 177.251 .. 177.412, where an entry stands: it cannot be told, and neither tally takes it."""
-    jumps = [34.372, 44.412, 60.972, 80.972, 103.372, 129.252, 152.172, 177.332, 203.092, 207.012]
+    """The roll's ten jumps of one kind, and the mode's entries as written: with it (within a sample of 0.04 s) at 34.372, before it (inside the 1 s looked
+    back) once more. At 177.412 the roll's start is known only to 177.3 .. 177.412, where an entry stands: it cannot be told, and neither tally takes it."""
+    # (the first sample that has moved, read raw: 152.172 is 1.08 as its two before it and 152.212 is 6.68. At 207.092 it is the sample before the first that is off, -2.22, then -1.57;
+    # but the roll had just swung down to -2.46 at 206.93, in the sample in which its command turns, and so its band has to begin there or before. The climb near 60.7 has no
+    # moment to be told by, -5.53 at 60.57 and then up with a noise of 0.25: that it is there is asked, not when)
+    jumps = [34.372, 44.412, 60.732, 80.972, 103.372, 129.252, 152.212, 177.412, 202.972, 207.092]
     st, rid = opened(COPTER)
     entries = [float(t) for t in st._source().signal(f"{rid}/MODE.Mode")[0]][1:]
     assert entries == pytest.approx([34.412, 46.412, 60.412, 177.412, 218.412])
-    assert [t for t in jumps if any(abs(e - t) <= .05 for e in entries)] == [34.372]
-    assert [t for t in jumps if any(t - 1 <= e < t - .05 for e in entries)] == [60.972]
+    assert [t for t in jumps if any(abs(e - t) <= .05 for e in entries)] == [34.372, 177.412]       # (raw: -1.36 at 177.372, 0.18 at 177.412)
+    assert [t for t in jumps if any(t - 1 <= e < t - .05 for e in entries)] == [60.732]
     r = ask(COPTER, "ATT.Roll [deg]", 34, 35)
-    assert [x["t"] for x in r["others"]["jumps"]] == pytest.approx(jumps)
+    told = r["others"]["jumps"]
+    assert [x["t"] for x in told if abs(x["t"] - 60.7) > 1] == pytest.approx([t for t in jumps if t != 60.732]) and len(told) == len(jumps)
+    assert told[2]["lo"] < 61 and told[2]["hi"] > 60.5
+    assert told[-1]["lo"] <= 206.932 and told[-1]["hi"] >= 207.132
     c = next(x for x in r["with"] if x["name"] == "MODE.Mode")["count"]
     assert (c["n"], c["k"], c["same"], c["either"]) == (10, 1, 1, 2)
     assert (r["short"]["said"], r["short"]["none"]) == ("withFew", 8)
+
+
+def test_no_growth_goes_on_where_a_speed_stood_exactly_still():
+    """(the speed is 0.00 to 28.2 s, 0.07 at 30, 0.31 at 32, 3.6 at 38: a growth, and what was fitted to it let it begin at 2.9 s)"""
+    st, rid = opened("uav_flight_windy.csv")
+    f = J.find(*st._source().signal(f"{rid}/GroundSpeed [m/s]"))
+    x = max((x for x in map(f.fit, range(len(f))) if x and x.t < 60), key=lambda x: x.size)
+    assert x.size > 50 and 24 < x.lo < 30 and x.hi < 42
