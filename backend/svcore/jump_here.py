@@ -182,14 +182,31 @@ def seen(p: Jump, s: Jump, dt_p: float, dt_s: float) -> str:
     return "with" if an_entry and apart <= ((2 if same else 1) * 1.001 + TIE) * dt and not gap else "cannotTell"
 
 
-def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
+def pause(f: Jumps, x: Jump, lo: float, hi: float) -> float:
+    """The largest step that was really recorded at the band of its change x (touching it) or between lo and hi: the usual one says nothing of a recorder that slowed down, or writes in
+    bursts, and a beginning may have fallen into any of these. 0: it is written only when it changes."""
+    if not f.step:
+        return 0.0
+    i, j = int(np.searchsorted(f.t, min(x.lo, lo) - 1e-6 * f.dt)), int(np.searchsorted(f.t, max(x.hi, hi) + 1e-6 * f.dt, "right"))
+    return float(np.diff(f.t[max(0, i - 1):j + 1]).max(initial=0.0)) or f.step
+
+
+def order_of(f: Jumps, p: Jump, g: Jumps, s: Jump) -> Tuple[str, str]:
+    """`order`, in the sample times there really were about the two."""
+    lo, hi = (p.hi, s.lo) if p.hi <= s.lo else (s.hi, p.lo)
+    return order(p, s, f.step, g.step, max(pause(f, p, lo, hi), pause(g, s, lo, hi)) if lo <= hi else None)
+
+
+def order(p: Jump, s: Jump, dt_p: float, dt_s: float, slow: Optional[float] = None) -> Tuple[str, str]:
     """(group, why it cannot be told) of a candidate's change beside the jump: by the bands their times are known in, never by the best guess.
     An order needs more than NEED samples of the slower of the two between the bands, for a band says where a beginning lies if it is seen as soon as it is there: one that starts softly,
-    or is recorded slowly, is seen a sample or two later. Of two that stepped, each from one of its samples to the next, one sample is enough."""
-    told, slow = seen(p, s, dt_p, dt_s), max(dt_p, dt_s)
+    or is recorded slowly, is seen a sample or two later. Of two that stepped, each from one of its samples to the next, one sample is enough.
+    slow: the sample time of the slower there, where it is not the usual one (`pause`)."""
+    told, slow = seen(p, s, dt_p, dt_s), max(dt_p, dt_s) if slow is None else slow
     between = max(s.lo - p.hi, p.lo - s.hi)
     if told in ("before", "after"):
-        if between >= .99 * slow if _stepped(p, dt_p) and _stepped(s, dt_s) else between > 1.001 * NEED * slow:
+        # (a step over a pause may be any part of a climb)
+        if between >= .99 * slow if _stepped(p, dt_p) and _stepped(s, dt_s) and "gap" not in (p.why, s.why) else between > 1.001 * NEED * slow:
             return told, ""
         # (an entry a sample before the other steps: one moment, as of any two)
         if (p.lo == p.hi or s.lo == s.hi) and max(p.hi - s.lo, s.hi - p.lo) <= (1.001 + TIE) * (min(dt_p, dt_s) or slow) and "gap" not in (p.why, s.why):
@@ -229,7 +246,7 @@ def twins(f: Jumps, p: Jump, g: Jumps, s: Jump) -> bool:
 
 def place(f: Jumps, p: Jump, g: Jumps, s: Jump) -> Tuple[str, str]:
     """`order`, and one signal written twice is with itself."""
-    told = order(p, s, f.step, g.step)
+    told = order_of(f, p, g, s)
     return ("with", "") if told[0] == "cannotTell" and twins(f, p, g, s) else told
 
 
@@ -495,10 +512,10 @@ def like_jumps(f: Jumps, k: int) -> Tuple[List[int], int]:
 
 
 # ------------------------------------------------------------------ the answer
-def _apart(x: Jump, z: Jump, dt_x: float, dt_z: float) -> bool:
-    """Whether an order may be said of two candidates: the same rule (asked only where the bands do not say it at once, for there may be thousands)."""
+def _apart(f: Jumps, x: Jump, h: Jumps, z: Jump, most: float) -> bool:
+    """Whether an order may be said of two candidates: the same rule. most: the largest step of any of them there (farther apart than two of those the bands say it at once, and there may be thousands)."""
     between = max(z.lo - x.hi, x.lo - z.hi)
-    return between >= 0 and (between > 1.001 * NEED * max(dt_x, dt_z) or order(x, z, dt_x, dt_z)[0] in ("before", "after"))
+    return between >= 0 and (between > 1.001 * NEED * most or order_of(f, x, h, z)[0] in ("before", "after"))
 
 
 def moved(f: Jumps, lo: float, hi: float) -> bool:
@@ -572,7 +589,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     own = float(g.t[0])                                                    # where the signal itself begins: before it, what is usual of it is not known
     looked: Dict[str, Any] = {"from": max(begin, s.t - w), "to": max(b, s.hi) if s.hi >= a else s.hi, "seconds": min(w, s.t - begin), "begins": own, "cut": bool(s.t - 1.25 * w < own),
               # pointed at on its way up: it began so long before the stretch, out of what was pointed at
-              "ago": a - s.t if s.hi < a else None}
+              "ago": a - s.t if s.hi < a else None,
+              # ... and past the end of it: what is told is the first part of a climb that goes on to there
+              "goesOn": bool(s.hi < a and asked.at is not None and asked.at > s.t + s.rise + TIE * g.dt)}
     same, against = like_jumps(g, k)
     exact = len(same) <= CLOSE
     if len(same) <= 20 * CLOSE:
@@ -583,7 +602,6 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     asked_of = {i: f for i, f in others.items() if not f.flat and len(f.t) >= 2 and i not in made_of_it}
     out: Dict[str, Any] = {x: [] for x in GROUPS}
     moving: List[Dict[str, Any]] = []
-    steps = {i: f.step for i, f in asked_of.items()}
     bands: Dict[str, Jump] = {}
     made, busy = [{"id": i, "name": names[i], "how": "recipe"} for i in made_of_it], []
     chances = []
@@ -627,7 +645,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
         n = tally(q)
         bands[i] = p
-        itself = group == "with" and order(p, s, f.step, g.step)[0] == "cannotTell"        # (`twins`)
+        itself = group == "with" and order_of(f, p, g, s)[0] == "cannotTell"        # (`twins`)
         out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": group == "with" and first_seen(f, p, g, s), "change": as_change(p), "rel": 0.0 if itself else p.t - s.t, "relLo": 0.0 if itself else p.lo - s.hi, "relHi": 0.0 if itself else p.hi - s.lo, "itself": itself,
                            "times": len(near), "count": n, "together": [],
                            # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes
@@ -635,10 +653,12 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
                            # its other large changes beside the jump (the way back after a rise): not hidden behind the one it stands by
                            "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
                                     for z, e in sorted(((z, near[z]) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})
+    ends = [e for x in bands.values() for e in (x.lo, x.hi)]
+    most = max((pause(asked_of[i], x, min(ends), max(ends)) for i, x in bands.items()), default=0.0)
     for group in GROUPS:
         out[group].sort(key=lambda x: (x["change"]["hi"], x["change"]["t"]))   # (by when each surely had begun: the likeliest moment of a noisy one is a guess)
         for x in out[group]:
-            x["together"] = [z["name"] for z in out[group] if z is not x and not _apart(bands[x["id"]], bands[z["id"]], steps[x["id"]], steps[z["id"]])]
+            x["together"] = [z["name"] for z in out[group] if z is not x and not _apart(asked_of[x["id"]], bands[x["id"]], asked_of[z["id"]], bands[z["id"]], most)]
     told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made) + len(moving)
     jump: Dict[str, Any] = {**as_change(s), "noise": g.noise, "times": abs(s.size) / g.noise if g.noise else None, "drift": J.drift_before(g, s, k), "cameBack": came_back(g, k)}
     res = {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made, "moving": moving,
@@ -748,7 +768,7 @@ def why_here(src, asked: Asked) -> Dict[str, Any]:
     home = {asked.signal: src.clock_of(asked.signal), **{i: src.clock_of(i) for i in found}}
     out = answer(asked, name, g, found, {i: i.partition("/")[2] for i in [*found, *made_of_it]}, home, made_of_it)
     out["noData"] = no_data
-    if no_data and (out["short"] or {}).get("said") == "nothing":          # (what could not be read is not said not to have moved)
+    if no_data and (out["short"] or {}).get("said") in ("nothing", "moving"):   # (what could not be read is not said not to have moved, or not to have set off)
         out["short"]["said"] = "alone"
     if out["jump"]:
         k = the_jump(g, asked.a, asked.b, asked.at)

@@ -508,6 +508,7 @@ WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "no
 
 
 FIRST = {"more": "Most likely worth a look: {name} moved before it, more often than chance.",
+         "moreSeen": "Most likely worth a look: {name} moved before it, and was seen first at {k} of {n} jumps like this, more often than chance.",
          "moreWith": "Most likely worth a look: {name} moved with it, and was seen first at {k} of {n} jumps like this, more often than chance.",
          "moreUntold": "Most likely worth a look: {name} was seen first at {k} of {n} jumps like this, more often than chance; here which came first cannot be told.",
          "moreAfter": "Most likely worth a look: {name} was seen first at {k} of {n} jumps like this, more often than chance; here it moved after it.",

@@ -217,7 +217,7 @@ export interface JumpCandidate { id: string; name: string; group: JumpGroup; why
   count: { k: number; n: number; without: number; /** of these k: first seen, and by too little to be an order */ close?: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "none" | "both" | "count" | "more" | "every" | "steady";
     /** of a state or a value that is set: with how many of the n jumps it changed, before or with how many */ same?: number; either?: number } }
 export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { id: string; name: string }; stretch: [number, number];
-  looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean; /** pointed at on its way: it began so long before the stretch */ ago?: number | null } | null;
+  looked: { from: number; to: number; seconds: number; /** where the signal itself begins */ begins: number; cut: boolean; /** pointed at on its way: it began so long before the stretch */ ago?: number | null; /** and past the end of what is told: the first part of a climb that goes on to there */ goesOn?: boolean } | null;
   jump: (JumpChange & { noise: number; times: number | null; drift: { from: number; by: number } | null; cameBack: { t: number; lo: number; hi: number; level: number } | null }) | null;
   /** why there is no jump to ask about; at: when it moved; nearest: its nearest jump elsewhere */
   none: "none" | "wrap" | "slow" | "few" | "nodata" | "shakes" | null; at?: number; /** it shakes from `at` until then, so many times more than elsewhere */ until?: number; shakes?: number; nearest?: number | null;
@@ -225,7 +225,7 @@ export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { 
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null;
   /** the first sentence */ short: { said: JumpSaid; name: string | null; s: number | null; k: number | null; n: number | null; same: number | null; extra: number | null; none: number | null } | null }
-export type JumpSaid = "more" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "withManyMore" | "beforeSame" | "beforeSameMore" | "beforeMany" | "withSteady" | "beforeSteady"
+export type JumpSaid = "more" | "moreSeen" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "withManyMore" | "beforeSame" | "beforeSameMore" | "beforeMany" | "withSteady" | "beforeSteady"
   | "chance" | "untold" | "nothing" | "moving" | "alone";
 export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: string; best: number }
 /** Q134: who leads whom - nodes in time order, an edge when B clearly follows A. */

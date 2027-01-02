@@ -29,7 +29,7 @@ export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
   if (!j) return [];
   const ago = r.looked?.ago;
   return [
-    ago ? t("whOnItsWay", { s: n3(ago, lang) }) : "",
+    ago ? r.looked?.goesOn ? t(j.size < 0 ? "whGoesOnDown" : "whGoesOn") : t("whOnItsWay", { s: n3(ago, lang) }) : "",
     roughly(j) ? t("whBand", { lo: at(j.lo, lang), hi: at(j.hi, lang) }) : "",
     j.drift ? t("whDrift", { t: at(j.drift.from, lang), by: n3(j.drift.by, lang) }) : "",
     j.cameBack ? t("whCameBack", { t: at(j.cameBack.t, lang) }) : "",
@@ -112,7 +112,10 @@ export function factSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
 export function firstSaid(t: T, lang: Lang, r: JumpHere): string {
   if (!r.jump || !r.short) return noneSaid(t, lang, r);
   const { said, name, s, k, n, same, extra, none } = r.short;
-  if (said === "nothing") return t("whNothing");
+  // (pointed at on its way: the time that was looked at ended as it began, before the place that was asked about)
+  const early = !!r.looked?.ago;
+  if (said === "nothing") return t(early ? "whNothingEarly" : "whNothing");
+  if (said === "moving" && early) return t("whMovingEarly");
   return t(`whFirst_${said}`, name === null ? {} : { name: nameIn(name), s: n3(s!, lang), k: k!, n: n!, same: same!, extra: extra!, none: none! });
 }
 
@@ -149,8 +152,12 @@ export function movingSaid(t: T, r: JumpHere): string {
   const names = (r.moving ?? []).map((x) => nameIn(x.name));
   if (!names.length) return "";
   const list = names.slice(0, NAMED).join(", ");
+  if (r.looked?.ago) return t("whMovingNamesEarly", { names: names.length > NAMED ? `${list} +${names.length - NAMED}` : list });
   return names.length > NAMED ? t("whMovingMore", { names: list, n: names.length - NAMED }) : t("whMoving", { names: list });
 }
+
+/** How many stood, in the time that was looked at. */
+export const stillSaid = (t: T, r: JumpHere): string => (!r.still ? "" : r.looked?.ago ? t(r.still === 1 ? "whStillOneEarly" : "whStillEarly", { n: r.still }) : t(r.still === 1 ? "whStillOne" : "whStill", { n: r.still }));
 
 /** The others written in the same entry: how many, and of which record. */
 export function joinedSaid(t: T, n: number, name: string): string {
@@ -189,6 +196,9 @@ export function groupSaid(t: T, lang: Lang, r: JumpHere, rows: JumpCandidate[]):
     sets.push(mine);
   }
   const place = (n: string) => { const i = rows.findIndex((x) => x.name === n); return i < 0 ? rows.length : i; };   // (as the rows are listed)
-  for (const s of sets) notes.push(t("whGroupTogether", { names: joined([...s].sort((a, b) => place(a) - place(b)).map(nameIn), ", ") }));
+  // (A is not told from B, nor B from C, and yet A may surely be before C: then only that some of them are too near)
+  const by = new Map(rows.map((x) => [x.name, x.together]));
+  const all = (s: Set<string>) => [...s].every((a) => [...s].every((b) => a === b || !by.has(a) || by.get(a)!.includes(b)));
+  for (const s of sets) notes.push(t(all(s) ? "whGroupTogether" : "whGroupSomeTogether", { names: joined([...s].sort((a, b) => place(a) - place(b)).map(nameIn), ", ") }));
   return { notes, why };
 }

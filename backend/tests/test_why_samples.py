@@ -82,10 +82,15 @@ def test_two_lines_beside_each_other_are_in_order_by_the_same_rule():
 
 def test_a_later_part_of_a_climb_pointed_at_is_the_climb_from_where_it_began():
     """(question 74: a staircase that climbs by 800, 800, 1600 and 800, and *there is no jump here* at its middle)"""
-    y = 1500 + np.interp(T, (47.0, 47.1, 47.2, 47.3, 47.4, 47.8, 47.9, 48.0), np.array([0, 1, 1, 2, 2, 4, 4, 5]) * 800.0)
-    r = ask({"S": y}, 47.45, 47.85, 47.65)
-    assert r["jump"] and 46.9 <= r["jump"]["lo"] <= 47.0 + 1e-9 and r["looked"]["ago"] > 0
-    assert ask({"S": y}, 50.5, 51, 50.7)["jump"] is None
+    # (times written to 0.1 s, two or three samples with one time, as in that recording: an even climb looks like stairs)
+    written = [47, 47, 47.1, 47.1, 47.2, 47.2, 47.2, 47.3, 47.4, 47.4, 47.4, 47.5, 47.6, 47.6, 47.7, 47.7, 47.8, 47.8, 47.8, 47.9, 48, 48]
+    t = np.concatenate([np.round(np.arange(0, 47, .059), 1), written, np.round(np.arange(48.1, 90, .059), 1)])
+    y = 1500 + 4000.0 * np.clip(t - 47, 0, 1)
+    r = asked({"S": (t, y)}, 47.45, 47.85, 47.65)
+    assert r["jump"]["lo"] == pytest.approx(47, abs=.05) and r["jump"]["size"] < 2000
+    # (past the end of the part that is told; on the way of one long rise it is pointed partway along it)
+    assert r["looked"]["goesOn"] and not asked({"S": (t, 40 * np.clip((t - 50) / 8, 0, 1))}, 54, 55, 54.5)["looked"]["goesOn"]
+    assert asked({"S": (t, y)}, 50.5, 51, 50.7)["jump"] is None
 
 
 def test_no_other_moved_is_said_only_where_none_did():
@@ -96,3 +101,47 @@ def test_no_other_moved_is_said_only_where_none_did():
     assert r["short"]["said"] == "moving" and [x["name"] for x in r["moving"]] == ["up"] and r["still"] == 2
     r = ask({"S": step, "noisy": np.random.default_rng(1).normal(0, 1, len(T))}, 58, 62, 60)
     assert r["short"]["said"] == "nothing" and r["moving"] == [] and r["still"] == 1
+
+
+@pytest.mark.parametrize("slower, want", ((1, "before"), (20, "cannotTell")))
+def test_it_is_asked_in_the_samples_there_and_not_in_the_usual_ones(slower, want):
+    """(a recorder that slows down 20 s before: a second between the two is one of its samples there, and ten of its usual ones)"""
+    t = np.concatenate([np.arange(0, 40, .1), np.arange(40, 120, .1 * slower)])
+    for one, other in (("S", "P"), ("P", "S")):
+        late = np.round(40 * np.clip((t - 60) / 20, 0, 1), 3)
+        f = {n: J.find(x, y) for n, x, y in ((one, t, late), (other, np.arange(0, 120, .01), 5.0 * (np.arange(0, 120, .01) >= 57)))}
+        band_, step = (next(x for x in map(f[n].fit, range(len(f[n]))) if x) for n in (one, other))
+        assert H.order_of(f[other], step, f[one], band_)[0] == want
+        assert H.seen(step, band_, .01, f[one].step) == "before"           # (first seen: what is counted stays as it was)
+
+
+def test_a_climb_written_in_bursts_may_have_begun_in_any_pause_before():
+    """(each pause hides a part of it, and each part looks like a step of its own)"""
+    t = (np.arange(0, 120, .25)[:, None] + .005 * np.arange(3)).ravel()
+    y = 10 * np.clip((t - 60.1) / 1.5, 0, 1) ** 3 + np.random.default_rng(2).normal(0, .2, len(t))
+    f = J.find(t, y, False, 3)
+    told = [x for x in map(f.fit, range(len(f))) if x and x.why == "gap"]
+    assert told and all(x.lo <= 61 for x in told) and any(x.hi - x.lo > .4 for x in told)
+    # and one hole in an even recording leaves the band as it was
+    t = np.concatenate([np.arange(0, 60, .1), np.arange(63, 120, .1)])
+    g = J.find(t, 5.0 * (t > 61))
+    x = next(x for x in map(g.fit, range(len(g))) if x)
+    assert (x.lo, x.hi) == (pytest.approx(59.9), pytest.approx(63))
+
+
+def test_strength_of_what_was_only_seen_first_says_so_and_nothing_is_said_of_one_that_could_not_be_read():
+    soft = sum(40 * np.clip((T - .1 * k) / 1, 0, 1) ** 2 * (N < k + 60) for k in (200, 600, 1000))
+    r = ask({"S": np.round(soft, 2), "P": three((197, 592, 997))}, 59.5, 61)
+    assert r["short"]["said"] == "moreSeen" and stands(r)["P"][0] == "before" and stands(r)["P"][1]["count"]["close"] == 2
+    assert ask({"S": np.round(soft, 2), "P": three((192, 592, 992))}, 59.5, 61)["short"]["said"] == "more"
+
+    class Src:
+        made = remade = None
+        d = {"r/S": 9.0 * (N >= 600), "r/up": 40 * np.clip((T - 50) / 40, 0, 1)}
+        signals = staticmethod(lambda r: ["S", "up", "bad"])
+        signal = staticmethod(lambda i: (T, Src.d[i]))
+        unit = staticmethod(lambda i: "")
+        discrete = staticmethod(lambda i: False)
+        clock_of = staticmethod(lambda i: 0)
+    r = H.why_here(Src(), H.Asked("r/S", 58, 62, 60, runs=["r"]))
+    assert r["noData"] == ["bad"] and [x["name"] for x in r["moving"]] == ["up"] and r["short"]["said"] == "alone"

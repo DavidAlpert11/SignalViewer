@@ -75,7 +75,7 @@ def _first(heads: List[Dict[str, Any]], answer: Dict[str, Any]) -> str:
     """The key of the first sentence."""
     first = heads[0] if heads else None
     if first and first["tier"] == 1:
-        return {"before": "more", "with": "moreWith", "cannotTell": "moreUntold", "after": "moreAfter"}[first["group"]]
+        return {"before": "moreSeen" if first["count"].get("close") else "more", "with": "moreWith", "cannotTell": "moreUntold", "after": "moreAfter"}[first["group"]]
     if first and first["tier"] == 2:
         c, how = first["count"], "with" if first["group"] == "with" else "before"
         if c["n"] < 2:
