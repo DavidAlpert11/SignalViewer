@@ -508,7 +508,7 @@ WHY_NOT = {"gap": "a gap in the recording", "sample": "recorded too slowly", "no
 
 
 FIRST = {"more": "Most likely worth a look: {name} moved before it, more often than chance.",
-         "moreWith": "Most likely worth a look: {name} changed in the same moment; it moved before {k} of its {n} jumps like this, more often than chance.",
+         "moreWith": "Most likely worth a look: {name} moved with it, and was seen first at {k} of {n} jumps like this, more often than chance.",
          "moreUntold": "Most likely worth a look: {name} moved before {k} of {n} jumps like this, more often than chance; here which came first cannot be told.",
          "moreAfter": "Most likely worth a look: {name} moved before {k} of {n} jumps like this, more often than chance; here it moved after it.",
          "with": "Most likely worth a look: {name} changed in the same moment; one jump only, so it may be chance.",
@@ -532,7 +532,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     if not jump:
         out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
                     "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
-                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here."}[inv["none"]])
+                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here.",
+                    "shakes": f"There is no jump in {name} here: from about {_t(inv.get('at'))} to {_t(inv.get('until'))} it shakes, up to {_num(inv.get('shakes') or 0)} times more than elsewhere. "
+                              "Which sample of a shaking came first says nothing."}[inv["none"]])
         if inv.get("nearest") is not None:
             out.append(f"Its nearest jump is at {_t(inv['nearest'])}.")
         return out
@@ -552,8 +554,9 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
         beside = lambda y: {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")  # noqa: E731
+        early = "first seen one sample earlier" if x.get("earlier") else ""
         also = ", ".join(f"by {_num(y['size'])} {beside(y)}" for y in x["also"]) if x["why"] != "clock" else ""
-        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
+        return "; ".join(filter(None, [early, whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
     for g, head in moved:
         out += ["", f"{head} ({len(inv[g])}):"]

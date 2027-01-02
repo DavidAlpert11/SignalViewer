@@ -233,8 +233,8 @@ def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     assert s["sun"]["el"] > 8 and not s["sun"]["dated"]
     assert s["drop"] and s["recent"] and not s["display"] and not s["mini"] and not s["sitting"]
     assert s["errorSurface"]["shown"] and s["errorSurface"]["most"] > 6 and s["errorSurface"]["median"] < 20
-    page.click("#fit")
-    assert page.evaluate("window.__scene.state.wow.gliding")                  # Fit flies there
+    # Fit flies there (pressed and asked in one step: on a slow machine the flight was over before a second question came)
+    assert page.evaluate("(document.querySelector('#fit').click(), window.__scene.state.wow.gliding)")
     page.locator('#cam [data-cam="centre"]').click()
     page.wait_for_function("window.__scene.state.wow.mini && !window.__scene.state.wow.gliding")
     assert not w()["display"]
