@@ -50,6 +50,10 @@ export function fitPlaces(points: Seen3[]): Seen3[] {
   return [...keep];
 }
 
+/** For the labels to keep off the tracks (names.ts): every how many points of each track is looked at, about MOST over all of them together - it
+ *  is asked while the map turns. */
+export const trackSteps = (lengths: number[]): number[] => lengths.map((n) => Math.max(1, Math.ceil((n * lengths.length) / MOST)));
+
 export interface Fit { range: number; a: number; b: number; /** which of the chip's places */ chip: number }
 
 /** Where the camera of a fit goes so that as little of the track as can be is under a panel or off the map. It looks `range` m from its target, `f`
@@ -94,7 +98,7 @@ export function roomFit(all: Seen3[], { w, h, f, range }: { w: number; h: number
       if (!u) for (let i = 0; i < fixed.length; i++) { const v = under(fixed[i], sx, sy, r); if (v > u) u = v; }
       rest += u * worth;
       if (rest >= least) return;
-      moving.forEach((g, i) => { covered[i] += Math.max(0, under(g, sx, sy, r) - u) * worth; });
+      for (let i = 0; i < moving.length; i++) { const v = under(moving[i], sx, sy, r) - u; if (v > 0) covered[i] += v * worth; }
     }
     let chip = 0;
     for (let i = 1; i < moving.length; i++) if (covered[i] < covered[chip] - 1e-9) chip = i;

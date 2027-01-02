@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeLabels } from "../../declutter";
-import { chipPlaces, fitPlaces, roomFit, type Seen3 } from "./room";
+import { chipPlaces, fitPlaces, roomFit, trackSteps, type Seen3 } from "./room";
 
 const W = 1000, H = 600, view = { w: W, h: H, f: 866, range: 1000 };
 /** where the camera after the fit draws each place */
@@ -61,6 +61,16 @@ describe("M5: the fit holds the page for no longer with more objects", () => {
     roomFit(many, low, panels, [], work);
     expect(work.places).toBeGreaterThan(0);
     expect(work.places).toBeLessThanOrEqual(400 * (1 + 7 * 357 + 81));
+  });
+});
+
+describe("M5: asking where the tracks are drawn costs no more with more of them", () => {
+  it("looks at about 400 points over all of them", () => {
+    for (const n of [1, 5, 20]) {
+      const lengths = Array.from({ length: n }, () => 4000), looked = trackSteps(lengths).reduce((sum, step, i) => sum + Math.ceil(lengths[i] / step), 0);
+      expect(looked).toBeLessThanOrEqual(400);
+    }
+    expect(trackSteps([30, 30])).toEqual([1, 1]);
   });
 });
 

@@ -1,9 +1,9 @@
 /* W9 / M5: what is written on the map keeps apart, off the panels and off the window's edge - by its worth (words, below), then the distances,
-   then the log's modes and events, then the places' names (declutter.ts): checked a few times a second after a frame, not every frame */
+   then the log's modes and events, then the places' names (declutter.ts): checked at most five times a second after a frame, not every frame */
 import { joinNames, placeLabels, type PlacedLabel } from "../../declutter";
 import { visualOrder } from "../../mapObjects";
 import type { C } from "../globe3dParts";
-import { panelBoxes } from "./room";
+import { panelBoxes, trackSteps } from "./room";
 import { distanceBox, distancePlace, type ScreenBox } from "./distancePlace";
 import { sizeRings } from "./sizes";
 import type { Drawn, GlobeParts, GlobeView } from "./view";
@@ -82,7 +82,7 @@ export type Ranked = Label & { svPrio?: number };
 const stood = new WeakMap<Label, number>();
 
 /** The cells of the screen a drawn track passes through: asked of a label's place (`covers`). */
-const CELL = 6, SAMPLES = 1500;
+const CELL = 6;
 export function trackCells(points: ({ x: number; y: number } | undefined)[]): (b: ScreenBox) => boolean {
   const cells = new Set<number>(), key = (i: number, j: number) => i * 10000 + j;
   points.forEach((p, k) => {
@@ -99,9 +99,10 @@ export function trackCells(points: ({ x: number; y: number } | undefined)[]): (b
 /** ... of the tracks as they are on the screen now (`undefined` breaks the line: a gap, the next track). */
 function tracksOn(cz: C, w: Widget, G: GlobeParts) {
   const out: ({ x: number; y: number } | undefined)[] = [];
-  for (const d of G.drawn.values()) {
-    if (![d.full, d.part, ...(d.runs?.map((r) => r.line) ?? [])].some((l) => l?.show)) continue;
-    const step = Math.max(1, Math.ceil(d.pos.length / SAMPLES));
+  const drawn = [...G.drawn.values()].filter((d) => [d.full, d.part, ...(d.runs?.map((r) => r.line) ?? [])].some((l) => l?.show));
+  const steps = trackSteps(drawn.map((d) => d.pos.length));
+  for (const [n, d] of drawn.entries()) {
+    const step = steps[n];
     for (let i = 0; i < d.pos.length; i += step) {
       out.push(cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.pos[i]));
       for (let k = i; k < i + step; k++) if (d.cuts.has(k)) { out.push(undefined); break; }
@@ -194,21 +195,30 @@ function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection,
   return changed;
 }
 
+/** While the camera moves, where the tracks are on the screen is asked only this often (ms). */
+const CELLS_EVERY = 600;
+
 /** The returned function ends it. */
 export function keepApart(view: GlobeView, w: Widget): () => void {
   const { scene3 } = view, cz = view.cz!;
-  let last = 0, again = 0;
+  let last = 0, again = 0, late = 0, on = { of: "", at: -CELLS_EVERY, covers: (_: ScreenBox): boolean => false };
+  const covered = (G: GlobeParts, now: number) => {
+    const of = `${w.camera.viewMatrix} ${view.live.shownT} ${[...G.drawn.keys()]}`;
+    if (of !== on.of && now - on.at >= CELLS_EVERY) on = { of, at: now, covers: tracksOn(cz, w, G) };
+    else if (of !== on.of && !late) late = window.setTimeout(() => { late = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, CELLS_EVERY);      // (the last look is a true one)
+    return on.covers;
+  };
   return w.scene.postRender.addEventListener(() => {
     const now = performance.now(), G = scene3.current;
     // (the view is drawn on request: a frame too soon asks for one more, or the names would stay as they were)
-    if (now - last < 150) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 160); return; }
+    if (now - last < 200) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 210); return; }
     last = now;
     G.stand?.();
     const { moved, points } = placeNames(cz, w, G, () => sizeRings(view, w));
     // the panels first, and the marks of the points aimed at; then the words by their worth, then the distances
     const placed = panelBoxes(w.canvas);
     for (const d of G.drawn.values()) { const q = d.mark?.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.mark.position) : undefined; if (q) placed.push({ x: q.x - 9, y: q.y - 9, w: 18, h: 18 }); }
-    const all = words(G), covers = tracksOn(cz, w, G), said = placeWords(cz, w, all.filter((x) => x.prio < 6), placed, covers), far = placeDistances(view, cz, w, G, placed, points);
+    const all = words(G), covers = covered(G, now), said = placeWords(cz, w, all.filter((x) => x.prio < 6), placed, covers), far = placeDistances(view, cz, w, G, placed, points);
     const maps = placeWords(cz, w, all.filter((x) => x.prio === 6), placed, covers);
     if (moved || said || far || maps) w.scene.requestRender();
     if (G.eventLabels?.length && placeEvents(cz, w, G.eventLabels, placed, points, covers)) w.scene.requestRender();
