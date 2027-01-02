@@ -1,0 +1,155 @@
+n,recording,signal,story,order,verdict,rule,S,L,M,why
+1,investigate_1,Motor1,yes,yes,right,none,0,0,0,Motor1 begins 76.46; Wind before 76.26 (+10)
+2,investigate_1,Motor3,yes,yes,right,none,0,0,0,Motor3 begins 29.72; Wind before 29.52 (+10); Vibe_Z before 29.62 (+5)
+3,investigate_1,Vibe_Z,yes,yes,right,none,0,0,1,Vibe_Z begins 77.42; Motor3 before 76.46 (+48); Motor1 before 76.46 (+48); Roll before 76.68 (+37)
+4,investigate_2,Motor1,yes,yes,right,none,0,0,0,Motor1 begins 77.46; Wind before 76.51 (+95); Vibe_Z before 76.61 (+85); Roll before 76.94 (+52)
+5,investigate_2,Vibe_Z,yes,yes,right,none,0,0,0,Vibe_Z begins 77.66; Roll before 76.94 (+72); Wind before 77.56 (+10); Motor3 before 77.62 (+4)
+6,investigate_2,Motor3,yes,yes,right,none,0,0,0,Motor3 begins 23.46; Wind before 23.26 (+20); Vibe_Z before 23.36 (+10)
+7,investigate_3,Roll,yes,yes,right,none,0,0,0,Roll begins 47.84; Vibe_Z before 46.88 (+24); Motor3 before 46.96 (+22); Motor1 before 46.96 (+22)
+8,investigate_3,Motor1,yes,yes,right,none,0,0,0,Motor1 begins 24.72; Wind before 24.52 (+5)
+9,investigate_3,Vibe_Z,yes,yes,right,none,0,0,1,Vibe_Z begins 47.92; Motor3 before 46.96 (+24); Motor1 before 46.96 (+24); Roll before 47.16 (+19)
+10,investigate_4,Motor3,yes,yes,right,none,0,0,0,Motor3 begins 72.71; Wind before 71.76 (+95); Vibe_Z before 71.86 (+85); Motor1 before 71.96 (+75)
+11,investigate_4,Roll,yes,no,right,none,0,1,0,Roll begins 28.96; Wind cannotTell 28.76 (+20); Vibe_Z cannotTell 28.86 (+10); Motor3 cannotTell 28.96 (+0)
+12,investigate_4,Motor1,yes,yes,right,none,0,0,0,Motor1 begins 28.96; Wind before 28.76 (+20); Vibe_Z before 28.86 (+10)
+13,investigate_5,Vibe_Z,yes,yes,right,none,0,0,0,Vibe_Z begins 53.12; Wind before 53.02 (+5)
+14,investigate_5,Roll,yes,yes,right,none,0,0,0,Roll begins 71.86; Vibe_Z before 70.86 (+50); Motor3 before 70.96 (+45); Motor1 before 71.72 (+7)
+15,investigate_5,Wind,no,no,no story,none,0,0,0,Wind begins 27.02 | headline chance
+16,investigate_6,Motor3,yes,yes,right,none,0,0,0,Motor3 begins 71.22; Wind before 71.02 (+10)
+17,investigate_6,Vibe_Z,yes,yes,right,none,0,0,0,Vibe_Z begins 46.42; Motor1 before 45.46 (+48); Motor3 before 46.22 (+10); Wind before 46.32 (+5)
+18,investigate_6,Wind,yes,yes,right,none,0,0,0,Wind begins 46.32; Vibe_Z before 45.36 (+48); Motor3 before 45.46 (+43); Motor1 before 45.46 (+43)
+19,nav_fault_1,ctrl.aileron [deg],yes,no,wrong,W3,0,0,0,"aileron runs away from 55.70 (elevator at its limit); band opens 57.22, moved 1.03 by then, sd 0.59 (1.92 from its own turning point)"
+20,nav_fault_1,imu.p [deg/s],yes,no,wrong,W3,0,0,0,"imu.p runs away from 55.70; band opens 57.22, moved 0.51 by then, sd 0.30"
+21,nav_fault_1,true.qx,yes,no,right,none,0,1,1,"HARD: runaway read from the elevator limit (55.7), not from the drift at 30.4; true.qx begins 57.06; true.qy with 56.98 (+4); nav.pitch [deg] cannotTell 55.7 (+68); true.q [deg/s] cannotTell 55.7 (+68)"
+22,nav_fault_2,true.yaw [deg],yes,no,right,none,0,0,1,true.yaw [deg] begins 50.48; true.roll [deg] with 50.48 (+0)
+23,nav_fault_2,true.qy,yes,no,right,none,0,1,1,HARD: as 21 (57.0); true.qy begins 58.32; true.qz cannotTell 57 (+33); nav.pitch [deg] cannotTell 57 (+33); true.q [deg/s] cannotTell 57 (+33)
+24,nav_fault_2,true.pitch [deg],yes,yes,right,none,0,0,1,HARD: as 21 (57.0); true.pitch [deg] begins 60.24; imu.q [deg/s] before 57 (+81); true.qy before 58.32 (+48); true.qx before 58.36 (+47)
+25,nav_fault_3,nav.status,yes,yes,right,none,0,0,1,nav.status begins 39.44; nav.q [deg/s] before 38.68 (+38)
+26,nav_fault_3,true.q [deg/s],yes,no,wrong,W3,0,0,1,"lines imu.p and aileron run away from 58.40; band opens 59.88, moved 0.49 / 0.97 by then, sd 0.15 / 0.31"
+27,nav_fault_3,ctrl.throttle [%],yes,no,right,none,0,1,1,HARD: as 21 (58.4); ctrl.throttle [%] begins 58.4; nav.pitch [deg] cannotTell 58.4 (+0); true.roll [deg] cannotTell 61.6 (-160); true.yaw [deg] cannotTell 61.6 (-160)
+28,param_change_1,pump.flow [l/min],no,no,no story,none,0,0,1,pump.flow [l/min] begins 6.5 | headline nothing
+29,param_change_1,cmd.current [A],yes,no,right,none,0,0,0,cmd.current [A] begins 6.5; motor.torque [N*m] with 6.5 (+0)
+30,param_change_1,shaft.speed [rad/s],yes,no,right,none,0,0,0,shaft.speed [rad/s] begins 6.5; cmd.current [A] cannotTell 6.5 (+0); motor.torque [N*m] cannotTell 6.5 (+0)
+31,param_change_2,cmd.current [A],yes,no,right,none,0,0,0,cmd.current [A] begins 7.3; motor.torque [N*m] with 7.3 (+0)
+32,param_change_2,motor.torque [N*m],yes,no,right,none,0,0,0,motor.torque [N*m] begins 7.3; cmd.current [A] with 7.3 (+0)
+33,param_change_3,cmd.current [A],yes,no,right,none,0,0,0,cmd.current [A] begins 6.7; motor.torque [N*m] with 6.7 (+0)
+34,param_change_3,motor.torque [N*m],yes,no,right,none,0,0,0,motor.torque [N*m] begins 28.9; cmd.current [A] with 28.9 (+0)
+35,param_change_4,motor.torque [N*m],yes,no,right,none,0,0,0,motor.torque [N*m] begins 7.1; cmd.current [A] with 7.1 (+0)
+36,param_change_4,shaft.speed [rad/s],no,no,no story,none,0,0,1,shaft.speed [rad/s] begins 7.1 | headline nothing
+37,param_change_4,cmd.current [A],yes,no,right,none,0,0,0,cmd.current [A] begins 7.1; motor.torque [N*m] with 7.1 (+0)
+38,param_change_5,cmd.current [A],yes,no,right,none,0,0,0,cmd.current [A] begins 7.4; motor.torque [N*m] with 7.4 (+0)
+39,param_change_5,motor.torque [N*m],yes,no,right,none,0,0,0,motor.torque [N*m] begins 7.4; cmd.current [A] with 7.4 (+0)
+40,sim_vs_flight_1,ATT.DesPitch,yes,no,right,none,0,0,0,ATT.DesPitch begins 7.63; RATE.PDes with 7.61 (+1)
+41,sim_vs_flight_1,IMU.GyrY,yes,yes,right,none,0,0,0,IMU.GyrY begins 7.654; RATE.PDes before 7.61 (+3); ATT.DesPitch before 7.63 (+2)
+42,sim_vs_flight_1,RATE.PDes,yes,yes,right,none,0,0,0,RATE.PDes begins 7.61; RATE.P before 6.45 (+58); ATT.DesPitch with 7.63 (-1)
+43,sim_vs_flight_2,IMU.GyrX,yes,yes,right,none,0,0,0,IMU.GyrX begins 18.474; RATE.R before 17.73 (+19); RATE.RDes before 18.13 (+9); ATT.DesRoll before 18.17 (+8)
+44,sim_vs_flight_2,ATT.Roll,yes,yes,right,none,0,0,1,ATT.Roll begins 38.65; IMU.GyrX before 37.906 (+18)
+45,sim_vs_flight_2,ATT.DesPitch,yes,no,right,none,0,0,0,ATT.DesPitch begins 8.21; RATE.PDes with 8.17 (+1)
+46,sim_vs_flight_3,RATE.R,yes,yes,right,none,0,0,0,RATE.R begins 7.29; RATE.RDes before 6.93 (+18); ATT.DesRoll before 6.95 (+17); IMU.GyrX before 6.974 (+15)
+47,sim_vs_flight_3,IMU.GyrX,yes,yes,wrong,W3,0,0,0,"GyrX turns at 7.274; band opens 7.354, moved 0.15 rad/s by then (sd 0.005, vibration 0.04); mark 7.422, 0.15 s late"
+48,sim_vs_flight_3,RATE.PDes,yes,yes,right,none,0,0,0,RATE.PDes begins 37.09; RATE.P before 36.33 (+38); ATT.DesPitch with 37.11 (-1)
+49,sim_vs_flight_4,IMU.GyrY,yes,yes,right,none,0,0,0,IMU.GyrY begins 16.722; RATE.PDes before 16.39 (+17); ATT.DesPitch before 16.41 (+16); RATE.P before 16.43 (+15)
+50,sim_vs_flight_4,RATE.PDes,yes,no,right,none,0,0,0,RATE.PDes begins 16.39; ATT.DesPitch with 16.41 (-1)
+51,sim_vs_flight_4,RATE.RDes,yes,yes,right,none,0,0,0,RATE.RDes begins 28.49; IMU.GyrX before 27.334 (+57); ATT.DesRoll with 28.51 (-1)
+52,can_bus_1,Drive.vehicle_speed,yes,no,right,none,0,0,0,Drive.vehicle_speed begins 10.9; Drive.accel_pedal with 10.9 (+0)
+53,can_bus_1,Brake.pedal,yes,no,right,none,0,0,0,Brake.pedal begins 37.12; Brake.pressure with 37.12 (+0)
+54,can_bus_1,Brake.wss_fault,yes,yes,right,none,0,0,0,Brake.wss_fault begins 18.28; WheelSpeeds.fl before 18.16 (+6); Brake.abs_state with 18.28 (+0)
+55,can_bus_2,WheelSpeeds.fl,no,no,no story,none,0,0,0,WheelSpeeds.fl begins 17.68 | headline chance
+56,can_bus_2,WheelSpeeds.rl,yes,no,right,none,0,0,0,WheelSpeeds.rl begins 8.68; Motor.speed cannotTell 8.68 (+0); Drive.accel_pedal cannotTell 8.8 (+0); Drive.vehicle_speed cannotTell 8.8 (+0)
+57,can_bus_2,Drive.accel_pedal,yes,no,right,none,0,0,1,Drive.accel_pedal begins 8.8; Drive.vehicle_speed with 8.8 (+0)
+58,can_bus_3,WheelSpeeds.rl,yes,no,right,none,0,0,0,WheelSpeeds.rl begins 9.86; Motor.speed cannotTell 9.86 (+0); Motor.torque_cmd cannotTell 9.86 (+0); Drive.vehicle_speed cannotTell 9.9 (+0)
+59,can_bus_3,Motor.torque,yes,no,right,none,0,0,0,Motor.torque begins 37.14; Motor.speed with 37.14 (+0); Motor.torque_cmd with 37.14 (+0)
+60,can_bus_3,Motor.speed,yes,no,right,none,0,0,1,Motor.speed begins 9.86; Motor.torque_cmd with 9.86 (+0); Motor.torque with 9.86 (+0)
+61,can_bus_4,WheelSpeeds.rr,yes,no,right,none,0,0,1,WheelSpeeds.rr begins 36.52; Motor.torque_cmd cannotTell 36.52 (+0); Drive.accel_pedal cannotTell 36.6 (+0); Motor.speed cannotTell 36.52 (+0)
+62,can_bus_4,Drive.accel_pedal,yes,no,right,none,0,0,1,EDGE: vehicle_speed first moved at 11.0 = the near edge; Drive.accel_pedal begins 11; Drive.vehicle_speed with 11 (+0); Battery.voltage with 11 (+0); Battery.current with 11 (+0)
+63,can_bus_4,WheelSpeeds.rl,yes,no,right,none,0,0,1,WheelSpeeds.rl begins 36.52; Motor.torque_cmd cannotTell 36.52 (+0); Drive.accel_pedal cannotTell 36.6 (+0); WheelSpeeds.fl cannotTell 36.52 (+0)
+64,dyno_1,Coolant_C,yes,no,right,none,0,0,0,Coolant_C begins 29.1; RPM cannotTell 29.1 (+0); Throttle_pct cannotTell 29.1 (+0); Power_kW cannotTell 29.1 (+0)
+65,dyno_1,Torque_Nm,yes,no,right,none,0,0,0,Torque_Nm begins 29.1; RPM with 29.1 (+0); Throttle_pct with 29.1 (+0)
+66,dyno_1,Vibration_g,yes,yes,wrong,W1,0,0,0,"RPM and Throttle said 0.2 s before; vibration first moves 39.1 (same sample), its rise 39.2 (one sample)"
+67,dyno_2,Coolant_C,yes,no,right,none,0,0,0,Coolant_C begins 28.4; RPM cannotTell 28.4 (+0); Throttle_pct cannotTell 28.4 (+0); Power_kW cannotTell 28.4 (+0)
+68,dyno_2,Vibration_g,yes,no,right,none,0,0,0,Vibration_g begins 14.2; RPM with 14.2 (+0); Throttle_pct with 14.2 (+0); Power_kW with 14.2 (+0)
+69,dyno_2,Torque_Nm,yes,no,right,none,0,0,0,Torque_Nm begins 28.4; RPM with 28.4 (+0); Throttle_pct with 28.4 (+0); Power_kW with 28.4 (+0)
+70,dyno_3,Torque_Nm,yes,no,right,none,0,0,0,Torque_Nm begins 23.2; RPM with 23.2 (+0); Throttle_pct with 23.2 (+0); Power_kW with 23.2 (+0)
+71,dyno_3,Vibration_g,yes,yes,wrong,W1,0,0,1,"Power said 0.4 s before; begins 11.2, the vibration falls from 11.4: one sample of 5 Hz"
+72,dyno_3,BSFC_g_kWh,yes,yes,right,none,0,0,1,"EDGE: BSFC rises from 47.6 = the near edge, moved 10.9 there, sd 1.4; BSFC_g_kWh begins 47.6; Power_kW before 47.2 (+2); Coolant_C before 47.2 (+2)"
+73,dyno_4,Vibration_g,yes,yes,wrong,W1,0,0,1,"Throttle, Power, Torque said 0.4 s before; by the twin all four begin at 11.1. HARD: 0.35 s of the creep are under the noise"
+74,dyno_4,RPM,yes,no,wrong,nojump,0,0,0,"*no jump*: RPM goes 1500 to 5500 from 47.1 to 48.0, under the pointer"
+75,dyno_4,Torque_Nm,yes,no,right,none,0,0,0,Torque_Nm begins 35.1; RPM cannotTell 35.1 (+0); Throttle_pct cannotTell 35.1 (+0); Power_kW cannotTell 35.1 (+0)
+76,servo_1,cmd.pos_cmd,no,no,no story,none,0,0,0,cmd.pos_cmd begins 1.19 | headline alone
+77,servo_1,plant.pos,yes,no,right,none,0,0,1,plant.pos begins 1.19; cmd.pos_cmd cannotTell 1.19 (+0)
+78,servo_1,drive.current,yes,yes,right,none,0,0,0,drive.current begins 10.15; cmd.pos_cmd before 9.595 (+111)
+79,servo_2,cmd.pos_cmd,no,no,no story,none,0,0,0,cmd.pos_cmd begins 4.46 | headline alone
+80,servo_2,plant.pos,yes,no,right,none,0,0,1,plant.pos begins 4.452; cmd.pos_cmd cannotTell 4.46 (+0)
+81,servo_2,drive.current,yes,yes,right,none,0,0,0,drive.current begins 4.97; cmd.pos_cmd before 4.46 (+51)
+82,servo_3,cmd.pos_cmd,no,no,no story,none,0,0,0,cmd.pos_cmd begins 4 | headline alone
+83,servo_3,plant.pos,yes,no,right,none,0,0,1,plant.pos begins 4; cmd.pos_cmd cannotTell 4 (+0)
+84,servo_3,drive.current,yes,yes,right,none,0,0,0,drive.current begins 4.515; cmd.pos_cmd before 4 (+103)
+85,servo_4,plant.pos,yes,no,right,none,0,0,1,plant.pos begins 9.482; cmd.pos_cmd cannotTell 9.485 (+0)
+86,servo_4,drive.current,yes,yes,right,none,0,0,0,drive.current begins 10.035; cmd.pos_cmd before 9.485 (+110)
+87,servo_4,cmd.pos_cmd,no,no,no story,none,0,0,0,cmd.pos_cmd begins 9.485 | headline alone
+88,homework_1,meas.y,yes,no,right,none,0,1,0,meas.y begins 1.49; sim.u cannotTell 1.46 (+3); meas.u cannotTell 1.46 (+3); sim.y cannotTell 1.462 (+2)
+89,homework_1,sim.y,yes,no,right,none,0,0,0,sim.y begins 1.462; sim.u with 1.46 (+1)
+90,homework_1,meas.u,yes,no,right,none,0,1,0,meas.u begins 1.46; sim.u cannotTell 1.46 (+0); sim.y cannotTell 1.462 (-1); meas.y cannotTell 1.49 (-3)
+91,report_demo_1,ctrl.roll [deg],yes,no,right,none,0,0,0,ctrl.roll [deg] begins 151; sim.att.roll [deg] cannotTell 151 (+0)
+92,report_demo_1,sim.att.roll [deg],yes,yes,right,none,0,0,0,"the line is the same roll, its earlier rise: true, and misleading; sim.att.roll [deg] begins 151; ctrl.roll [deg] before 149.9 (+11)"
+93,report_demo_2,ctrl.roll [deg],yes,no,right,none,0,1,0,ctrl.roll [deg] begins 144; sim.att.roll [deg] cannotTell 148 (-20)
+94,report_demo_2,sim.att.roll [deg],yes,no,right,none,0,1,0,sim.att.roll [deg] begins 148; ctrl.roll [deg] cannotTell 144 (+20)
+95,press_1,ctrl.valve_cmd,yes,no,right,none,0,0,0,ctrl.valve_cmd begins 2.73; ctrl.pos_cmd [mm] with 2.73 (+0)
+96,press_1,ram.pos [mm],yes,no,wrong,nojump,0,0,0,*no jump*: the ram moves 70 mm from 9.895 and is on its way under the pointer. HARD: it is a long climb there
+97,press_1,valve.spool,yes,yes,right,none,0,0,1,valve.spool begins 10.502; ctrl.pos_cmd [mm] before 9.89 (+62); valve.p_supply [bar] before 9.892 (+305); ram.force [kN] before 10.135 (+74)
+98,press_2,valve.p_supply [bar],yes,no,right,none,1,1,0,valve.p_supply [bar] begins 24.456; valve.p_b [bar] cannotTell 19.412 (+2522)
+99,press_2,valve.p_a [bar],yes,no,right,none,0,0,1,valve.p_a [bar] begins 16.662; ctrl.pos_cmd [mm] cannotTell 16.66 (+1); ram.vel [mm/s] cannotTell 16.665 (+0); ram.pos [mm] cannotTell 16.665 (+0)
+100,press_2,valve.spool,yes,no,right,none,0,0,1,valve.spool begins 16.662; ctrl.pos_cmd [mm] cannotTell 16.66 (+1); ram.vel [mm/s] cannotTell 16.665 (+0); ram.pos [mm] cannotTell 16.665 (+0)
+101,press_3,ram.pos [mm],yes,yes,wrong,W1,0,0,1,"valve_cmd said 0.09 s before; 23.94 and 23.95, one sample of 50 Hz"
+102,press_3,ctrl.pos_cmd [mm],yes,no,right,none,0,0,0,"two lines one sample apart have bands apart, but no order is said of them; ctrl.pos_cmd [mm] begins 23.94; ctrl.valve_cmd cannotTell 23.94 (+0); valve.p_a [bar] cannotTell 23.944 (-1); ram.pos [mm] cannotTell 23.95 (-1)"
+103,press_3,valve.p_supply [bar],yes,no,right,none,0,0,0,valve.p_supply [bar] begins 17.292; valve.spool cannotTell 17.292 (+0); ctrl.valve_cmd cannotTell 17.3 (+0); ram.pos [mm] cannotTell 17.3 (+0)
+104,press_4,ram.pos [mm],yes,no,right,none,0,1,1,ram.pos [mm] begins 2.345; ctrl.pos_cmd [mm] cannotTell 2.34 (+1); ctrl.valve_cmd cannotTell 2.34 (+1); ram.force [kN] cannotTell 2.615 (-54)
+105,press_4,ctrl.valve_cmd,yes,no,right,none,0,0,0,ctrl.valve_cmd begins 2.34; ctrl.pos_cmd [mm] with 2.34 (+0)
+106,press_4,valve.p_a [bar],yes,no,right,none,0,1,1,valve.p_a [bar] begins 2.614; ctrl.pos_cmd [mm] cannotTell 2.34 (+28); ctrl.valve_cmd cannotTell 2.34 (+28); ram.pos [mm] cannotTell 2.345 (+54)
+107,press_5,ram.pos [mm],yes,no,right,none,0,0,1,ram.pos [mm] begins 16.695; ram.vel [mm/s] with 16.695 (+0)
+108,press_5,pump.current [A],yes,no,right,none,0,0,1,pump.current [A] begins 16.7; ctrl.pos_cmd [mm] with 16.69 (+0); ctrl.valve_cmd with 16.69 (+0)
+109,press_5,valve.p_supply [bar],yes,no,right,none,0,0,0,valve.p_supply [bar] begins 16.692; valve.spool with 16.692 (+0)
+110,press_6,valve.spool,yes,no,right,none,0,0,1,valve.spool begins 17.664; valve.p_a [bar] with 17.664 (+0); valve.p_b [bar] with 17.664 (+0)
+111,press_6,ctrl.valve_cmd,yes,no,right,none,0,0,0,ctrl.valve_cmd begins 17.66; ctrl.pos_cmd [mm] with 17.66 (+0)
+112,press_6,valve.p_supply [bar],yes,no,right,none,0,0,1,valve.p_supply [bar] begins 17.664; ctrl.pos_cmd [mm] cannotTell 17.66 (+1); ctrl.valve_cmd cannotTell 17.66 (+1); ram.pos [mm] cannotTell 17.67 (+0)
+113,press_7,valve.p_supply [bar],yes,no,right,none,0,0,1,valve.p_supply [bar] begins 3.332; ctrl.pos_cmd [mm] cannotTell 3.34 (+0); ctrl.valve_cmd cannotTell 3.34 (+0); ram.pos [mm] cannotTell 3.34 (+0)
+114,press_7,ctrl.pos_cmd [mm],yes,no,right,none,0,0,0,ctrl.pos_cmd [mm] begins 16.72; ctrl.valve_cmd with 16.72 (+0)
+115,press_7,valve.p_a [bar],yes,no,right,none,0,0,1,valve.p_a [bar] begins 16.724; ctrl.pos_cmd [mm] cannotTell 16.72 (+1); ctrl.valve_cmd cannotTell 16.72 (+1); ram.pos [mm] cannotTell 16.73 (+0)
+116,press_8,valve.p_supply [bar],yes,no,right,none,0,0,0,valve.p_supply [bar] begins 9.822; ctrl.valve_cmd cannotTell 9.82 (+1); valve.spool cannotTell 9.822 (+0); ram.pos [mm] cannotTell 9.825 (+0)
+117,press_8,ram.vel [mm/s],yes,yes,wrong,W1,0,0,1,"valve_cmd and pos_cmd said 0.005 s before; 9.82 and 9.825, one sample of 100 Hz"
+118,press_8,valve.p_a [bar],yes,no,right,none,0,0,0,valve.p_a [bar] begins 9.822; ctrl.valve_cmd cannotTell 9.82 (+1); valve.spool cannotTell 9.822 (+0); ram.pos [mm] cannotTell 9.825 (+0)
+119,press_9,ctrl.pos_cmd [mm],yes,no,right,none,0,0,0,ctrl.pos_cmd [mm] begins 17.11; ctrl.valve_cmd with 17.11 (+0)
+120,press_9,pump.current [A],yes,no,right,none,0,0,1,pump.current [A] begins 3.04; ctrl.pos_cmd [mm] cannotTell 3.03 (+0); ctrl.valve_cmd cannotTell 3.03 (+0); ram.pos [mm] cannotTell 3.035 (+0)
+121,press_9,ram.force [kN],yes,no,right,none,0,0,0,ram.force [kN] begins 17.115; ctrl.pos_cmd [mm] cannotTell 17.11 (+1); ctrl.valve_cmd cannotTell 17.11 (+1); ram.pos [mm] cannotTell 17.115 (+0)
+122,press_10,valve.p_a [bar],yes,no,right,none,0,0,1,valve.p_a [bar] begins 9.022; ctrl.pos_cmd [mm] cannotTell 9.02 (+1); ctrl.valve_cmd cannotTell 9.02 (+1); ram.pos [mm] cannotTell 9.025 (+0)
+123,press_10,valve.p_supply [bar],no,no,no story,none,0,0,0,valve.p_supply [bar] begins 2.99 | headline nothing
+124,press_10,valve.spool,yes,no,right,none,0,0,0,valve.spool begins 9.022; ctrl.pos_cmd [mm] cannotTell 9.02 (+1); ctrl.valve_cmd cannotTell 9.02 (+1); ram.pos [mm] cannotTell 9.025 (+0)
+125,battery_1,pump.duty [%],yes,no,right,none,0,0,1,pump.duty [%] begins 11; load.demand [A] cannotTell 10.78 (+0); pump.rpm [rpm] cannotTell 11.25 (-1); pump.flow [l/min] cannotTell 11.25 (-1)
+126,battery_1,bms.limit [A],yes,no,wrong,W3,0,1,1,"voltage falls from 23.68; band opens 24.50, moved 1.39 V by then (sd 0.25); mark 25.18, 1.5 s late"
+127,battery_1,pack.current [A],yes,no,right,none,0,0,0,pack.current [A] begins 23.68; load.demand [A] cannotTell 23.66 (+1); pack.power [kW] cannotTell 23.68 (+0); heat.heat [W] cannotTell 23.75 (+0)
+128,battery_2,heat.cell [degC],yes,no,right,none,0,0,1,heat.cell [degC] begins 11.5; load.demand [A] cannotTell 11 (+2); pump.duty [%] cannotTell 11.5 (+0); pump.flow [l/min] cannotTell 11.75 (-1)
+129,battery_2,pack.current [A],yes,no,right,none,0,0,0,pack.current [A] begins 11.02; load.demand [A] cannotTell 11 (+1); pump.duty [%] cannotTell 11.5 (-1); heat.cell [degC] cannotTell 11.5 (-1)
+130,battery_2,pump.flow [l/min],yes,no,right,none,0,1,1,pump.flow [l/min] begins 11.75; load.demand [A] cannotTell 11 (+3); pump.duty [%] cannotTell 11.5 (+1); heat.cell [degC] cannotTell 11.5 (+1)
+131,battery_3,load.demand [A],yes,no,right,none,0,0,0,load.demand [A] begins 10.44; pack.voltage [V] with 10.44 (+0)
+132,battery_3,heat.cell [degC],yes,yes,wrong,W1,0,0,0,"pack.current said 0.56 s before; 10.44 and 10.5, the same sample of 2 Hz"
+133,battery_3,pump.duty [%],yes,no,right,none,0,0,0,"EDGE: cell first moved at 10.5 = the near edge, 1.6 sd; pump.duty [%] begins 10.5; heat.heat [W] with 10.5 (+0); heat.cell [degC] with 10.5 (+0)"
+134,battery_4,bms.limit [A],no,no,no story,none,0,0,1,bms.limit [A] begins 22.9 | headline nothing
+135,battery_4,pump.duty [%],yes,no,right,none,0,0,0,pump.duty [%] begins 11; load.demand [A] cannotTell 10.72 (+1); pump.rpm [rpm] cannotTell 11.25 (-1); heat.cell [degC] cannotTell 11.25 (-1)
+136,battery_4,pump.flow [l/min],yes,no,right,none,0,0,1,pump.flow [l/min] begins 11.25; load.demand [A] cannotTell 10.72 (+2); pump.duty [%] cannotTell 11 (+1); heat.cell [degC] cannotTell 11.25 (+0)
+137,battery_5,heat.cell [degC],yes,no,right,none,0,1,1,heat.cell [degC] begins 21.25; pack.voltage [V] cannotTell 21.38 (-1); pack.power [kW] cannotTell 21.38 (-1); pack.current [A] cannotTell 22.12 (-4)
+138,battery_5,load.demand [A],no,no,no story,none,0,0,0,load.demand [A] begins 48.56 | headline nothing
+139,battery_5,pump.duty [%],yes,no,right,none,0,0,1,"EDGE: heat first moved at 9.5 = the near edge, 2.9 W, no noise; pump.duty [%] begins 9.5; heat.heat [W] with 9.5 (+0)"
+140,battery_6,heat.cell [degC],yes,no,right,none,0,0,1,heat.cell [degC] begins 41.5; load.demand [A] cannotTell 40.92 (+1); pack.current [A] cannotTell 40.92 (+1); pump.duty [%] cannotTell 41 (+1)
+141,battery_6,pump.flow [l/min],yes,no,right,none,0,0,1,pump.flow [l/min] begins 41.5; load.demand [A] cannotTell 40.92 (+1); pack.current [A] cannotTell 40.92 (+1); pump.duty [%] cannotTell 41 (+1)
+142,battery_6,pack.power [kW],yes,no,right,none,0,0,0,pack.power [kW] begins 40.92; load.demand [A] cannotTell 40.92 (+0); pack.current [A] cannotTell 40.92 (+0); pump.duty [%] cannotTell 41 (+0)
+143,battery_7,pack.voltage [V],yes,no,right,none,0,0,1,pack.voltage [V] begins 23.72; load.demand [A] cannotTell 23.72 (+0); pump.duty [%] cannotTell 24 (-1); heat.cell [degC] cannotTell 24 (-1)
+144,battery_7,heat.heat [W],yes,no,right,none,0,0,1,heat.heat [W] begins 23.75; pump.duty [%] with 24 (-1)
+145,battery_7,heat.cell [degC],yes,no,right,none,0,0,1,heat.cell [degC] begins 24; load.demand [A] cannotTell 23.72 (+1); pump.rpm [rpm] cannotTell 23.75 (+1); pump.duty [%] cannotTell 24 (+0)
+146,battery_8,heat.heat [W],yes,no,right,none,0,0,0,heat.heat [W] begins 26.75; pack.current [A] cannotTell 26.54 (+0); pump.duty [%] cannotTell 27 (-1); heat.cell [degC] cannotTell 27 (-1)
+147,battery_8,pack.power [kW],yes,no,right,none,0,0,1,pack.power [kW] begins 26.54; heat.heat [W] cannotTell 26.75 (+0); pump.duty [%] cannotTell 27 (-1); heat.cell [degC] cannotTell 27 (-1)
+148,battery_8,bms.limit [A],yes,no,right,none,0,1,1,bms.limit [A] begins 31.7; pump.coolant [degC] cannotTell 38 (-25)
+149,battery_9,pump.rpm [rpm],yes,no,right,none,0,0,0,pump.rpm [rpm] begins 48; pump.flow [l/min] with 48 (+0); load.demand [A] cannotTell 47.9 (+0); bms.limit [A] cannotTell 48 (+0)
+150,battery_9,bms.limit [A],no,no,no story,none,0,0,1,bms.limit [A] begins 28.5 | headline nothing
+151,battery_9,heat.heat [W],yes,yes,wrong,W1,0,0,1,"headline and line: demand 0.26 s before; 21.74 and 21.75, the same sample of 4 Hz (heat moved 114 W at 21.75, sd 8)"
+152,battery_10,pack.current [A],yes,no,right,none,0,0,0,pack.current [A] begins 21.8; load.demand [A] with 21.76 (+1); pack.power [kW] with 21.8 (+0)
+153,battery_10,pump.duty [%],yes,no,right,none,0,0,0,pump.duty [%] begins 10.5; load.demand [A] cannotTell 10.04 (+0); pack.current [A] cannotTell 10.04 (+0); pump.flow [l/min] cannotTell 11 (-1)
+154,battery_10,pump.flow [l/min],yes,no,right,none,0,0,1,pump.flow [l/min] begins 11; load.demand [A] cannotTell 10.04 (+1); pump.duty [%] cannotTell 10.5 (+1); pack.current [A] cannotTell 10.04 (+1)
