@@ -73,3 +73,24 @@ A question whose answer shows at least one line beside the asked signal is a **s
 The event that is judged is the one that moved the asked signal at the pointed time (*The truth*). A later move of the same signal within one event (its way back, its settling) has its own beginning: read it from the noise-free twin (`twins.npz`), not from `first_t`.
 Counted apart: S; *cannot be told* where the twins give an order of more than two samples of the slower (lost, L); the true driver recorded and on no line (M).
 Two judges, neither sees the other's verdicts before both are done. Where they part: the manager, with both reasons written down.
+
+# The result (2027-01-02): it FAILS where an order is given
+
+Two judges, each alone; tables with a reason for each of the 154: `tools/spread_trial2/verdicts_judge1.csv`, `verdicts_judge2.csv`.
+
+| | Judge 1 | Judge 2 | Limit | |
+|---|---|---|---|---|
+| wrong of all stories (142) | 18, 12.7 % | 14, 9.9 % | 20 % | holds |
+| **wrong of those with an order (42)** | **9, 21.4 %** (10 - 37) | **8, 19.0 %** (9 - 34) | 10 % | **fails** |
+
+They found the same seven false orders (W1): 66, 71, 73, 101, 117, 132, 151; the same two *there is no jump here* (74, 96); no stranger in a headline, no headline against its lines. They part only on `nav_fault` (a growth with no clear start: where does it begin?): no reading of it brings the orders under 10 %.
+*Cannot be told* is the headline of 60 of 154. So the picture with a stepping line is not built as it was planned, and these questions are spent.
+
+## What the seven have in common (the manager, on the spent questions)
+The gap between the two bands, in samples of the slower of the two: 66: 1, 1; 71: 1; 73: 2, 2, 1; 101: 1; 117: 0, 0; 132: 0.1; 151: 0. **Every false order rests on two samples of the slower or less**; of the 33 to 34 right ones all but two or three (41, 72, 8 near it) have a line with more.
+The band says in which samples a beginning can lie if it is seen as soon as it is there. One that starts softly, or is recorded slowly, is seen a sample or two later.
+
+**The rule to be tried:** an order needs more than two samples of the slower between the two bands; one sample is enough where both are steps from one sample to the next. Else *with* or *cannot be told*, as the bands say. It was read off these questions, so it proves nothing until it is asked of new ones.
+
+## For the next set
+`trial_new.py`: the press's *load* is made with kind `step` and adds 6,000 m to the command, no load is put on the ram (press_2, 4, 7, 9). `dyno` at 20 Hz has repeated time stamps (time rounded to 0.1 s). *No other signal moved in this time* was said in 28 and 36, where others had moved by a quarter of their range.
