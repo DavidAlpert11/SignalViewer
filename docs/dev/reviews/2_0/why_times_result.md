@@ -159,3 +159,26 @@ and *ramps, noise 10 %* -5.3 (true losses: wider bands). Bursts and manoeuvres a
 - The roll at 207.092: its band begins at 206.85 and holds the sample (206.93) in which the command turns. At 60.7 it is asked to be there, and not when.
 - One expected answer changed: the plant's controller at 1,501 s, written once a second, beside the inflow at 1,500.0: *before* -> *cannot tell*.
 - A signal that only shakes more about the jump is still counted among those that *did not move*: what the answer says of a burst, it says of the signal asked about.
+
+# The third mend: the last change before the trial (Tal, 2027-01-02)
+
+Rules, worlds and limits were written and committed before the engine was changed. *Today*: the engine as it was, 100 answers of seeds from 8,800,000, asked after the limits were written.
+
+**Why.** *Whether anything moved before it cannot be told* is said of 44 of the first trial's 161 questions (27 %), and then no signal at all is shown.
+
+**The rules**
+1. Under that sentence, and only there, up to three of *cannot be told* are shown: an event or a command first (a state, then a value that is set), then the larger beside its own scatter, then the nearer: the rule `jump_short.py` already has.
+   Those that may be the asked signal itself, smoothed, come last. Those in another file are never shown there: how far off they are is not known, so *about the same time* would be a claim. Each with the band it is known in. Ties stand as in the file.
+2. *Clearly larger*: **1.5 times** the largest change that was surely before (a spike counts half, as before). Then the one that may be in the jump's moment leads, and the earlier one is said beside it. The headline does not say then that nothing before can be told.
+3. *One signal written twice*: both bands the same (to a tenth of a sample), **and** the samples of the rise and 8 on each side lie on one straight line against each other to 1 % of the jump (rms) and the last digits. The same band alone may be chance, and stays *cannot be told*.
+
+**The new worlds and their limits** (`tools/accuracy_why_times.py`)
+
+| World | False when | Limit | Today |
+|---|---|---|---|
+| P moves a little 0.5 - 2.5 s before, and 1.6 - 1.85 times as much in the jump's very moment; no noise / 3 % | P told before or after; the earlier not said beside; the headline says that nothing can be told | 5 % | 8 / 100 % |
+| one signal written twice, turned over or scaled; no noise / 3 % | anything but *with* | 2 % | 9 / 100 % |
+| a command among ten others that set off about then, S a growth with no clear start | under *cannot be told*: no line, more than three, one of another group, or the command not among them | 1 % | 76 % |
+
+As they were: *it moves twice* 2 %; every other limit of the contract and of row 16.
+**The older lines that are scored again:** those in which at least one answer of 60 tuning seeds differs between the two engines, found by comparing whole answers, and every world of *when did it begin*.

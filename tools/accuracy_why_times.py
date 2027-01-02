@@ -235,6 +235,49 @@ def moved_twice(jumps):
     return make
 
 
+# ------------------------------------------------------------------ the three of the last change before the trial (why_times_result.md, *The third mend*)
+def little_then_much(noise):
+    def make(r):
+        """P moves a little surely before the jump, and in its very moment by far more (1.6 - 1.85 times): what it did in that moment is what there is to say of it, and the little one beside it."""
+        dt = float(r.choice([.01, .02, .05]))
+        t = np.arange(0, 60, dt)
+        k, rise = int(r.integers(len(t) // 3, 2 * len(t) // 3)), r.uniform(8 * dt, 1, 2)
+        s, p = (10 * soft(t, t[k], int(r.choice([0, 1, 2])), x) for x in rise)
+        p = p + 10 * r.uniform(.54, .625) * (t >= t[k] - r.uniform(.5, 2.5)) * r.choice([-1, 1])
+        w = pointed(t, t[k], 1.5)
+        w.false_if, w.leads = ORDER, True
+        w.sig["S"], w.sig["P"] = ((t, np.round(y + 10 * noise * r.normal(size=len(t)), 4)) for y in (s, p * r.choice([-1, 1])))
+        return w
+    return make
+
+
+def turned_over(noise):
+    def make(r):
+        """One signal written twice, turned over or in another unit: whatever is not known of when it began, the two began together."""
+        t, dt, n, k = clock(r)
+        rise = r.uniform(8 * dt, max(1.0, 20 * dt))
+        y = np.round(10 * soft(t, t[k], int(r.choice([0, 1, 2, 3])), rise) + 10 * noise * r.normal(size=n), 4)
+        w = pointed(t, t[k], max(rise / 3, 3 * dt))
+        w.sig["S"], w.sig["P"], w.one_thing = (t, y), (t, np.round(y * r.choice([-1, 180 / np.pi, -.1, 3.6]), 6)), True
+        return w
+    return make
+
+
+def command_in_a_crowd(r):
+    """A growth with no clear start, a command that steps somewhere in it, and ten others that set off about then: where nothing can be ordered, the command is among the three that are shown."""
+    w = growing(float(r.choice([.01, .03])))(r)
+    t, k, tau = w.sig["S"][0], int(np.searchsorted(w.sig["S"][0], w.at)), (w.b - w.at)
+    for i in range(10):
+        at, rise = w.at + r.uniform(-1.5, .5) * tau, r.uniform(.5, 3) * tau
+        y = r.uniform(5, 50) * soft(t, at, int(r.choice([0, 1, 2])), rise) * r.choice([-1, 1])
+        w.sig[f"C{i}"] = (t, np.round(y + float(r.choice([0, .01, .03])) * np.ptp(y) * r.normal(size=len(t)), 3))
+    if r.random() < .5:
+        w.states.add("P")
+    w.false_if, w.nearest = (), "P"
+    del w.grown, k
+    return w
+
+
 # ------------------------------------------------------------------ and what is truly apart is still found
 def apart(samples, noise):
     def make(r):
@@ -280,7 +323,10 @@ FALSE = {**{f"one step of one loop, noise {n:.0%}": one_loop(n) for n in (0, .01
 # the three of the second reading, each with what may be false at the most
 MORE = {**{f"a growth with no clear start, noise {n:.0%}": (growing(n), .01) for n in (0, .01, .03)},
         **{f"a step that stays in a stretch 5 times louder, {m:g} times the noise round it": (step_in_a_burst(m), most) for m, most in ((8, .02), (5.5, .05), (4, AT_FOUR))},
-        **{f"it moves twice, a step and then slowly about the jump, {n} jump{'s' * (n > 1)}": (moved_twice(n), .02) for n in (1, 3)}}
+        **{f"it moves twice, a step and then slowly about the jump, {n} jump{'s' * (n > 1)}": (moved_twice(n), .02) for n in (1, 3)},
+        **{f"it moves a little before, and far more in the jump's moment, noise {n:.0%}": (little_then_much(n), .05) for n in (0, .03)},
+        **{f"one signal written twice, turned over or scaled, noise {n:.0%}": (turned_over(n), .02) for n in (0, .03)},
+        "a command among ten others that set off about then": (command_in_a_crowd, .01)}
 # what is found: the limit
 FOUND = {"steps 2 samples apart": (apart(2, 0), .95), "steps 3 samples apart, noise 5 %": (apart(3, .05), .95),
          "smooth, half to a whole rise before, no noise": (smooth_starts(0, True), .75), "smooth, half to a whole rise before, noise 3 %": (smooth_starts(.03, True), .60),
@@ -346,6 +392,18 @@ def judge(w, ans):
             bad.append("P cannot be told, and has no line")
         if ans["short"]["said"] == "untold":
             bad.append("the headline says that nothing can be told")
+    if hasattr(w, "leads") and j:
+        if "P" in stands and not any(a["group"] == "before" for a in stands["P"][1]["also"]) and stands["P"][0] != "before":
+            bad.append("what P did before is not said beside it")
+        if ans["short"]["said"] == "untold":
+            bad.append("the headline says that nothing can be told")
+    if hasattr(w, "one_thing") and j and place != "with":
+        bad.append(f"the same signal, told {place}")
+    if hasattr(w, "nearest") and j:
+        lines = [x for _g, x in stands.values() if x["lead"]]
+        place = "another headline" if ans["short"]["said"] != "untold" else f"{len(lines)} shown"
+        if ans["short"]["said"] == "untold" and not (1 <= len(lines) <= 3 and w.nearest in [x["name"] for x in lines] and all(x["group"] == "cannotTell" for x in lines)):
+            bad.append(f"cannot be told, and shown are {[x['name'] for x in lines]}")
     found = None
     if getattr(w, "found", None) == "before":
         found = place == "before"
