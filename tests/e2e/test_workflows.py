@@ -80,7 +80,7 @@ def _goto_folder(pg, folder):
     # like a person: wait until the dialog shows its first folder, then type a path
     pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
     pg.fill(".crumbs input", folder); pg.press(".crumbs input", "Enter")
-    pg.wait_for_function(f"document.querySelector('.crumbs input').value === {json.dumps(folder)}")
+    pg.wait_for_function(f"document.querySelector('.crumbs').dataset.folder === {json.dumps(folder)}")
 
 
 def _open(pg, folder, names):
