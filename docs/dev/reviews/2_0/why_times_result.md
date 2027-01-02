@@ -224,3 +224,23 @@ The older lines: at most 0.90 % (a smoothed copy), then 0.75 % (bursts of 20 cha
 
 **Known and left.** A signal written twice and rounded after it was scaled can have another band, for its last digit looks finer than it is: it stays *cannot be told* (the 18 of 2,000).
 A candidate of another file is never among the three; where there is nothing else the sentence stands alone, and the fold counts it.
+
+# The fourth mend: an order needs more than two samples of the slower between the bands (Tal, 2027-01-02)
+
+Written and committed before the engine was changed. **Why:** the second trial (`spread_trial2.md`): of 42 questions in which an order was given 8 - 9 were false (limit 1 in 10), the same seven for both judges, and each of the seven rests on two samples or less of the slower signal.
+No world of row 16 shows it: theirs are recorded at one rate, or leave by steps. The questions of that trial are spent: that the seven go shows that the rule does what it says, not that it is right.
+
+**The rules**
+1. *Before* / *after* only where more than two samples of the slower of the two lie between the two bands. One sample is enough where both are steps from one sample to the next. A signal written only when it changes has no sample of its own: then the other's; two of them keep their own times. Else *with* (as the widths say today) or *cannot be told*, and a reason of its own: too near.
+2. What is counted over the jumps stays what it was: first seen, by one sample or more. But then the words say *seen first at 3 of its 3*, never *before*.
+3. Two lines beside each other are said to be in an order only by the same rule (`together`).
+4. Pointed at a later part of a climb: the climb, from where it began (the rule that `in_stretch` has). The list looks back at least to the early edge of the jump's own band.
+5. *No other signal moved in this time* only where none did: one that moved by a tenth of its range or more in that time, with no beginning of a move found in it, is named, and is not counted among those that did not move.
+6. A command that was surely moved before, and moves again and larger in the jump's moment, keeps its line and its headline (by the earlier step: *changed 1 s before it*). Copies of the asked signal come last.
+
+**Known answers of the tests** (`backend/tests/test_why_samples.py`): bands at 2 and 250 Hz with 0.5, 1, 1.5, 2 and 2.1 slow samples between them (only the last is an order; with two steps from 1 on); a soft start beside a step at one moment and two samples apart (no order); two steps one apart (*with*) and two (*before*);
+an entry of an event log one sample before a step (*with*), two (*before*), and two before a soft start (no order); one that is first seen a sample or two before each of 3 jumps (no order, and still more often than chance).
+
+**A new world**, for none has it: *one moment, two rates*: two signals that set off at the same moment, each at its own rate (2 to 250 Hz) and in its own way (a step, a line, a square, a cube, S-shaped), no noise / 3 %. False: an order. Limit 1 %.
+
+**No limit is loosened.** Expected to miss: *found* of smooth starts (75 / 60 %) and *the true predecessor* (95 %: it is asked from one sample of each on). Steps 2 and 3 apart should hold.
