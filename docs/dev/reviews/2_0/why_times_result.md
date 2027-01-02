@@ -287,3 +287,29 @@ Expected answers that changed in the tests: Vibe_Z beside Wind at 38 s, an entry
 Written and committed before the engine was changed. *Two samples of the slower* was counted in the usual (median) sample time of the whole recording: a recorder that slows down before the jump, or writes in bursts, has another one there.
 **The rule:** the largest step that was really recorded at the band of the signal (touching it) or between the two bands. The exception of two steps the same: one such step. What is counted over the jumps stays as it was.
 **Two new worlds**, false: an order; limit **1 %** each: *one moment, one of them recorded 20 times slower from 20 s before it*, and *in bursts of 3 samples* (a pause of 15, 30 or 50 samples). Every other limit as it was.
+
+**What was done**
+- The engine asks the steps themselves (`jump_here.pause`, `order_of`), for two lines beside each other too. The exception of two steps does not hold over a pause: what looks like a step there may be any part of a climb.
+- Left after the first try, in bursts: each pause hides a part of a climb, and each part was told as a step of its own, a quarter of the climb late. Now the band reaches back over every pause before which the samples were off their level already (`jumps._over_pauses`).
+- What is told of a climb pointed at past its first part says so; the list of one pointed at on its way says *just before it began*; *more often than chance* of what was at some jumps only seen first says *seen first*; nothing is said of all the others where one could not be read.
+
+**A second scored run**: seeds from 9,900,000, the engine of 7e326020e, and only the kinds that this change can touch (the next unused seeds: from 10,000,000). On 40 tuning seeds of each of the 139 kinds the whole answers of both engines were compared: besides the two new worlds only *an uneven clock, holes* differs (32 of 40); it was asked too.
+
+| | Result | Limit | The engine of 0e5d3cc5d |
+|---|---|---|---|
+| recorded 20 times slower from 20 s before it | **2.25 % (45 of 2,000), a miss** | 1 % | 7.3 % (22 of 300, tuning seeds) |
+| recorded in bursts of 3 samples | **1.75 % (35 of 2,000), a miss** | 1 % | 11.7 % (35 of 300, tuning seeds) |
+| one moment, two rates, no noise / 3 % | **1.60 / 1.25 %, misses** | 1 % | 1.50 / 1.55 % |
+| found: smooth, half to a whole rise before, noise 3 % | **47.3 %, a miss** | 60 % | 51.3 % (no answer of it differs between the two: other dice) |
+| one step of one loop, no noise / 1 / 3 % | 0.40 / 0.55 / 0.60 % | 1 % | 0.45 / 0.60 / 0.65 % |
+| a growth with no clear start, no noise / 1 / 3 % | 0 / 0 / 0 | 1 % | 0 / 0 / 0.70 % |
+| found: steps 2 and 3 apart; smooth, no noise; one sample before each of 3 / 7 | 100, 99.7; 82.7; 99.7 / 100 % | 95; 75; 85 / 99 | 100, 100; 82.0; 99.7 / 100 |
+| an uneven clock, holes | 0 of 300 | 1 % | 0 |
+
+*The true predecessor* was not asked again: no answer of its kinds differed.
+
+**What is left is not the sample time.** In nearly all of the 36 false answers of the two new worlds that were read (1,800 of tuning seeds) the later one had risen by 3 % or less before its band begins, and in more than half of them it is the evenly recorded one: a soft start that lasts up to 8 s, told half a second and more late.
+With BOTH recorded evenly the same starts are put in a false order in **76 of 900 (8.4 %)** at 100 Hz: two samples are then 0.02 s. No world of the list has that (*two smooth starts* rise within 1 s, or 20 samples). This is the finder's band, not this rule, and it is the largest false order that is known.
+
+**Lost:** in *an uneven clock, holes* *before* is said of 29 and not 84 of 318 that truly came before (150 tuning seeds): with its clock uneven by a third and one sample in ten missing, the largest step there is two to three usual ones.
+The second trial's questions are answered as by 0e5d3cc5d (the seven false orders gone), the same 11 of 12 true steps step, and `heavy_payload.csv` has Wind, Vibe_Z and Motor3 before the roll, more often than chance, at 38 and 91 s.

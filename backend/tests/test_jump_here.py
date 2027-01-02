@@ -43,7 +43,7 @@ def test_each_case_of_the_senior_has_its_answer(name):
     assert not false and right == len(SEEDS)
 
 
-def _by_the_best_guess(p, s, dt_p, dt_s):
+def _by_the_best_guess(p, s, dt_p, dt_s, slow=None):
     return ("before" if p.t < s.t else "after" if p.t > s.t else "with"), ""
 
 
