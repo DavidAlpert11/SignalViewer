@@ -2,15 +2,15 @@
    seen between them. Screen boxes in the canvas' own pixels. */
 import type { ScreenBox } from "./distancePlace";
 
-/** What stands over the map: the bar and the Map button, the docks' cards, the mini map, the words at the bottom, the credits. */
-const PANELS = ".map-bar, .map-dock > *, .g3-mini, .g3-cam-hint, .g3-measure, .g3-own, .ground-note, .map-layers-btn, .globe3d-credits";
+/** What stands over the map: the bar and the Map button, the docks' cards, the mini map, the words at the bottom, the credits. What comes with the
+ *  pointer (its position's box, the camera's line) is no panel: nothing moves because a pointer is over the map. */
+const PANELS = ".map-bar, .map-dock > *:not(.geo-readout), .g3-mini, .g3-measure, .g3-own, .ground-note, .map-layers-btn, .globe3d-credits";
 
 export function panelBoxes(canvas: HTMLCanvasElement, except?: Element | null): ScreenBox[] {
   const me = canvas.getBoundingClientRect();
   return [...(canvas.closest(".globe3d")?.querySelectorAll(PANELS) ?? [])].filter((el) => !except || !el.contains(except)).flatMap((el) => {
     const r = el.getBoundingClientRect();
-    // (the camera's line fades away by itself: gone, it is in nobody's way)
-    return r.width && r.height && !(el.classList.contains("g3-cam-hint") && getComputedStyle(el).opacity === "0") ? [{ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height }] : [];
+    return r.width && r.height ? [{ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height }] : [];
   });
 }
 

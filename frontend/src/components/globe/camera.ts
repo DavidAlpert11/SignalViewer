@@ -74,11 +74,9 @@ export function useFlights({ cz, widgetRef, live, plot }: GlobeView) {
 export function useFit(v: GlobeView, placesKey: string) {
   const { cz, widgetRef, scene3, live, plot, objects, tracks } = v;
   const fitView = useRef<import("cesium").Matrix4 | null>(null);
-  /* M5: the panels come after the first picture (the numbers, the relation, the words below). While nobody has touched the view since a fit, it is made
-     again for what stands over it then; a person's press, drag or key ends that. */
-  const held = useRef<{ again: () => void; panels: string; time: string } | null>(null);
   const viewRef = useRef(v);
   viewRef.current = v;
+  const settle = useRef<() => void>(() => {});          // ends the wait of the first fit
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || scene3.current.fitted) return;
@@ -110,40 +108,54 @@ export function useFit(v: GlobeView, placesKey: string) {
       return true;
     };
     fitView.current = null;
+    const first = !live.fitFlies;
+    settle.current();
     if (!frame(live.fitFlies && !reducedMotion() ? 1.2 : 0)) { live.framed ||= live.tracksRead; return; }
     scene3.current.fitted = live.framed = true;
     live.fitFlies = true;                              // P9: every later Fit flies there
-    held.current = { again: () => { frame(0); }, panels: boxesKey(w), time: timeKey() };
+    // M5: the panels come after the first picture. Until it has settled the fit is made again for them; after that only Fit fits
+    if (first) settle.current = untilSettled(cz, w, () => fitView.current, () => !viewRef.current.plot.followObject, () => { frame(0); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objects.length ? "" : placesKey]);
 
+  /* the words keep off a panel that comes, goes or opens (names.ts): the map is drawn once for it */
   useEffect(() => {
     const w = widgetRef.current, root = w?.canvas.closest(".globe3d");
     if (!cz || !w || !root) return;
-    let timer = 0;
-    const look = () => {
-      timer = 0;
-      const h = held.current;
-      if (!h || w.isDestroyed()) return;
-      const now = boxesKey(w);
-      if (now === h.panels) return;
-      if (viewRef.current.live.flight) { timer = window.setTimeout(look, 300); return; }      // (still on its way)
-      if (!fitView.current) return;
-      h.panels = now;
-      w.scene.requestRender();                         // the words keep off them too (names.ts)
-      if (h.time === timeKey() && !viewRef.current.plot.followObject && cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, fitView.current, 1e-3)) h.again();
-    };
+    let timer = 0, was = boxesKey(w);
+    const look = () => { timer = 0; if (w.isDestroyed()) return; const now = boxesKey(w); if (now !== was) { was = now; w.scene.requestRender(); } };
     const later = () => { timer ||= window.setTimeout(look, 150); };
-    const touched = () => { held.current = null; };
     const seen = new MutationObserver(later), sized = new ResizeObserver(later);
-    seen.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    seen.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
     sized.observe(root);
-    for (const e of ["pointerdown", "wheel", "keydown"]) root.addEventListener(e, touched, { capture: true, passive: true });
-    later();
-    return () => { window.clearTimeout(timer); seen.disconnect(); sized.disconnect(); for (const e of ["pointerdown", "wheel", "keydown"]) root.removeEventListener(e, touched, { capture: true }); };
+    return () => { window.clearTimeout(timer); seen.disconnect(); sized.disconnect(); settle.current(); };
   }, [cz, widgetRef]);
   return fitView;
 }
+
+/** how long the panels stay as they are before the first picture is settled, and the longest it is waited for */
+const QUIET = 2000, LATEST = 8000, NO_GROUND = 30_000;
+
+/** The first fit made again for the panels that arrive, until the picture has settled: QUIET ms with the ground there and no panel changing, at
+ *  most LATEST after the ground came. Whatever a person does on the map - the pointer over it, a press, the wheel, a key, the focus - ends it at
+ *  once, and so does anything else that moved the camera or the time. The returned function ends it. */
+function untilSettled(cz: C, w: import("cesium").CesiumWidget, fitted: () => import("cesium").Matrix4 | null, free: () => boolean, again: () => void): () => void {
+  const root = w.canvas.closest(".globe3d"), time = timeKey(), from = performance.now();
+  let panels = boxesKey(w), quiet = from, ground = 0, timer = 0;
+  root?.setAttribute("data-settling", "");             // (for the tests: the fit may still be made again)
+  const end = () => { root?.removeAttribute("data-settling"); window.clearInterval(timer); for (const e of THEIRS) root?.removeEventListener(e, end, { capture: true }); };
+  for (const e of THEIRS) root?.addEventListener(e, end, { capture: true, passive: true });
+  timer = window.setInterval(() => {
+    const at = fitted(), now = performance.now();
+    if (w.isDestroyed() || !free() || time !== timeKey() || (at && !cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, at, 1e-3))) { end(); return; }
+    ground ||= w.scene.globe.tilesLoaded ? now : 0;
+    const key = boxesKey(w);
+    if (key !== panels) { panels = key; quiet = now; w.scene.requestRender(); again(); }
+    else if (ground ? now - Math.max(quiet, ground) > QUIET || now - ground > LATEST : now - from > NO_GROUND) end();
+  }, 250);
+  return end;
+}
+const THEIRS = ["pointermove", "pointerdown", "wheel", "keydown", "focusin"];
 
 const boxesKey = (w: import("cesium").CesiumWidget) => [w.canvas.clientWidth, w.canvas.clientHeight, ...panelBoxes(w.canvas).flatMap((b) => [b.x, b.y, b.w, b.h])].map((x) => Math.round(x / 8)).join();
 const timeKey = () => { const c = useApp.getState().cursor; return `${c.on} ${c.t1}`; };

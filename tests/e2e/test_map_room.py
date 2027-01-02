@@ -1,6 +1,7 @@
 """M5: the track between the panels over the 3D map, and what is written on it off each other, off the panels and off the window's edge.
 Where there is room (1440x900, 1100x700) no place of a track is under a panel. Where there is none (900x600: a map 130-210 px high) the track
-keeps 80 % of the size it has with no panels, and no more of it is covered than before. A view a person touched is left as it is.
+keeps 80 % of the size it has with no panels, and no more of it is covered than before. The first fit is made again only until the picture has
+settled, and no longer once a person's pointer is on the map; after that only Fit moves the map, and an opened card stays where it is.
 
     python -m pytest tests/e2e/test_map_room.py -q
 """
@@ -18,7 +19,7 @@ EXAMPLES = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
 BEFORE = {"gnc_end_to_end/mission_run.csv": (0.0, 0.0), "bridge_inspection/field_test.csv": (0.152, 0.019), "ardupilot_lanes.csv": (0.218, 0.180),
           "report_demo/mission_gust.csv": (0.0, 0.0), "gps_nmea/city_drive.nmea": (0.095, 0.0)}
 PANELS = """const { widget: w, Cesium: C } = window.__svGlobe, me = w.canvas.getBoundingClientRect();
-  const panels = [...document.querySelectorAll('.map-bar, .map-dock > *, .g3-mini, .ground-note, .map-layers-btn')].map((e) => e.getBoundingClientRect()).filter((r) => r.width)
+  const panels = [...document.querySelectorAll('.map-bar, .map-dock > *:not(.geo-readout), .g3-mini, .ground-note, .map-layers-btn')].map((e) => e.getBoundingClientRect()).filter((r) => r.width)
     .map((r) => ({ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height }));
   const cross = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;"""
 # the places of the drawn tracks: how many are under a panel or outside the map, and how large they are drawn (the curtain is taken off: its foot is no track)
@@ -53,10 +54,22 @@ def _first_look(pg, path):
     pg.evaluate("window.__sv.state().commit((ws) => { for (const p of ws.tabs.find((t) => t.id === ws.activeTab).plots) p.curtain = false; return ws; })")
 
 
+def _fit(pg):
+    frames(pg, 4)
+    pg.locator(".globe3d").focus()
+    pg.keyboard.press("0")
+    frames(pg, 4)
+    camera_rests(pg)
+
+
 def _look(pg, lang, size):
     pg.evaluate("(l) => window.__sv.setState({ lang: l })", lang)
     pg.set_viewport_size({"width": size[0], "height": size[1]})
-    frames(pg, 4)
+    _fit(pg)
+
+
+def _settled(pg):
+    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded && !document.querySelector('.globe3d[data-settling]')", timeout=60000)
     camera_rests(pg)
 
 
@@ -67,21 +80,18 @@ def _words_apart(pg):
 def _free_size(pg):
     """how large the track is drawn by a fit with no panel in its way"""
     style = pg.add_style_tag(content=HIDE)
-    pg.locator(".globe3d").focus()
-    pg.keyboard.press("0")
-    frames(pg, 4)
-    camera_rests(pg)
+    _fit(pg)
     free = pg.evaluate(TRACK)
     style.evaluate("(e) => e.remove()")
-    pg.keyboard.press("0")
-    frames(pg, 4)
-    camera_rests(pg)
+    _fit(pg)
     return free
 
 
 @pytest.mark.parametrize("path", list(BEFORE))
 def test_the_first_look_has_the_track_between_the_panels(pg, path):
     _first_look(pg, path)
+    _settled(pg)                                                             # (the first look, as it comes: nothing pressed)
+    until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && !t.bad; }})()", timeout=20000)
     for i, lang in enumerate(("en", "he")):
         for size in ((1440, 900), (1100, 700)):
             _look(pg, lang, size)
@@ -95,6 +105,32 @@ def test_the_first_look_has_the_track_between_the_panels(pg, path):
         print("SHARE", path, lang, round(got["bad"] / got["n"], 3), "SIZE", round(got["w"] / free["w"], 2), round(got["h"] / free["h"], 2))
 
 
+def test_a_pointer_over_the_map_moves_nothing(pg):
+    pg.set_viewport_size({"width": 900, "height": 600})                      # (low: the pointer's box stands over the track)
+    _first_look(pg, "ardupilot_lanes.csv")
+    camera_rests(pg)
+    was = pg.evaluate(CAMERA)
+    box = pg.locator(".globe3d-host").bounding_box()
+    for x, y in ((0.3, 0.6), (0.5, 0.6), (0.6, 0.7), (0.55, 0.65)):           # the pointer's position gets its box
+        pg.mouse.move(box["x"] + x * box["width"], box["y"] + y * box["height"], steps=4)
+    pg.locator(".g3-readout").wait_for()
+    frames(pg, 30)
+    camera_rests(pg)
+    assert pg.evaluate(CAMERA) == was
+
+
+def test_after_the_first_picture_only_fit_moves_the_map(pg):
+    _first_look(pg, "ardupilot_lanes.csv")
+    _settled(pg)
+    was = pg.evaluate(CAMERA)
+    pg.set_viewport_size({"width": 900, "height": 600})                      # other panels, another shape: nobody asked to be moved
+    frames(pg, 30)
+    camera_rests(pg)
+    assert pg.evaluate(CAMERA) == was
+    _fit(pg)
+    assert pg.evaluate(CAMERA) != was
+
+
 def test_a_view_that_was_touched_stays_until_fit(pg):
     _first_look(pg, "ardupilot_lanes.csv")
     camera_rests(pg)
@@ -105,5 +141,5 @@ def test_a_view_that_was_touched_stays_until_fit(pg):
     frames(pg, 4)
     camera_rests(pg)
     assert pg.evaluate(CAMERA) == was
-    pg.keyboard.press("0")                                                   # Fit: again between the panels there are now
+    _fit(pg)                                                              # Fit: again between the panels there are now
     until(pg, f"(() => {{ const t = {TRACK}; return t.n > 100 && !t.bad; }})()", timeout=40000)
