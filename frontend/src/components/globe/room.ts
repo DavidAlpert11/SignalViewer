@@ -27,12 +27,37 @@ const MARK = 14;
  *  and what was found, more). */
 export type Seen3 = [x: number, y: number, z: number, worth?: number];
 
+/** how finely the moves of the target (to each side, up and down) and the distances are tried */
+const ACROSS = 10, DOWN = 8, DEPTHS = 6;
+
+/** The fit looks at no more places than this, over all the tracks together: 20 of them at 400 each held the page for seconds. */
+const MOST = 400;
+
+/** At most MOST of the places: what is worth more (ends, findings), the outermost ones (the size is theirs), and the rest evenly. The camera is
+ *  aimed by them; every one is drawn as it is. */
+export function fitPlaces(points: Seen3[]): Seen3[] {
+  if (points.length <= MOST) return points;
+  const keep = new Set<Seen3>();
+  for (const i of [0, 1, 2]) {
+    let low = points[0], high = points[0];
+    for (const p of points) { if (p[i]! < low[i]!) low = p; if (p[i]! > high[i]!) high = p; }
+    keep.add(low).add(high);
+  }
+  const more = points.filter((p) => (p[3] ?? 1) > 1), most = MOST / 2;
+  for (let i = 0; i < Math.min(most, more.length); i++) keep.add(more[Math.floor((i * more.length) / Math.min(most, more.length))]);
+  const rest = points.filter((p) => !keep.has(p)), n = MOST - keep.size;
+  for (let i = 0; i < n; i++) keep.add(rest[Math.floor((i * rest.length) / n)]);
+  return [...keep];
+}
+
 export interface Fit { range: number; a: number; b: number; /** which of the chip's places */ chip: number }
 
 /** Where the camera of a fit goes so that as little of the track as can be is under a panel or off the map. It looks `range` m from its target, `f`
  *  is its focal length in pixels; `chips`: the places the folded relation chip can stand in, its own first. Null: the picture stays as it was. Else
  *  the distance (never nearer, and the track never under SMALLEST of its size) and how far the target moves right and up. */
-export function roomFit(points: Seen3[], { w, h, f, range }: { w: number; h: number; f: number; range: number }, panels: ScreenBox[], chips: ScreenBox[] = []): Fit | null {
+export function roomFit(all: Seen3[], { w, h, f, range }: { w: number; h: number; f: number; range: number }, panels: ScreenBox[], chips: ScreenBox[] = [],
+  work?: { places: number }): Fit | null {
+  const points = fitPlaces(all);
   const clear = clearOf(h);
   const grow = (p: ScreenBox) => ({ x0: p.x - clear, y0: p.y - clear, x1: p.x + p.w + clear, y1: p.y + p.h + clear, p });
   const fixed = panels.map(grow), moving = chips.map(grow), n = Math.max(1, moving.length);
@@ -48,7 +73,7 @@ export function roomFit(points: Seen3[], { w, h, f, range }: { w: number; h: num
   const full = size(range, 0, 0);
   const largeEnough = (d: number, a: number, b: number) => size(d, a, b).every((v, i) => v >= SMALLEST * full[i] - 1e-6);
   let best: Fit = { range, a: 0, b: 0, chip: 0 }, least = Infinity;
-  const covered = new Float64Array(n);
+  const covered = new Float64Array(n), at = Float64Array.from(points.flatMap(([x, y, z, worth = 1]) => [x, y, z, worth]));
   // how many places are under a panel or off the map, whatever they are worth: never more than in the picture it started from
   const hidden = (d: number, a: number, b: number, chip: number) => points.reduce((sum, [x, y, z]) => {
     const sx = w / 2 + (f * (x - a)) / (d + z), sy = h / 2 - (f * (y - b)) / (d + z);
@@ -59,13 +84,14 @@ export function roomFit(points: Seen3[], { w, h, f, range }: { w: number; h: num
   // what is covered from `d` m with the target moved: kept when it beats the best so far (given up as soon as it cannot)
   const tryAt = (d: number, a: number, b: number) => {
     let rest = 0;
+    if (work) work.places += points.length;
     covered.fill(0);
-    for (const [x, y, z, worth = 1] of points) {
-      const far = d + z;
+    for (let k = 0; k < at.length; k += 4) {                    // (plain numbers and loops: this is asked of thousands of moves)
+      const x = at[k], y = at[k + 1], z = at[k + 2], worth = at[k + 3], far = d + z;
       if (far <= 0) return;
       const sx = w / 2 + (f * (x - a)) / far, sy = h / 2 - (f * (y - b)) / far, r = worth > 1 ? MARK : 0, edge = clear + r;
       let u = sx < 0 || sy < 0 || sx > w || sy > h ? 4 : sx < edge || sy < edge || sx > w - edge || sy > h - edge ? 1 : 0;      // (half a mark at the edge is as bad as under a panel)
-      if (!u) for (const g of fixed) u = Math.max(u, under(g, sx, sy, r));
+      if (!u) for (let i = 0; i < fixed.length; i++) { const v = under(fixed[i], sx, sy, r); if (v > u) u = v; }
       rest += u * worth;
       if (rest >= least) return;
       moving.forEach((g, i) => { covered[i] += Math.max(0, under(g, sx, sy, r) - u) * worth; });
@@ -83,9 +109,9 @@ export function roomFit(points: Seen3[], { w, h, f, range }: { w: number; h: num
   // the moves, in pixels at the target, the smallest first: on a tie the picture that changed least stays
   const grid = (nx: number, ny: number) => Array.from({ length: (2 * nx + 1) * (2 * ny + 1) }, (_, i) => [(i % (2 * nx + 1)) - nx, Math.floor(i / (2 * nx + 1)) - ny])
     .sort((p, q) => Math.hypot(p[0] / nx, p[1] / ny) - Math.hypot(q[0] / nx, q[1] / ny));
-  const sx = w / 32, sy = h / 24, moves = grid(16, 12);
-  for (let i = 0; i <= 8 && least > 0; i++) {
-    const d = range + ((lo - range) * i) / 8;
+  const sx = w / (2 * ACROSS), sy = h / (2 * DOWN), moves = grid(ACROSS, DOWN);
+  for (let i = 0; i <= DEPTHS && least > 0; i++) {
+    const d = range + ((lo - range) * i) / DEPTHS;
     for (const [mx, my] of moves) { if (least === 0) break; tryAt(d, (mx * sx * d) / f, (my * sy * d) / f); }
   }
   if (least > 0) { const at = best; for (const [mx, my] of grid(4, 4)) tryAt(at.range, at.a + (mx * sx * at.range) / f / 4, at.b + (my * sy * at.range) / f / 4); }

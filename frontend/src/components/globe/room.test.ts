@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeLabels } from "../../declutter";
-import { chipPlaces, roomFit, type Seen3 } from "./room";
+import { chipPlaces, fitPlaces, roomFit, type Seen3 } from "./room";
 
 const W = 1000, H = 600, view = { w: W, h: H, f: 866, range: 1000 };
 /** where the camera after the fit draws each place */
@@ -45,6 +45,22 @@ describe("M5: the fit into what the panels leave free", () => {
     expect(chips[0]).toEqual({ x: 792, y: 471, w: 200, h: 100 });
     expect(roomFit(low, view, [], chips)).toEqual({ range: view.range, a: 0, b: 0, chip: 1 });
     expect(roomFit(line.slice(15, 25), view, [], chips)).toBeNull();
+  });
+});
+
+describe("M5: the fit holds the page for no longer with more objects", () => {
+  // twenty vehicles of 400 places each, on a low map whose bar and words leave them no room
+  const many: Seen3[] = Array.from({ length: 8000 }, (_, i) => [-900 + (i % 400) * 4.5 + (i % 7), -200 + Math.floor(i / 400) * 20, (i % 13) * 3, i % 400 < 5 || i % 400 > 394 ? 60 : 1]);
+  const low = { w: 900, h: 180, f: 780, range: 1200 }, panels = [{ x: 8, y: 8, w: 330, h: 34 }, { x: 200, y: 150, w: 400, h: 24 }];
+  it("looks at 400 places at most, the outermost and the ends among them", () => {
+    const some = fitPlaces(many);
+    expect(some.length).toBeLessThanOrEqual(400);
+    for (const i of [0, 1]) expect([Math.min(...some.map((p) => p[i]!)), Math.max(...some.map((p) => p[i]!))]).toEqual([Math.min(...many.map((p) => p[i]!)), Math.max(...many.map((p) => p[i]!))]);
+    expect(some.filter((p) => p[3] === 60).length).toBeGreaterThan(100);
+    const work = { places: 0 };
+    roomFit(many, low, panels, [], work);
+    expect(work.places).toBeGreaterThan(0);
+    expect(work.places).toBeLessThanOrEqual(400 * (1 + 7 * 357 + 81));
   });
 });
 
