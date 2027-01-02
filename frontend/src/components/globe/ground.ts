@@ -13,7 +13,7 @@ import { borderTileStats, loadCountries, loadPlaces, mapInk, type Place } from "
 import type { C } from "../globe3dParts";
 import { borderProvider, globeNames, mapWithBorders, type Rect } from "../globeBorders";
 import { gridProvider, stepOf } from "../mapGrid";
-import { writtenBoxes } from "./names";
+import { crowded, writtenBoxes } from "./names";
 import type { GlobeView } from "./view";
 
 type Widget = import("cesium").CesiumWidget;
@@ -131,7 +131,7 @@ function useNamesOver({ cz, widgetRef, scene3, live, lightMode }: GlobeView, { b
     const taken = (): Rect[] => {
       const out: Rect[] = [];
       const add = (l: import("cesium").Label, body = false) => {
-        if (!l.show) return;
+        if (!l.show || crowded(l)) return;
         const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
         if (!p) return;
         out.push({ x: p.x + l.pixelOffset.x - 4, y: p.y + l.pixelOffset.y - 9, w: l.text.length * 6.6 + 12, h: 18 });

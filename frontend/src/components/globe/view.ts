@@ -36,6 +36,9 @@ export const noParts = (): GlobeParts => ({ models: new Map(), lines: null, part
 
 export type Seen = "angle" | "above" | "side";
 
+/** Where the folded relation chip stands when the fit moved it from its corner (px from the map's edges). */
+export type ChipAt = { left?: number; right?: number; top?: number; bottom?: number };
+
 /** What the view knows between one drawing and the next, and its parts tell each other: one object for its whole life, no render of React
  *  when it changes. */
 export interface Live {
@@ -47,7 +50,7 @@ export interface Live {
   /** the parts of each object that turn, and those of a person's own file that can */ moving: Map<string, MovingParts>; ownModels: WeakMap<object, string[]>;
   /** a model's half size as its file has it, and each object's as drawn (m) */ ownReach: WeakMap<object, number>; reaches: Map<string, number>;
   /** a person's own file on a point that does not move (a building): its true size at every distance, and never hidden */ still: Set<string>;
-  /** a model's least size on the screen, before what stands beside it is asked; whether one is drawn larger than it is */ basePx: Map<string, number>; larger: boolean; onLarger: (v: boolean) => void;
+  /** a model's least size on the screen, before what stands beside it is asked; whether one is drawn larger than it is */ basePx: Map<string, number>; larger: boolean; onLarger: (v: boolean) => void; onChip: (at: ChipAt | null) => void;
   /** the pairs that are one vehicle (tracks.ts) */ oneVehicle: Set<string>;
   /** where the objects would come down now (comesDown.ts): Fit has them in view */ down: Cart[];
   /** the heights of a point aimed at that has none of its own */ aimHeights: Map<string, Float64Array | null>;
@@ -67,7 +70,7 @@ export interface Live {
   pick: (id: string, second: boolean) => void; focus: () => void;
 }
 export const newLive = (seen: Seen): Live => ({ terrainV: 0, pointerT: null, own: null, measuring: false, places: [], scene: { size: 0, near: () => true }, states: new Map(), from: null, moving: new Map(),
-  ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, oneVehicle: new Set(), down: [], aimHeights: new Map(), distanceAt: new Map(),
+  ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, onChip: () => {}, oneVehicle: new Set(), down: [], aimHeights: new Map(), distanceAt: new Map(),
   linkMats: new Map(), offBy: null, upFresh: false, fly: null, flight: null, ownFlight: false, sunMs: NaN, movedAt: -1e9, lighter: false, redraw: () => {}, shownT: null, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
 
 export interface GlobeView {
