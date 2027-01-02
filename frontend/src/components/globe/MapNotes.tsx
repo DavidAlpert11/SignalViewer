@@ -15,7 +15,7 @@ export default function MapNotes({ notes }: { notes: Note[] }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [any]);
-  useLayoutEffect(() => { const el = row.current; if (el && !last && el.scrollWidth > el.clientWidth + 1) setFit({ of, step: step + 1 }); });
+  useLayoutEffect(() => { const el = row.current; if (el && !last && el.scrollWidth > el.clientWidth + 1) setFit({ of, step: step + 1 }); }, [last, of, step]);
   useEscape(() => setOpen(false), open);
   if (!any) return null;
   const one = (n: Note) => (n.go ? <button className={`ground-under${n.strong ? " strong" : ""}`} title={n.title} onClick={() => { setOpen(false); n.go!(); }}>{n.text}</button> : <span className={n.strong ? "strong" : undefined} title={n.title}>{n.text}</span>);
