@@ -42,6 +42,11 @@ WORDS = "(() => {" + PANELS + """ const pen = document.createElement('canvas').g
   said.forEach((a, i) => { if (a.x < 0 || a.y < 0 || a.x + a.w > me.width || a.y + a.h > me.height) bad.push([a.t, 'edge']);
     if (panels.some((r) => cross(a, r))) bad.push([a.t, 'panel']); said.slice(i + 1).forEach((b) => { if (cross(a, b)) bad.push([a.t, b.t]); }); });
   return { n: said.length, bad }; })()"""
+BOX = WORDS.replace("(() => {", "((name) => {", 1).replace("return { n: said.length, bad }; })()", "return said.find((x) => x.t.startsWith(name)); })")
+PLACES = "(() => {" + PANELS + """ const out = [];
+  for (let i = 0; i < w.scene.primitives.length; i++) { const c = w.scene.primitives.get(i); if (!(c instanceof C.PolylineCollection)) continue;
+    for (let k = 0; k < c.length; k++) { const l = c.get(k); if (l.show && l.positions.length > 2) for (const p of l.positions) { const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, p); if (s) out.push([s.x, s.y]); } } }
+  return out; })()"""
 CAMERA = "(() => { const c = window.__svGlobe.widget.camera; return [c.positionWC.x, c.positionWC.y, c.positionWC.z, c.heading, c.pitch].map((v) => Math.round(v * 100) / 100); })()"
 HIDE = ".map-bar, .map-dock > *, .g3-mini, .g3-cam-hint, .g3-measure, .g3-own, .ground-note, .map-layers-btn, .globe3d-credits { display: none !important }"
 
@@ -128,6 +133,8 @@ def test_after_the_first_picture_only_fit_moves_the_map(pg):
     frames(pg, 30)
     camera_rests(pg)
     assert pg.evaluate(CAMERA) == was
+    # the words are placed by where the track is in the map as it is now (the camera did not move: they were placed by where it had been)
+    until(pg, f"(() => {{ const h = {BOX}('Highest'), on = {PLACES}; return h && !on.some(([x, y]) => x > h.x && x < h.x + h.w && y > h.y && y < h.y + h.h); }})()", timeout=20000)
     _fit(pg)
     assert pg.evaluate(CAMERA) != was
 
