@@ -106,3 +106,21 @@ Two judges, neither sees the other's verdicts before both are done. Where they p
 - **This set** was asked once, at 7e326020e: the 236 committed questions (five signals a recording, not three: decided before any answer, for the engine gives an order less often now). Its answers: `tools/spread_trial3/answers.txt`; 60 have an order on a line. Where the text above names b4f17ff5c and 154 questions, it is the second set's.
 - The slower one's sample is the time between its real samples there, not its usual one.
 - Limits, unchanged: at most 1 in 5 wrong of all stories; at most 1 in 10 of those with an order. What happens if it fails was written before (NEXT.md, 2027-01-02): the picture has bands alone and no stepping line, and *before* is kept for what came before 3 jumps of 3.
+
+# The result (2027-01-02): NOT passed, by one case
+
+| | Judge 1 | Judge 2 | The manager's ruling | Limit | |
+|---|---|---|---|---|---|
+| wrong of all stories (218) | 19, 8.7 % | 17, 7.8 % | 18 or 19 | 20 % | holds |
+| **wrong of those with an order (60)** | 7, 11.7 % | 6, 10.0 % | **7, 11.7 %** (5 - 23) | 10 % | **fails** |
+| a false order itself, of the 60 | 3 | 2 | 3 | - | told |
+
+They parted in two: 53 and 198 (which has no order on a line by both tables). **53 is wrong:** pointed at 9.55 s, the middle of a fall from 15.5 to -17.2, the page told of the climb after it, from 9.97 s. (193, a stranger by both, stays wrong too: read the other way it would be 6 of 60. A limit is not passed by choosing the reading.)
+Much better than the second trial (8 - 9 of 42), and both judges say of it: not yet. **No false order was found between two sharp changes.** The false ones are soft starts told late (176, 191: the gap between the bands was 4.5 and 11.5 samples, so no wider gap would have helped);
+the other wrong ones are headlines that name a stranger (178, 193, 194, 217: a controller's own tick of 0.04 % and less, the event before) and beginnings a sample or more off.
+
+## What follows, as it was written before the questions were asked
+1. The picture (screen B) has bands and no stepping line, and no headline of an order.
+2. *Moved before it* is said only of what came before the jump at 3 jumps of 3 or more. Of one jump the page says what the recording shows and no more: ***first seen** 0.8 s before it*, with its band; the same rows, in the order of time.
+3. To be asked anew on new recordings, if somebody wants it: *before* between two sharp changes. And for the engine: a tick of next to nothing is no *most likely worth a look*; the move that is pointed at is the one that is told (53); soft starts.
+These questions are spent.
