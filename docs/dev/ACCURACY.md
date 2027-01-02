@@ -1303,7 +1303,7 @@ Found by the reading after it (Adi), for the next change of the engine, neither 
 
 ### 2027-01-02, commit 0e5d3cc5d, rows 16 (by the builder; in pieces, judged by tools/accuracy_why.py)
 
-Scored once, on the seeds from 9800000, after the rule that the second trial of the picture asked for (*an order needs more than two samples of the slower signal between the two bands, one where both are steps*): all 137 kinds, **4 misses**. The engine is frozen at this commit for the third trial.
+Scored once, on the seeds from 9800000, after the rule that the second trial of the picture asked for (*an order needs more than two samples of the slower signal between the two bands, one where both are steps*): all 137 kinds, **4 misses**. (The engine was changed once more after it: the next entry.)
 All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md), *The fourth mend*.
 
 | Row | Measured | Limit | |
@@ -1316,3 +1316,17 @@ All the lines: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.
 | 16 | 60 signals of 1 M samples: 1.73 s | 2 s | ok |
 
 The price, chosen by the manager because a false order is worse than silence: *before* is said of 39.2 % of what truly came before (44.9), *cannot be told* of 13.0 % of the candidates (7.4). Hardest hit: one side at 1 - 4 Hz (67 -> 4 %), a lag and its command (82 -> 35 %).
+
+### 2027-01-02, commit 7e326020e, rows 16, a second run after a change (by the builder; the kinds the change can touch)
+
+A reading found the rule counted in the usual sample time of the whole recording, not in the one at the jump. Mended, and scored again, on the seeds from 9900000: 17 kinds and one more, **5 misses**. The engine is frozen at this commit for the third trial. Details: [`reviews/2_0/why_times_result.md`](reviews/2_0/why_times_result.md), *The fifth mend*.
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 16 | a recorder that slows down 20 times before the jump: an order, 2.25 % (7.3 before); samples that come in bursts: 1.75 % (11.7 before) | 1 % | **MISS** |
+| 16 | one moment, recorded at two rates, noise none / 3 %: 1.60 / 1.25 % | 1 % | **MISS** |
+| 16 | found: smooth starts, noise 3 %: 47.3 % | 60 % | **MISS** |
+| 16 | one step of one loop: 0.40 - 0.60 %; a growth with no clear start: 0 | 1 % | ok |
+| 16 | found: steps 2 and 3 samples apart 100 / 99.7 %; smooth, no noise 82.7 %; one sample before each of 3 / 7 jumps 99.7 / 100 % | 95; 75; 85 / 99 % | ok |
+
+Known, in no scored world: **soft starts of up to 8 s are told half a second or more late; two of them that begin at one moment, both recorded at 100 Hz, get an order in 8.4 % (76 of 900).**
