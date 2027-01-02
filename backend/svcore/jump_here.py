@@ -518,6 +518,16 @@ def _apart(f: Jumps, x: Jump, h: Jumps, z: Jump, most: float) -> bool:
     return between >= 0 and (between > 1.001 * NEED * most or order_of(f, x, h, z)[0] in ("before", "after"))
 
 
+def _in_order(out: Dict[str, Any], of: Dict[str, Jumps], bands: Dict[str, Jump]) -> None:
+    """Each group in the order of time, and beside each candidate those that it cannot be told apart from."""
+    ends = [e for x in bands.values() for e in (x.lo, x.hi)]
+    most = max((pause(of[i], x, min(ends), max(ends)) for i, x in bands.items()), default=0.0)
+    for group in GROUPS:
+        out[group].sort(key=lambda x: (x["change"]["hi"], x["change"]["t"]))   # (by when each surely had begun: the likeliest moment of a noisy one is a guess)
+        for x in out[group]:
+            x["together"] = [z["name"] for z in out[group] if z is not x and not _apart(of[x["id"]], bands[x["id"]], of[z["id"]], bands[z["id"]], most)]
+
+
 def moved(f: Jumps, lo: float, hi: float) -> bool:
     """Whether it was somewhere else at some time in [lo, hi], though no move of it began there (it was on its way, or goes slowly): by a tenth of all its range, and by more than its noise makes of it."""
     y = f.y[max(0, int(np.searchsorted(f.t, lo, "right")) - 1):int(np.searchsorted(f.t, hi, "right"))]
@@ -608,10 +618,6 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     how_busy = busier(asked_of, jumps, w, (begin, end)) if len(jumps) > 1 else {}
     least = most_before(asked_of, jumps, w) if len(jumps) > 1 else {}
     for i, f in asked_of.items():
-        if not len(f):
-            if moved(f, looked["from"], looked["to"]):
-                moving.append({"id": i, "name": names[i]})
-            continue
         other_clock = clocks.get(i) != clocks.get(asked.signal)
         known = span_of(f, (begin, end))
         c = cover(f.at, w, *known)
@@ -653,12 +659,7 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
                            # its other large changes beside the jump (the way back after a rise): not hidden behind the one it stands by
                            "also": [{"t": float(e.t), "rel": float(e.t - s.t), "size": float(e.size), "group": told[z][0]}
                                     for z, e in sorted(((z, near[z]) for z in large if z != q), key=lambda ze: abs(ze[1].t - s.t))[:3]]})
-    ends = [e for x in bands.values() for e in (x.lo, x.hi)]
-    most = max((pause(asked_of[i], x, min(ends), max(ends)) for i, x in bands.items()), default=0.0)
-    for group in GROUPS:
-        out[group].sort(key=lambda x: (x["change"]["hi"], x["change"]["t"]))   # (by when each surely had begun: the likeliest moment of a noisy one is a guess)
-        for x in out[group]:
-            x["together"] = [z["name"] for z in out[group] if z is not x and not _apart(asked_of[x["id"]], bands[x["id"]], asked_of[z["id"]], bands[z["id"]], most)]
+    _in_order(out, asked_of, bands)
     told_of = sum(len(out[x]) for x in GROUPS) + len(busy) + len(made) + len(moving)
     jump: Dict[str, Any] = {**as_change(s), "noise": g.noise, "times": abs(s.size) / g.noise if g.noise else None, "drift": J.drift_before(g, s, k), "cameBack": came_back(g, k)}
     res = {"about": {"id": asked.signal, "name": name}, "stretch": [a, b], "looked": looked, "jump": jump, "none": None, **out, "busy": busy, "madeFrom": made, "moving": moving,
