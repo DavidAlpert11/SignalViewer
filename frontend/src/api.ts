@@ -224,7 +224,8 @@ export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { 
   busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; /** moved in this time, and did not set off in it */ moving?: { id: string; name: string }[]; still: number; noData: string[]; looked_at: number;
   made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
   others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null;
-  /** the first sentence */ short: { said: JumpSaid; name: string | null; s: number | null; k: number | null; n: number | null; same: number | null; extra: number | null; none: number | null } | null }
+  /** the first sentence */ short: { said: JumpSaid; name: string | null; s: number | null; k: number | null; n: number | null; same: number | null; extra: number | null; none: number | null } | null;
+  /** over this span the samples of each row were these (jumpPair.ts) */ read?: { span: number[]; of: Record<string, number | null> } }
 export type JumpSaid = "more" | "moreSeen" | "moreWith" | "moreUntold" | "moreAfter" | "with" | "before" | "withFew" | "beforeFew" | "withMany" | "withManyMore" | "beforeSame" | "beforeSameMore" | "beforeMany" | "withSteady" | "beforeSteady"
   | "chance" | "untold" | "nothing" | "moving" | "alone";
 export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: string; best: number }
@@ -1151,7 +1152,7 @@ export const api = {
       weights?: Record<string, number>; skipped?: Record<string, number>; compared?: ComparedRecording | null }>("/api/firstchange", { a, b, sigs, runs, refs, event, ...mr }),
   /** Why did this signal jump here: about `signal` and no other (`at`: the moment pointed at). */
   jumpHere: (q: { signal: string; a: number; b: number; at?: number | null; sigs: string[]; runs: string[] }) => call<JumpHere>("/api/jumphere", q),
-  jumpCurves: (q: { ids: string[]; at: number; others: number[]; a: number; b: number; px: number }) => call<import("./spread").SpreadCurves>("/api/jumphere/curves", q),
+  jumpCurves: (q: { ids: string[]; at: number; others: number[]; a: number; b: number; px: number; quiet?: number; span?: number[] }) => call<import("./spread").SpreadCurves>("/api/jumphere/curves", q),
   /** The signal most unusual inside [a, b] and a condition like it (id null: none). */
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),

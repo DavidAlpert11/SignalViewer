@@ -68,9 +68,9 @@ export function jumpBefore(t: T, lang: Lang, r: JumpHere): string[] {
   ].filter(Boolean);
 }
 
-/** There is nothing to ask about here, and why. */
-export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
-  t(`whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang), to: at(r.until ?? 0, lang), x: n3(r.shakes ?? 0, lang) });
+/** There is nothing to ask about here, and why; one: a sample of it is here, and no other. */
+export const noneSaid = (t: T, lang: Lang, r: JumpHere, one = false): string =>
+  t(one && r.none === "nodata" ? "whNone_one" : `whNone_${r.none ?? "none"}`, { name: nameIn(r.about.name), t: at(r.at ?? 0, lang), to: at(r.until ?? 0, lang), x: n3(r.shakes ?? 0, lang) });
 
 /** When it moved, beside the jump. */
 export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {

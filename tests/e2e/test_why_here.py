@@ -138,7 +138,7 @@ def test_every_row_has_its_curve_and_its_band_and_no_line_goes_from_one_to_anoth
     bands = [x["band"] for x in got]
     assert bands[3] is None and bands[0][1] < bands[1][0] and all(b[1] < got[0]["asked"][0] for b in bands[:3])
     assert p.locator(".sp").evaluate("(s) => [...s.querySelectorAll('svg')].every((x) => x.closest('.sp-draw') || x.closest('.sp-more')) && s.querySelectorAll('.sp-draw svg').length === 4 && !s.querySelector('line, marker')")
-    assert plain(p.locator(".sp-key").inner_text()).endswith("The 2 other jumps of Roll, each laid by its own time")
+    assert plain(p.locator(".sp-key").inner_text()).endswith("The 2 other jumps of Roll, each laid on this one's start")
     # the window goes by the bands: a second or so, not the stretch that was on the plot
     a, b = map(float, p.locator(".sp").get_attribute("data-window").split())
     assert 37 < a < 38 and 38.44 < b < 39.5
@@ -173,12 +173,14 @@ def test_by_keyboard_and_the_text_is_met_in_the_order_of_time(heavy):
     ask_roll(p)
     # the page has the focus: what is said first is its name
     assert p.evaluate("document.activeElement.getAttribute('aria-label')") == "Why did Roll jump here?"
+    p.keyboard.press("Shift+Tab")
+    assert p.evaluate("document.activeElement.className").endswith("wh-leave")
     met = []
     for _ in range(12):
         p.keyboard.press("Tab")
         met.append(plain(p.evaluate("(document.activeElement.getAttribute('aria-label') ?? document.activeElement.innerText).trim()")))
-    want = ["Back to the plots", "Wind", "More about Wind", "Vibe_Z", "More about Vibe_Z", "Motor3", "More about Motor3"]
-    assert met[:7] == want and "Show the rest" in " ".join(met) and "38.44" in met
+    want = ["Wind", "More about Wind", "Vibe_Z", "More about Vibe_Z", "Motor3", "More about Motor3"]
+    assert met[:6] == want and "Show the rest" in " ".join(met) and "38.44" in met
     # each row is text before it is a picture, and the picture is not read
     text = plain(p.locator(".sp-rows").inner_text())
     assert [text.index(n) for n in ("Wind\n", "Vibe_Z\n", "Motor3\n", "Roll\n")] == sorted(text.index(n) for n in ("Wind\n", "Vibe_Z\n", "Motor3\n", "Roll\n"))
@@ -408,6 +410,180 @@ def test_one_wild_sample_is_drawn_and_a_clock_is_asked_by_its_own_time(pg):  # n
     p.locator(".wh-again").click()
     p.wait_for_selector(".wh-none", timeout=30000)
     assert S(p, "[s.why.a, s.why.b]") == pytest.approx([1772359260, 1772359262], abs=.01)
+
+
+def csv(p, name, head, *cols):
+    path = os.path.join(p.env["data"], name)
+    with open(path, "w", newline="\n") as fh:
+        fh.write(head + "\n")
+        np.savetxt(fh, np.column_stack(cols), delimiter=",", fmt="%.6g")
+    return path
+
+
+def steps(n=4000, at=20.0, seed=8, size=3.0):
+    """A command, and what follows it a second later; 100 Hz."""
+    t, e = np.arange(n) / 100.0, np.random.default_rng(seed).normal(0, .01, (2, n))
+    return t, 1.0 * (t >= at - 1) + e[0], size * (t >= at) + e[1]
+
+
+def test_a_sample_between_two_gaps_is_painted(pg):  # noqa: F811
+    """The very spike that was asked about, alone between two gaps: a line of one point has no length, and was not painted at all."""
+    from io import BytesIO
+
+    from PIL import Image
+    p = pg
+    t = np.arange(6000) / 100.0
+    y = np.random.default_rng(2).normal(0, .01, len(t))
+    keep = (np.abs(t - 30) > .7) | (np.arange(len(t)) == 3000)
+    y[3000] = 8.0
+    csv(p, "alone.csv", "Time,S", t[keep], y[keep])
+    open_files(p, "alone.csv")
+    ask(p, "S", 29, 31, 30)
+    x = p.locator(".sp-mine").evaluate("""(row) => { const w = document.querySelector('.sp').dataset.window.split(' ').map(Number), d = row.querySelector('.sp-draw').getBoundingClientRect();
+      return { x: d.left + (30 - w[0]) / (w[1] - w[0]) * d.width, y: d.top + .08 * d.height, ink: getComputedStyle(row.querySelector('.sp-own')).stroke }; }""")
+    img = np.asarray(Image.open(BytesIO(p.screenshot(clip={"x": x["x"] - 4, "y": x["y"] - 4, "width": 8, "height": 8}))).convert("RGB")).astype(int)
+    ink = np.array([int(v) for v in re.findall(r"\d+", x["ink"])[:3]])
+    assert (np.abs(img - ink).sum(axis=2) < 60).sum() >= 2, "its dot is at the top of the row"
+
+
+def said_and_drawn(p):
+    """The time the words give the jump, and the time at which the curve under them leaves its level."""
+    return p.evaluate("""() => { const w = document.querySelector('.sp').dataset.window.split(' ').map(Number), d = document.querySelector('.sp-mine .sp-own').getAttribute('d');
+      const pts = [...d.matchAll(/[ML](\\S+) (-?[\\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]), k = pts.findIndex((q) => q[1] < 50);
+      return [Number(document.querySelector('.wh-jump').dataset.t), w[0] + pts[k][0] / 1000 * (w[1] - w[0])]; }""")
+
+
+def test_after_the_time_or_the_file_changed_the_words_and_the_curves_are_of_one_reading(pg):  # noqa: F811
+    p = pg
+    path = csv(p, "pair.csv", "Time,Cmd,Out", *steps())
+    open_files(p, "pair.csv")
+    held = []
+    p.hold = False
+    p.route("**/api/jumphere", lambda r: held.append(r) if p.hold else r.continue_())
+    ask(p, "Out", 18.5, 21)
+    said, drawn = said_and_drawn(p)
+    assert said == pytest.approx(20, abs=.03) and drawn == pytest.approx(said, abs=.05)
+    run = S(p, "s.runs[0].id")
+    shift = """async ([id, v]) => { await fetch(`/api/runs/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timeOffset: v }) });
+      const runs = await (await fetch('/api/runs')).json(), s = window.__sv.state(); window.__sv.setState({ runs, dataVersion: s.dataVersion + 1 }); }"""
+    # the file's time is shifted: while it is asked again the old pair stands, dimmed, and it is said
+    p.hold = True
+    p.evaluate(shift, [run, 5])
+    p.wait_for_selector(".wh-section.again")
+    assert "asking again" in plain(p.locator(".wh-asking").inner_text()) and said_and_drawn(p) == [said, drawn]
+    assert float(p.locator(".sp").evaluate("(x) => getComputedStyle(x.closest('.wh-top')).opacity")) < .6
+    p.hold = False
+    for r in held:
+        r.continue_()
+    p.wait_for_selector(".wh-section[data-ready='1']:not(.again)")
+    said, drawn = said_and_drawn(p)                                        # (the same jump, where it is now)
+    assert said == pytest.approx(25, abs=.03) and drawn == pytest.approx(said, abs=.05) and S(p, "[s.why.a, s.why.b]") == [23.5, 26]
+    # another file in its place, read again by F5
+    csv(p, "pair.csv", "Time,Cmd,Out", *steps(at=20.4, seed=9))
+    assert os.path.exists(path)
+    p.keyboard.press("F5")
+    p.wait_for_function("Math.abs(Number(document.querySelector('.wh-jump')?.dataset.t) - 25.4) < .03 && document.querySelector('.wh-section').dataset.ready === '1'", timeout=30000)
+    said, drawn = said_and_drawn(p)
+    assert drawn == pytest.approx(said, abs=.05)
+    # the signal's own change: its values, and not its time
+    p.evaluate("""async (id) => { const r = await fetch('/api/transforms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signals: [id], transform: { scale: 10 } }) }); if (!r.ok) throw new Error(await r.text());
+      window.__sv.setState({ runs: await (await fetch('/api/runs')).json(), dataVersion: window.__sv.state().dataVersion + 1 }); }""", f"{run}/Out")
+    p.wait_for_function("document.querySelector('.wh-fact')?.innerText.replace(/[\\u2066-\\u2069]/g, '').startsWith('Out jumped by 30') && /→ (29\\.9|30)/.test(document.querySelector('.sp-mine .sp-name').innerText)", timeout=30000)
+    assert p.errors == []
+
+
+def test_a_recording_that_goes_on_leaves_the_picture_as_it_was_asked_and_says_so(pg):  # noqa: F811
+    p = pg
+    path = csv(p, "goes_on.csv", "Time,Cmd,Out", *steps())
+    open_files(p, "goes_on.csv")
+    asked = []
+    p.on("request", lambda r: asked.append(r.url) if "/api/jumphere" in r.url else None)
+    ask(p, "Out", 18.5, 21)
+    n = len(asked)
+    assert p.locator(".wh-asof").count() == 0
+    p.evaluate("window.__sv.setState({ streaming: true })")
+    for k in range(3):
+        before = S(p, "s.runs[0].samples")
+        with open(path, "a", newline="\n") as fh:
+            fh.writelines(f"{40 + 2 * k + i / 100:.2f},1,3\n" for i in range(200))
+        p.wait_for_function(f"window.__sv.state().runs[0].samples > {before}", timeout=20000)
+    p.wait_for_selector(".wh-asof")
+    assert plain(p.locator(".wh-asof").inner_text()).startswith("As of 39.99 s: the recording goes on.") and len(asked) == n and p.locator(".wh-section.again").count() == 0
+    assert said_and_drawn(p)[0] == pytest.approx(20, abs=.03)
+    p.locator(".wh-asof button").click()
+    p.wait_for_selector(".wh-asof", state="detached")
+    p.wait_for_selector(".wh-section[data-ready='1']:not(.again)")
+    assert len(asked) > n and p.locator(".sp-own").count() == 2
+    p.evaluate("window.__sv.setState({ streaming: false })")
+
+
+def test_the_plots_keys_do_nothing_under_it_space_scrolls_it_and_one_esc_closes_one_thing(heavy):
+    p = heavy
+    p.evaluate("""() => { const s = window.__sv.state(), q = s.ws.tabs[0].plots.find((x) => x.signals.length); window.__sv.setState({ selected: { plotId: q.id, sig: q.signals[0].sig } }); }""")
+    p.set_viewport_size({"width": 1440, "height": 500})
+    was = p.evaluate(AS_IT_WAS)
+    ask_roll(p)
+    for key in ("Delete", "p", "+", "ArrowRight", "i", "m", "l", "t", "c", "Backspace", "Control+ArrowRight", "Control+Shift+ArrowDown", "Control+PageDown"):
+        p.keyboard.press(key)
+    assert p.evaluate(AS_IT_WAS) == was and p.locator(".why").count() == 1 and S(p, "s.playing") is False
+    top = "document.querySelector('.why .page-main').scrollTop"
+    at = p.evaluate(top)
+    p.keyboard.press("Home")
+    p.keyboard.press(" ")
+    p.wait_for_function(f"{top} > {min(at, 0)}")
+    for open_it, shown in (("Control+k", ".palette-input"), ("?", ".dialog.help")):
+        p.keyboard.press(open_it)
+        p.wait_for_selector(shown)
+        p.keyboard.press("Escape")
+        p.wait_for_selector(shown, state="detached")
+        assert p.locator(".why").count() == 1, open_it
+    p.keyboard.press("Escape")
+    p.wait_for_selector(".why", state="detached")
+    # the selection of the line is as it was too: that Esc was the picture's
+    assert S(p, "!!s.selected") and p.evaluate(AS_IT_WAS) == was
+    # an Undo acts on the plots: they are brought to be seen
+    ask(p, "Roll", 38, 39)
+    p.keyboard.press("Control+z")
+    p.wait_for_selector(".why", state="detached")
+
+
+def test_a_row_is_scaled_by_its_own_curve_and_the_others_lie_on_its_start(pg):  # noqa: F811
+    """Three steps of 3, each from a level a thousand higher: laid as they are they would press the curve asked about into a line."""
+    p = pg
+    t = np.arange(12000) / 100.0
+    out = sum(3.0 * (t >= at) for at in (20, 60, 100)) + 1000 * np.clip((t - 30) / 10, 0, 1) + 1000 * np.clip((t - 70) / 10, 0, 1) + np.random.default_rng(3).normal(0, .01, len(t))
+    csv(p, "levels.csv", "Time,Out", t, out)
+    open_files(p, "levels.csv")
+    ask(p, "Out", 59, 61, 60)
+    assert p.locator(".sp-behind").count() >= 1 and "each laid on this one's start" in plain(p.locator(".sp-key").inner_text())
+    spans = p.evaluate("""() => [...document.querySelectorAll('.sp-own, .sp-behind')].map((x) => { const ys = [...x.getAttribute('d').matchAll(/[ML]\\S+ (-?[\\d.]+)/g)].map((m) => Number(m[1])); return [ys[0], ys[ys.length - 1]]; })""")
+    # (two climbs of a thousand are jumps like it too: they begin there, and are cut at the edge)
+    assert all(a > 80 for a, _ in spans) and sum(b < 20 for _, b in spans) >= 3 and spans[0][1] < 20, spans
+
+
+def test_a_made_signal_one_sample_and_time_out_of_order(pg):  # noqa: F811
+    p = pg
+    t, cmd, out = steps()
+    order = np.r_[np.arange(0, 1000), np.arange(1500, 2500), np.arange(1000, 1500), np.arange(2500, 4000)]
+    csv(p, "mixed.csv", "Time,Cmd,Out", t[order], cmd[order], out[order])
+    csv(p, "single.csv", "Time,S", [5.0], [3.0])
+    open_files(p, "mixed.csv")
+    ask(p, "Out", 18.5, 21)
+    assert said_and_drawn(p) == pytest.approx([20, 20], abs=.05) and "Cmd" in names(p)
+    p.keyboard.press("Escape")
+    p.evaluate("""async () => { const id = window.__sv.state().runs[0].id;
+      const r = await fetch('/api/derived', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'sub', sources: [id + '/Out', id + '/Cmd'], name: 'Gap', params: {} }) });
+      if (!r.ok) throw new Error(await r.text());
+      window.__sv.setState({ runs: await (await fetch('/api/runs')).json(), dataVersion: window.__sv.state().dataVersion + 1 }); }""")
+    ask(p, "Gap", 19.5, 21)
+    assert "what gap is made of" in plain(p.locator(".wh-made").inner_text()).lower() and p.locator(".wh-made .wh-row").count() == 2 and said_and_drawn(p) == pytest.approx([20, 20], abs=.05)
+    p.keyboard.press("Escape")
+    open_files(p, "single.csv", clear=False)
+    ask(p, "S", 4, 6)
+    assert first(p) == "S has one sample here: too little to tell a jump." and p.locator(".sp-own").get_attribute("d").endswith("h0")
+    ask(p, "S", 7, 8)
+    assert first(p) == "S has no samples here."
+    assert p.errors == []
 
 
 def test_with_no_signal_chosen_it_is_what_it_was(heavy):

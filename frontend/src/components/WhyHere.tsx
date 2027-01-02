@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { api, type JumpCandidate, type JumpHere } from "../api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { JumpCandidate } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { ltrIn, nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
@@ -7,6 +7,8 @@ import { openWhyHere } from "../investigation";
 import { alsoSaid, bandSaid, countSaid, factSaid, firstSaid, folded, foldSaid, groupKey, GROUPS, groupSaid, joinedSaid, jumpBefore, lineSaid, lookedSaid, movingSaid, nearBeside, nearOnly, nearWhy, noneSaid, relSaid, stillSaid, togetherSaid, topKey, topLines, whySaid } from "../jumpHere";
 import { momentText } from "../moment";
 import { analysisTargets, homeFile, inTarget, signalInTarget } from "../recordings";
+import { askPair, readNow, readSince, type Pair, type ReadNow } from "../jumpPair";
+import { linkRunning } from "../live";
 import type { SpreadRow } from "../spread";
 import { actions, signalName, useApp } from "../store";
 import MomentInput from "./MomentInput";
@@ -25,38 +27,57 @@ export default function WhyHere() {
 }
 
 const close = () => useApp.setState({ why: null });
+const keyOf = (q: { about: string; a: number; b: number; at?: number }) => JSON.stringify([q.about, q.a, q.b, q.at ?? null]);
 
 function Answer({ q }: { q: { about: string; a: number; b: number; at?: number } }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const about = q.about;
-  const [r, setR] = useState<JumpHere | null>(null);
+  const [pair, setPair] = useState<(Pair & { read: ReadNow }) | null>(null);
+  const [asking, setAsking] = useState(true);                  // ... or the one on the screen is asked again
+  const r = pair?.r ?? null;
   const [err, setErr] = useState("");
   const [rest, setRest] = useState(false);                     // the folded rest is open
-  const page = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const name = signalName(runs, about, false);
-  useEscape(close);
+  const [typed, setTyped] = useState(false);                   // a field has the first Esc for what was typed in it
+  useEscape(close, true, !typed);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
     page.current?.focus({ preventScroll: true });
     return () => { if (was?.isConnected && was !== document.body) was.focus({ preventScroll: true }); };
   }, []);
-  useEffect(() => {
-    let gone = false;
-    setR(null); setErr(""); setRest(false);
-    // the recording the signal is in, whole (a joined one: by the names it gives), and what was made of it
-    const targets = analysisTargets(runs);
-    const home = homeFile(runs, about) ?? about.slice(0, about.indexOf("/"));
-    const rec = targets.find((x) => !x.of && x.runIds.includes(home)) ?? targets.find((x) => x.runIds.includes(home));
+  const live = useApp((s) => s.streaming || linkRunning(s));
+  // the recording the signal is in, whole (a joined one: by the names it gives), and what was made of it
+  const targets = analysisTargets(runs);
+  const home = homeFile(runs, about) ?? about.slice(0, about.indexOf("/"));
+  const rec = targets.find((x) => !x.of && x.runIds.includes(home)) ?? targets.find((x) => x.runIds.includes(home));
+  const now = useMemo(() => readNow(runs, home, rec?.runIds ?? []), [runs, home, rec?.runIds.join()]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const asked = useRef<{ q: string; read: ReadNow } | null>(null), turn = useRef(0);
+  const start = (to: typeof q, same: boolean) => {
+    const mine = ++turn.current, read = now;
+    asked.current = { q: keyOf(to), read };
+    setErr(""); setAsking(true);
+    if (!same) { setPair(null); setRest(false); }               // (of the same jump, the old pair stands until the new one is here)
     const made = (runs.find((x) => x.format === "derived")?.signals ?? []).map((s) => s.id).filter((id) => !rec || inTarget(runs, rec, id));
     const signal = rec && !about.startsWith("derived/") ? signalInTarget(runs, rec, about) ?? about : about;
-    api.jumpHere({ signal, a: q.a, b: q.b, at: q.at, sigs: made, runs: rec ? [rec.id] : [home] })
-      .then((x) => { if (!gone) setR(x); })
-      .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
-    return () => { gone = true; };
+    askPair({ signal, a: to.a, b: to.b, at: to.at, sigs: made, runs: rec ? [rec.id] : [home] }, Math.round(Math.max(window.innerWidth, window.screen.width) * (window.devicePixelRatio || 1)), () => mine === turn.current)
+      .then((x) => { if (x && mine === turn.current) { setPair({ ...x, read }); setAsking(false); } })
+      .catch((e) => { if (mine === turn.current) { const m = String((e as Error).message); setPair(null); setAsking(false); setErr(m === "changing" ? t("spChanging") : m); } });
+  };
+  useEffect(() => {
+    const was = asked.current;
+    if (!was || was.q !== keyOf(q)) { start(q, false); return; }
+    if (readSince(was.read, now, live) !== "other") return;    // (one that goes on: the picture stays as of then, and says so)
+    // the same jump, where the file's time is now
+    const by = now.shift - was.read.shift, to = by ? { ...q, a: q.a + by, b: q.b + by, ...(q.at === undefined ? {} : { at: q.at + by }) } : q;
+    start(to, true);
+    if (by) useApp.setState({ why: to });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [about, q.a, q.b, q.at]);
+  }, [about, q.a, q.b, q.at, now.same, now.data]);
+  useEffect(() => () => { turn.current++; asked.current = null; }, []);
+  const longer = !!pair && !asking && readSince(pair.read, now, true) === "longer";
   const ask = (x: { lo: number; hi: number }) => openWhyHere(about, { span: { a: x.lo - (q.b - q.a) / 2, b: x.hi + (q.b - q.a) / 2 } });
   const toPlot = (id: string) => { close(); actions.addSignalsToOneNewPlot([id]); };
   const num = (v: number) => ltrIn(fmtNum(v, lang, 3));
@@ -91,17 +112,18 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
   const rare = single && r.others!.byChance >= 0.1 ? t("whByChance", { p: num(Math.round(100 * r.others!.byChance)), s: num(r.looked!.seconds) }) : "";
   const madeOf = (how: "recipe" | "smoothed") => (r?.madeFrom ?? []).filter((x) => x.how === how).map((x) => nameIn(x.name)).join(", ");
   return (
-    <section className="page why" ref={page} tabIndex={-1} aria-label={t("whTitle", { name: nameIn(name) })}>
+    <section className="page why">
       <div className="page-head">
         <h2 className="page-title"><Icon.Search aria-hidden="true" />{t("whTitle", { name: nameIn(name) })}</h2>
         <span className="spacer" />
         <button className="btn outline sm wh-leave" title="Esc" onClick={close}>{t("spBack")}</button>
       </div>
-      <div className="page-main wh-section" data-about={about} data-ready={r ? "1" : ""}>
+      <div className={`page-main wh-section${pair && asking ? " again" : ""}`} ref={page} tabIndex={-1} role="region" aria-label={t("whTitle", { name: nameIn(name) })} data-about={about} data-ready={r && !asking ? "1" : ""} aria-busy={asking}>
         {err && <p className="hint err">{err}</p>}
-        {!r && !err && <p className="hint" role="status">{t("loading")}</p>}
+        {asking && <p className="hint wh-asking" role="status">{t(pair ? "spAgain" : "loading")}</p>}
+        {longer && <p className="hint wh-asof" role="status">{t("spAsOf", { t: momentText(pair!.read.end, lang) })} <button className="btn outline sm" onClick={() => start(q, true)}>{t("spAskAgain")}</button></p>}
         {r && !r.jump && <div className="wh-none" data-none={r.none}>
-          <p className="wh-first">{noneSaid(t, lang, r)}</p>
+          <p className="wh-first">{noneSaid(t, lang, r, pair!.c.rows[r.about.id].own.t.some((x, i) => pair!.c.rows[r.about.id].own.y[i] !== null && Math.abs(x) <= (r.stretch[1] - r.stretch[0]) / 2))}</p>
           {r.nearest !== null && r.nearest !== undefined && <p className="wh-fact">{t("whNearest", { t: momentText(r.nearest, lang) })}{" "}
             <button className="btn outline sm wh-nearest" onClick={() => ask({ lo: r.nearest!, hi: r.nearest! })}>{t("whAskThat")}</button></p>}
         </div>}
@@ -112,7 +134,7 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
         {r && <div className="wh-top">
           {top.length > 0 && <h3 className="eyebrow">{t(topKey(r))}</h3>}
           {near?.notes.map((s, i) => <p key={i} className="hint wh-note">{s}</p>)}
-          <Spread r={r} said={said} onName={toPlot} />
+          <Spread r={r} c={pair!.c} said={said} onName={toPlot} />
         </div>}
         {r?.jump && r.looked && <>
           {groups.length > 0 && <p className="hint wh-unseen">{[t("whUnseen"), only].filter(Boolean).join(" ")}</p>}
@@ -147,24 +169,23 @@ function Answer({ q }: { q: { about: string; a: number; b: number; at?: number }
               <button key={x.t} className={`btn outline sm${x.asked ? " on" : ""}`} aria-pressed={x.asked} title={t("whAt", { t: momentText(x.t, lang) })} onClick={() => ask(x)}><bdi dir="ltr">{momentText(x.t, lang)}</bdi></button>))}{r.others.n > 40 ? " …" : ""}</div>}
           </div>}
         </>}
-        {(r || err) && <Another key={`${q.a} ${q.b}`} a={q.a} b={q.b} ask={(a, b) => openWhyHere(about, { span: { a, b } })} />}
+        {(r || err) && <Another key={`${q.a} ${q.b}`} a={q.a} b={q.b} typed={setTyped} ask={(a, b) => openWhyHere(about, { span: { a, b } })} />}
       </div>
     </section>
   );
 }
 
 /** Another stretch of the same signal: from, to - in the app's own field for a moment, which reads a clock's time too. */
-function Another({ a, b, ask }: { a: number; b: number; ask: (a: number, b: number) => void }) {
+function Another({ a, b, ask, typed }: { a: number; b: number; typed: (on: boolean) => void; ask: (a: number, b: number) => void }) {
   const t = useT();
   const now = useRef({ a, b });                                // (a field gives its value as it is left: at the press itself)
   const [at, setAt] = useState({ a, b });
   const [same, setSame] = useState(false);
-  const stood = useRef("");
   const put = (q: Partial<{ a: number; b: number }>) => { now.current = { ...now.current, ...q }; setAt(now.current); setSame(false); };
   return <form className="wh-another" onSubmit={(e) => { e.preventDefault(); const { a: x, b: y } = now.current; if (x === y) setSame(true); else ask(Math.min(x, y), Math.max(x, y)); }}
     // Esc in a field gives back what stood in it; only then does it leave the picture
-    onFocus={(e) => { if (e.target instanceof HTMLInputElement) stood.current = e.target.value; }}
-    onKeyDown={(e) => { if (e.key === "Escape" && e.target instanceof HTMLInputElement && e.target.value !== stood.current) e.stopPropagation(); }}>
+    onInput={() => typed(true)} onBlur={() => typed(false)}
+    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); typed(false); } }}>
     <span>{t("spAnother")}</span>
     <label>{t("spFrom")} <MomentInput label={t("spFrom")} value={at.a} onCommit={(v) => { if (v !== null) put({ a: v }); }} /></label>
     <label>{t("spTo")} <MomentInput label={t("spTo")} value={at.b} onCommit={(v) => { if (v !== null) put({ b: v }); }} /></label>

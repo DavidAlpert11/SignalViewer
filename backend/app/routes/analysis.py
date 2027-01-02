@@ -18,8 +18,8 @@ from svcore import operations
 from svcore.analysis import OPS, OpError, fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, path_thin
 from svcore.holes import holes, inside, rows_marked
-from svcore.jump_here import Asked, why_here
-from svcore.spread import curves
+from svcore.jump_here import GROUPS, Asked, why_here
+from svcore.spread import curves, reading
 
 router = APIRouter()
 
@@ -906,7 +906,11 @@ def jump_here_route(req: JumpHereRequest):
     if req.b <= req.a:
         fail(400, "Put both cursors around the jump (the second after the first).")
     try:
-        return why_here(store._source(), Asked(**req.model_dump()))
+        src, span, seen = reading(store._source(), req.signal, req.a, req.b)
+        res = why_here(src, Asked(**req.model_dump()))
+        # what the rows of its picture were read from: /api/jumphere/curves says the same of what it draws
+        rows = [req.signal, *(x["id"] for g in GROUPS for x in res[g] if x["line"])]
+        return {**res, "read": {"span": span, "of": {i: seen.get(i) for i in rows}}}
     except KeyError:
         fail(404, "The signal asked about is no longer open.")
 
@@ -918,6 +922,8 @@ class JumpCurvesRequest(BaseModel):
     a: float                      # the window, told from a jump
     b: float
     px: int = 800
+    quiet: Optional[float] = None # so far into the window nothing had begun: where the other jumps are laid on this one
+    span: Optional[List[float]] = None  # the answer's own (`read`)
 
 
 @router.post("/api/jumphere/curves")
@@ -926,7 +932,7 @@ def jump_curves_route(req: JumpCurvesRequest):
     if req.b <= req.a:
         fail(400, "The window ends before it begins.")
     try:
-        return curves(store._source(), req.ids, req.at, req.others, req.a, req.b, min(4000, max(2, req.px)))
+        return curves(store._source(), req.ids, req.at, req.others, req.a, req.b, min(4000, max(2, req.px)), req.quiet, req.span if req.span and len(req.span) == 2 else None)
     except KeyError:
         fail(404, "One of these signals is no longer open.")
 

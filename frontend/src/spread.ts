@@ -3,10 +3,10 @@
 import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { topLines } from "./jumpHere";
 
-/** A piece of a signal, its time told from a jump (svcore/spread.py); null: not measured there. level: the last value before the jump. */
-export interface SpreadPiece { t: number[]; y: (number | null)[]; level: number | null }
+/** A piece of a signal, its time told from a jump (svcore/spread.py); null: not measured there. level: the last value before the jump; start: the level while nothing had begun (not of a state or an angle). */
+export interface SpreadPiece { t: number[]; y: (number | null)[]; level: number | null; start?: number | null }
 /** The curves the answer is drawn on: round the jump, and round the other jumps behind it; turn: of an angle that goes round, a full turn. */
-export interface SpreadCurves { drawn: number[]; rows: Record<string, { own: SpreadPiece; behind: SpreadPiece[]; turn: number | null }> }
+export interface SpreadCurves { drawn: number[]; rows: Record<string, { own: SpreadPiece; behind: SpreadPiece[]; turn: number | null; /** what its samples were (jumpPair.ts) */ read?: number | null }> }
 export interface SpreadRow { id: string; name: string; change: JumpChange; /** null: the signal asked about */ of: JumpCandidate | null; /** the others of the same entry */ more: JumpCandidate[] }
 
 const PLACE = { before: 0, with: 1, cannotTell: 1, after: 2 } as const;
@@ -48,16 +48,25 @@ export function levelsOf(x: JumpChange, c: SpreadCurves["rows"][string] | undefi
   return [x.before - off, (x.kind === "spike" ? x.before + x.size : x.after) - off];
 }
 
-/** The smallest and the largest of a row's curves inside the window. */
-export function rangeOf(c: SpreadCurves["rows"][string], a: number, b: number): [number, number] {
+/** How far up a piece laid behind is moved, to start where the row's own curve does. */
+export const laidBy = (c: SpreadCurves["rows"][string], p: SpreadPiece): number => (c.own.start == null || p.start == null ? 0 : c.own.start - p.start);
+
+/** The smallest and the largest of a row inside the window: of its own curve - what is laid behind would press it flat -, of a state or an angle of them all, for there each level is a value. */
+export function rangeOf(c: SpreadCurves["rows"][string], a: number, b: number, all: boolean): [number, number] {
   let lo = Infinity, hi = -Infinity;
-  for (const p of [c.own, ...c.behind]) p.y.forEach((v, k) => { if (v !== null && (p.t[k] >= a && p.t[k] <= b || p.t[k] < a && !(p.t[k + 1] <= a) || p.t[k] > b && !(p.t[k - 1] >= b))) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+  for (const p of all || c.turn ? [c.own, ...c.behind] : [c.own]) p.y.forEach((v, k) => { if (v !== null && (p.t[k] >= a && p.t[k] <= b || p.t[k] < a && !(p.t[k + 1] <= a) || p.t[k] > b && !(p.t[k - 1] >= b))) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
   return hi > lo ? [lo, hi] : Number.isFinite(lo) ? [lo - 1, lo + 1] : [0, 1];
 }
 
-/** The line of a piece in a box of 1000 x 100; held: a value stays until the next one. A sample between two gaps is a line of no length: its round ends are its dot. */
-export function pathOf(p: SpreadPiece, a: number, b: number, [lo, hi]: [number, number], held: boolean): string {
-  const X = (t: number) => (((t - a) / (b - a)) * 1000).toFixed(2), Y = (v: number) => (92 - ((v - lo) / (hi - lo)) * 84).toFixed(2);
+/** Something laid behind goes beyond its row, and is cut at the edge. */
+export const cutOf = (c: SpreadCurves["rows"][string], a: number, b: number, [lo, hi]: [number, number]): boolean => {
+  const room = (hi - lo) * 8 / 84;
+  return c.behind.some((p) => { const by = laidBy(c, p); return p.y.some((v, k) => v !== null && p.t[k] >= a && p.t[k] <= b && (v + by > hi + room || v + by < lo - room)); });
+};
+
+/** The line of a piece in a box of 1000 x 100, moved up by `by`; held: a value stays until the next one. A sample between two gaps is a line of no length: its round ends are its dot. */
+export function pathOf(p: SpreadPiece, a: number, b: number, [lo, hi]: [number, number], held: boolean, by = 0): string {
+  const X = (t: number) => (((t - a) / (b - a)) * 1000).toFixed(2), Y = (v: number) => (92 - ((v + by - lo) / (hi - lo)) * 84).toFixed(2);
   let d = "", on = false, last = 0;
   p.t.forEach((t, i) => {
     const v = p.y[i];

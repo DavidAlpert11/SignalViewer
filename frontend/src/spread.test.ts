@@ -1,7 +1,7 @@
 /* The picture of one jump: which rows and in what order, over what time, and the line of each - read off the answer, nothing worked out. */
 import { describe, expect, it } from "vitest";
 import type { JumpCandidate, JumpChange, JumpGroup, JumpHere } from "./api";
-import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves } from "./spread";
+import { behindOf, cutOf, laidBy, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves } from "./spread";
 
 const change = (o: Partial<JumpChange> = {}): JumpChange => ({ t: 30, lo: 29.99, hi: 30, kind: "step", size: 5, before: 0, after: 5, rise: 0, why: "sample", samples: 0, ...o });
 const cand = (name: string, group: JumpGroup, line: number, c: Partial<JumpChange>, lead = true) => ({ id: `r/${name}`, name, group, line, lead, change: change(c) }) as JumpCandidate;
@@ -40,12 +40,24 @@ describe("the picture of one jump", () => {
   });
   it("draws the largest of a row at its top, breaks where nothing was measured, and holds a state", () => {
     const row = { own: piece([-1, 0, 0.5, 1], [0, 1, 50, 2]), behind: [piece([-1, 1], [0, 3])], turn: null } as SpreadCurves["rows"][string];
-    const range = rangeOf(row, -1, 1);
+    const range = rangeOf(row, -1, 1, false);
     expect(range).toEqual([0, 50]);
     expect(pathOf(row.own, -1, 1, range, false)).toBe("M0.00 92.00L500.00 90.32L750.00 8.00L1000.00 88.64");
-    expect(pathOf(piece([-1, -0.5, null as unknown as number, 0.5], [0, 0, null, 1]), -1, 1, [0, 1], false)).toBe("M0.00 92.00L250.00 92.00M750.00 8.00");
+    expect(pathOf(piece([-1, -0.5, null as unknown as number, 0.5], [0, 0, null, 1]), -1, 1, [0, 1], false)).toBe("M0.00 92.00L250.00 92.00M750.00 8.00h0");                     // (alone between two gaps: a dot, painted by its round ends)
     expect(pathOf(piece([-1, 0], [0, 1]), -1, 1, [0, 1], true)).toBe("M0.00 92.00H500.00V8.00H1000");
-    expect(rangeOf({ own: piece([], []), behind: [], turn: null }, -1, 1)).toEqual([0, 1]);
+    expect(rangeOf({ own: piece([], []), behind: [], turn: null }, -1, 1, false)).toEqual([0, 1]);
+  });
+  it("scales a row by its own curve, lays the others on its start, and knows when one is cut", () => {
+    const at = (y: number[], start: number | null) => ({ ...piece([-1, 0, 1], y), start });
+    const row = { own: at([10, 10, 12], 10), behind: [at([5000, 5000, 5002], 5000)], turn: null };
+    expect([rangeOf(row, -1, 1, false), laidBy(row, row.behind[0])]).toEqual([[10, 12], -4990]);
+    expect(pathOf(row.behind[0], -1, 1, [10, 12], false, laidBy(row, row.behind[0]))).toBe(pathOf(row.own, -1, 1, [10, 12], false));
+    expect(cutOf(row, -1, 1, [10, 12])).toBe(false);
+    const far = { ...row, behind: [at([0, 0, 900], 0)] };
+    expect([rangeOf(far, -1, 1, false), cutOf(far, -1, 1, [10, 12])]).toEqual([[10, 12], true]);
+    // a state and an angle: each level is a value, and all of them are in sight where they are
+    const state = { ...row, own: at([1, 1, 2], null), behind: [at([5, 5, 6], null)] };
+    expect([rangeOf(state, -1, 1, true), laidBy(state, state.behind[0]), rangeOf({ ...state, turn: 360 }, -1, 1, false)]).toEqual([[1, 6], 0, [1, 6]]);
   });
   it("has round moments under it", () => {
     expect(spreadTicks(37.8, 38.7)).toEqual([37.8, 38, 38.2, 38.4, 38.6]);

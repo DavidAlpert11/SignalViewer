@@ -483,7 +483,8 @@ def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str
     inv = {"file": a.file, "name": rec.name, "from": a.t0, "to": a.t1, **{k: _bare(v) for k, v in res.items()}}
     doc = _doc("jumped", [a.file], rows, settings, command, inv)
     doc["investigation"]["caveat"] = CAVEAT_ABOUT
-    return (0 if jump else 3), doc, about_lines(doc["investigation"])
+    t = st.signal(sid)[0] if res["none"] == "nodata" else []
+    return (0 if jump else 3), doc, about_lines(doc["investigation"], one=len(t) == 1 and a.t0 <= t[0] <= a.t1)
 
 
 def _bare(v: Any) -> Any:
@@ -563,13 +564,13 @@ def _near(name: str, x: Dict[str, Any]) -> str:
         + (f"; moved also {' and '.join(_beside(a) for a in early)}" if early else "")
 
 
-def about_lines(inv: Dict[str, Any]) -> List[str]:
+def about_lines(inv: Dict[str, Any], one: bool = False) -> List[str]:
     name, jump = inv["about"]["name"], inv["jump"]
     out = [f"Why did {name} jump here? {inv['name']}, {tsec(inv['from'])} .. {tsec(inv['to'])} s", ""]
     if not jump:
         out.append({"none": f"There is no jump in {name} here.", "wrap": f"There is no jump here: {name} is an angle that passed the end of its turn at {_t(inv.get('at'))}.",
                     "slow": f"No jump here: {name} begins a slow climb or fall at {_t(inv.get('at'))}. Mark a longer stretch to ask about it.",
-                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has no samples here.",
+                    "few": f"{name} moved at {_t(inv.get('at'))}, but there is too little before it to know what is usual.", "nodata": f"{name} has one sample here: too little to tell a jump." if one else f"{name} has no samples here.",
                     "shakes": f"There is no jump in {name} here: from about {_t(inv.get('at'))} to {_t(inv.get('until'))} it shakes, up to {_num(inv.get('shakes') or 0)} times more than elsewhere. "
                               "Which sample of a shaking came first says nothing."}[inv["none"]])
         if inv.get("nearest") is not None:

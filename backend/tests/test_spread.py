@@ -68,6 +68,62 @@ def test_an_angle_that_goes_round_is_no_leap_and_lies_where_it_was_recorded(unit
     assert P.curves(src_of(t, y, "m"), ["r/S"], 30.9, [], -3.0, 3.0, 400)["rows"]["r/S"]["turn"] is None
 
 
+def test_the_stamp_knows_other_samples_another_time_and_not_that_a_recording_went_on():
+    t, y = np.arange(100_000) / 100.0, np.random.default_rng(6).normal(0, 1, 100_000)
+    span = [400.0, 420.0]
+    one = P.stamp(t, y, span)
+    z = y.copy()
+    z[41_000] += 1e-9
+    later = np.r_[t, 1000 + np.arange(500) / 100.0], np.r_[y, np.ones(500)]
+    assert P.stamp(*later, span) == one and P.stamp(t, y, [400.0, 420.0]) == one
+    assert len({one, P.stamp(t, z, span), P.stamp(t + .5, y, span), P.stamp(t, 2 * y, span), P.stamp(t[:41_500], y[:41_500], span)}) == 5
+    assert P.stamp(t, y, [5000.0, 6000.0]) == P.stamp(t[:0], y[:0], span)
+
+
+def test_what_is_laid_behind_lies_on_the_start_of_the_row():
+    t = np.arange(6000) / 100.0
+    y = 100.0 * (t >= 20) + 3.0 * ((t >= 30) & (t < 31)) + 5.0 * ((t >= 10) & (t < 11))
+    c = P.curves(src_of(t, y), ["r/S"], 30.0, [10.0], -1.0, 1.0, 300, quiet=-.02)["rows"]["r/S"]
+    assert c["own"]["start"] == 100.0 and c["behind"][0]["start"] == 0.0
+    # of a state, and where nothing is known of when it was quiet, none
+    assert P.curves(src_of(t, y, held=True), ["r/S"], 30.0, [], -1.0, 1.0, 300, quiet=-.02)["rows"]["r/S"]["own"]["start"] is None
+    assert P.curves(src_of(t, y), ["r/S"], 30.0, [], -1.0, 1.0, 300)["rows"]["r/S"]["own"]["start"] is None
+
+
+def test_the_answer_and_the_curves_say_the_same_of_their_samples_until_the_file_is_another(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    path = tmp_path / "pair.csv"
+
+    def write(at, n=4000):
+        noise = np.random.default_rng(7).normal(0, .01, n)
+        path.write_bytes(("Time,Cmd,Out\n" + "".join(f"{x:.2f},{float(x >= at - .5) + e:.5f},{3.0 * (x >= at) + e:.5f}\n" for x, e in zip(np.arange(n) / 100.0, noise))).encode())
+    write(20.0)
+    with TestClient(app) as web:
+        run = web.post("/api/files/open", json={"paths": [str(path)]}).json()["opened"][0]["id"]
+        ask = {"signal": f"{run}/Out", "a": 19.0, "b": 21.0, "runs": [run]}
+
+        def pair():
+            r = web.post("/api/jumphere", json=ask).json()
+            return r, lambda: {i: v["read"] for i, v in web.post("/api/jumphere/curves", json={
+                "ids": list(r["read"]["of"]), "at": 20.0, "a": -1.0, "b": 1.0, "span": r["read"]["span"]}).json()["rows"].items()}
+        r, drawn = pair()
+        assert r["jump"] and set(r["read"]["of"]) == {f"{run}/Out", f"{run}/Cmd"} and drawn() == r["read"]["of"]
+        # the time of the file moved between the two: the curves say that they are of something else
+        web.patch(f"/api/runs/{run}", json={"timeOffset": .25})
+        assert drawn() != r["read"]["of"]
+        web.patch(f"/api/runs/{run}", json={"timeOffset": 0})
+        assert drawn() == r["read"]["of"]
+        write(20.0, 5000)                                                 # it went on
+        web.post(f"/api/runs/{run}/reload", json={})
+        assert drawn() == r["read"]["of"]
+        write(20.3)                                                       # another one in its place
+        web.post(f"/api/runs/{run}/reload", json={})
+        assert drawn() != r["read"]["of"]
+        web.delete(f"/api/runs/{run}")
+
+
 def test_empty_samples_and_a_signal_outside_the_window():
     t, y = np.arange(100.0), np.full(100, np.nan)
     c = P.curves(src_of(t, y), ["r/S"], 50.0, [], -5.0, 5.0, 100)["rows"]["r/S"]["own"]
