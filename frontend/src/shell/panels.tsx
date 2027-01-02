@@ -1,9 +1,10 @@
 /* The Recordings area's side panels: each one's view (a Record over PanelId - a new panel does not compile without
    one), the tool rail that opens them, and the ⤢ that moves a panel to the whole stage. Their order, widths and
    places are the table in components/rail.ts. */
-import { useEffect, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
+import { useWhyFolds } from "./whyFolds";
 import { RAIL, canFill, isFull, pageOnScreen, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
@@ -27,15 +28,6 @@ export function usePanelPlace(hasFiles: boolean): { panel: PanelId | null; place
   const shown = useApp((s) => shownPanel(s, hasFiles));
   const full = useApp((s) => !!shown && isFull(shown, s));
   return { panel: shown, place: shown ? (full ? "stage" : "side") : null };
-}
-
-const NARROW = "(max-width: 1199px)";
-const onWidth = (f: () => void) => { const m = window.matchMedia?.(NARROW); m?.addEventListener("change", f); return () => m?.removeEventListener("change", f); };
-/** The picture of *Why did this jump here?* stands and the window is narrow: the side panel is folded under it, as it is, and comes back with the plots. */
-export function useWhyFolds(): boolean {
-  const why = useApp((s) => !!s.why);
-  const narrow = useSyncExternalStore(onWidth, () => !!window.matchMedia?.(NARROW).matches);
-  return why && narrow;
 }
 
 /** A panel on the whole stage gives way to the plots when something it did needs them: the active tab or its plots

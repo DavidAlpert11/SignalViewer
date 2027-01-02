@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type JumpHere, type SpreadCurves } from "../api";
+import { api, type JumpHere } from "../api";
 import { useT } from "../i18n";
 import { nameIn } from "../i18n/drawn";
 import { Icon } from "../icons";
 import { momentText } from "../moment";
-import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadRow } from "../spread";
+import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves, type SpreadRow } from "../spread";
 import { useApp } from "../store";
 import { plainLevel, whenSaid } from "../jumpHere";
 

@@ -1,8 +1,12 @@
 /* Why did this signal jump here, drawn: which rows, in what order, over what time, and the line of each. All of it is read off the backend's answer - its groups
    and its bands (svcore/jump_here.py); no time is worked out here, and no order is said: what cannot be told apart is seen as bands that lie over each other. */
-import type { JumpCandidate, JumpChange, JumpHere, SpreadCurves, SpreadPiece } from "./api";
+import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { topLines } from "./jumpHere";
 
+/** A piece of a signal, its time told from a jump (svcore/spread.py); null: not measured there. level: the last value before the jump. */
+export interface SpreadPiece { t: number[]; y: (number | null)[]; level: number | null }
+/** The curves the answer is drawn on: round the jump, and round the other jumps behind it; turn: of an angle that goes round, a full turn. */
+export interface SpreadCurves { drawn: number[]; rows: Record<string, { own: SpreadPiece; behind: SpreadPiece[]; turn: number | null }> }
 export interface SpreadRow { id: string; name: string; change: JumpChange; /** null: the signal asked about */ of: JumpCandidate | null; /** the others of the same entry */ more: JumpCandidate[] }
 
 const PLACE = { before: 0, with: 1, cannotTell: 1, after: 2 } as const;

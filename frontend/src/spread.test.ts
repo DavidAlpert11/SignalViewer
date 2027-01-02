@@ -1,7 +1,7 @@
 /* The picture of one jump: which rows and in what order, over what time, and the line of each - read off the answer, nothing worked out. */
 import { describe, expect, it } from "vitest";
-import type { JumpCandidate, JumpChange, JumpGroup, JumpHere, SpreadCurves } from "./api";
-import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow } from "./spread";
+import type { JumpCandidate, JumpChange, JumpGroup, JumpHere } from "./api";
+import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadCurves } from "./spread";
 
 const change = (o: Partial<JumpChange> = {}): JumpChange => ({ t: 30, lo: 29.99, hi: 30, kind: "step", size: 5, before: 0, after: 5, rise: 0, why: "sample", samples: 0, ...o });
 const cand = (name: string, group: JumpGroup, line: number, c: Partial<JumpChange>, lead = true) => ({ id: `r/${name}`, name, group, line, lead, change: change(c) }) as JumpCandidate;
