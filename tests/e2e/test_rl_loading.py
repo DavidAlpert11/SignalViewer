@@ -32,6 +32,20 @@ def test_open_dialog_starts_in_a_folder_that_is_there(pg):
     assert "not found" not in pg.locator(".dialog").first.inner_text()
 
 
+def test_the_folder_is_there_when_the_page_has_read_its_answer(pg):
+    """goto_folder went on at the first bytes of the answer: closed and opened again at once, the dialog was in the folder of before (seen on
+    GitHub as a request with no answer). Here the page reads the listing of this folder a while after its first bytes."""
+    lab = os.path.join(pg.env["out"], "rl_read")
+    os.makedirs(lab, exist_ok=True)
+    pg.evaluate("""() => { const json = Response.prototype.json; Response.prototype.json = async function () {
+        const r = await json.call(this);
+        if (this.url.endsWith('/api/fs/list') && r.path?.endsWith('rl_read')) { await new Promise((go) => setTimeout(go, 700)); window.__read = true; }
+        return r; }; }""")
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, lab)
+    assert pg.evaluate("window.__read === true")
+
+
 def test_a_late_completion_does_not_open_the_list_over_the_folder(pg):
     """The completion asked for a typed path is answered after Enter listed that folder: its list is not opened over it (it took
     the Esc meant for the dialog)."""

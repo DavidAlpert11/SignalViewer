@@ -210,9 +210,11 @@ export default function FileBrowser() {
     const there = edited.current && typed.trim() ? await enter(typed) : (await going.current, !lost.current);
     return there && useApp.getState().picker === picker;
   };
+  /** *Choose this folder*: the one in the path box. Pressed while it was still being listed, the folder before it was taken - with no word. */
+  const takeFolder = async () => { if (await arrived()) close(listed.current || path || null); };
   // nameNow: what is in the name box at Enter (the state may not have caught up with the last keys)
   const confirm = async (paths = picked, nameNow = name) => {
-    if (folderMode) { if (await arrived()) close(listed.current || path || null); return; }
+    if (folderMode) { await takeFolder(); return; }
     if (picker) {
       if (saving) {
         const n = nameNow.trim();
@@ -448,7 +450,7 @@ export default function FileBrowser() {
         onKeyDown={filterKey}>
         <div className="dialog-head"><h2>{title}</h2>
           <button className="iconbtn" onClick={() => close()} aria-label={t("close")}><Icon.X /></button></div>
-        <div className="crumbs">
+        <div className="crumbs" data-folder={path}>
           <button className="iconbtn" disabled={parent === null} onClick={() => go(parent)} title={t("up")} aria-label={t("up")}><Icon.Up /></button>
           <button className="iconbtn" onClick={() => go(null)} title={t("home")} aria-label={t("home")}><Icon.Home /></button>
           <button className={`iconbtn fs-pin${pinned ? " on" : ""}`} disabled={!path} onClick={togglePin} aria-pressed={pinned}
@@ -587,7 +589,7 @@ export default function FileBrowser() {
           <span className="spacer" />
           <button className="btn outline" onClick={() => close()}>{t("cancel")}</button>
           {/* EV0a: a file or the folder listed (Sweeps' *Open a file or a folder…*) */}
-          {picker?.folderToo && !saving && !folderMode && <button className="btn outline fs-this-folder" disabled={!path} onClick={() => close(path)}>{t("chooseThisFolder")}</button>}
+          {picker?.folderToo && !saving && !folderMode && <button className="btn outline fs-this-folder" disabled={!path} onClick={() => { void takeFolder(); }}>{t("chooseThisFolder")}</button>}
           <button className="btn primary" disabled={folderMode ? !path : saving ? !name.trim() || !!replacing : !picked.length} onClick={() => { void confirm(); }}>
             {folderMode ? t("chooseThisFolder") : saving ? t("save") : t("open")}{!saving && !folderMode && picked.length > 1 ? ` (${picked.length})` : ""}</button>
         </div>
