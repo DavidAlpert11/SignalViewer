@@ -16,9 +16,12 @@ states only what was computed. English and Hebrew in the table below. Pure numpy
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from svcore import reference as rf
+from svcore.holes import holes, inside
 
 MAX_MOMENTS = 12
 GAP_S = 3.0
@@ -37,7 +40,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "highest_plain": ("Highest", "{a} reaches {alt} above the level its heights are counted from."),
         "fastest": ("Fastest", "{a} at {v} over the ground."),
         "steepest": ("Steepest bank", "{a} banks {roll}° to the {side}."),
-        "largest_error": ("Largest error", "{b} is {d} {dir} of {a}, over the ground."),
+        "largest_error": ("Largest error", "{b} is {d} {dir} of {a}, over the ground{late}."),
         "closest": ("Closest", "{a} and {b} are {d} apart."),
         "farthest": ("Farthest apart", "{a} and {b} are {d} apart."),
         "place": ("Over {p}", "{a} passes {d} from {p}."),
@@ -53,7 +56,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "highest_plain": ("הכי גבוה", "{a} מגיע ל־{alt} מעל הרמה שממנה נספרים הגבהים שלו."),
         "fastest": ("הכי מהיר", "{a} במהירות {v} מעל הקרקע."),
         "steepest": ("הטיה הכי חדה", "{a} מוטה {roll}° {side}."),
-        "largest_error": ("השגיאה הכי גדולה", "{b} נמצא {d} {dir} ל־{a}, במרחק אופקי."),
+        "largest_error": ("השגיאה הכי גדולה", "{b} נמצא {d} {dir} ל־{a}, במרחק אופקי{late}."),
         "closest": ("הכי קרוב", "{a} ו־{b} במרחק {d} זה מזה."),
         "farthest": ("הכי רחוק", "{a} ו־{b} במרחק {d} זה מזה."),
         "place": ("מעל {p}", "{a} עובר במרחק {d} מ־{p}."),
@@ -97,12 +100,31 @@ def _local(lat: np.ndarray, lon: np.ndarray, lat0: float, lon0: float):
     return (lon - lon0) * k * math.cos(math.radians(lat0)), (lat - lat0) * k
 
 
+LATE = {"en": " (its delay of {s} s taken out)", "he": " (אחרי הורדת האיחור שלו, {s} שניות)"}      # (app/run_nav.py "less")
+ALONE = {"en": (" One sample of {of} stands alone, {d} off.", " {n} samples of {of} stand alone, up to {d} off."), "he": (" דגימה אחת של {of} עומדת לבדה, {d} משם.", " {n} דגימות של {of} עומדות לבדן, עד {d} משם.")}      # (... "alone")
+
+
+def _gap(P: Dict, S: Dict, t: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> Optional[Tuple[float, float, float, float, float, List[Dict[str, Any]]]]:
+    """Where the solution went farthest from the reference: (when, m, m east, m north, its delay taken out, s, the samples that stand alone beside it). None: too few samples to say."""
+    ts, sla, slo = (np.asarray(S[k], dtype=float) for k in ("t", "lat", "lon"))
+    ok = np.isfinite(ts) & np.isfinite(sla) & np.isfinite(slo)
+    if ok.sum() <= 2:
+        return None
+    a, b = [t, lat, lon], [ts[ok], sla[ok], slo[ok]]
+    got = rf.compare({"obj": {"name": "reference"}, "track": a, "kind": rf.kind_of(P.get("cls") or "truth")}, [({"name": "solution"}, b)])["nav"]
+    if not got:
+        return None
+    at, late = got[0]["t"], got[0].get("lag") or 0.0
+    (ea, na), (eb, nb) = (_local(np.array([np.interp(x, q[0], q[1])]), np.array([np.interp(x, q[0], q[2])]), float(a[1][0]), float(a[2][0])) for q, x in ((a, at - late), (b, at)))
+    return at, got[0]["max"], float(eb[0] - ea[0]), float(nb[0] - na[0]), late, got[0]["far"]
+
+
 def _at(t: np.ndarray, v: np.ndarray, tq: np.ndarray) -> np.ndarray:
     ok = np.isfinite(v)
     if ok.sum() < 2:
         return np.full(len(tq), np.nan)
     out = np.interp(tq, t[ok], v[ok])
-    out[(tq < t[ok][0]) | (tq > t[ok][-1])] = np.nan
+    out[(tq < t[ok][0]) | (tq > t[ok][-1]) | inside(holes(t, v), tq)] = np.nan      # (nothing is known of it inside a hole)
     return out
 
 
@@ -277,13 +299,18 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                 d = np.sqrt((se - e) ** 2 + (sn - n) ** 2 + dz ** 2)
                 if np.isfinite(d).sum() > 2:
                     if float(np.nanmedian(d)) < 20:                 # one vehicle: the solution against the truth
-                        d = np.hypot(se - e, sn - n)             # over the ground, as its direction is and as the navigation's answer
-                        k = int(np.nanargmax(d))
+                        # over the ground, and the one number of the app (reference.compare): the line over the map, the map and the film say the same
+                        its = _gap(P, S, t[good], lat[good], lon[good])
+                        at, far, de, dn, late, lone = its if its else (0.0, 0.0, 0.0, 0.0, 0.0, [])
                         # (under a metre on a flight of kilometres is no moment of it: 0.4 m was told of a shot that missed by 87)
-                        if d[k] >= min(1.0, 1e-4 * float(np.nansum(np.hypot(np.diff(e), np.diff(n))))):
-                            b = (math.degrees(math.atan2(se[k] - e[k], sn[k] - n[k])) + 360) % 360
-                            add(t[k], "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang),
-                                dir=W["dirs"][int((b + 22.5) // 45) % 8])
+                        if far and far >= min(1.0, 1e-4 * float(np.nansum(np.hypot(np.diff(e), np.diff(n))))):
+                            b = (math.degrees(math.atan2(de, dn)) + 360) % 360
+                            add(at, "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(far, units, lang),
+                                dir=W["dirs"][int((b + 22.5) // 45) % 8], late=LATE["he" if lang == "he" else "en"].format(s=f"{late:.2g}") if late else "")
+                            for who in dict.fromkeys(q["of"] for q in lone):              # (samples that stand alone are not in the number: said, as the line over the map says them)
+                                mine = [q for q in lone if q["of"] == who]
+                                k = sum(q["n"] for q in mine)
+                                out[-1]["text"] += ALONE["he" if lang == "he" else "en"][k > 1].format(n=k, of=("\u2068%s\u2069" if lang == "he" else "%s") % (pname if who == "reference" else sname), d=fmt_dist(mine[0]["d"], units, lang))
                     else:
                         k = int(np.nanargmin(d))
                         add(t[k], "closest", "closest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang))

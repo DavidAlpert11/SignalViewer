@@ -22,21 +22,23 @@ import base64
 import functools
 import io
 import json
+import logging
 import math
 import os
 import struct
 import textwrap
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from app.outcomes import of_track
 from app.scene_geometry import R_EARTH, apart, cut as _cut, enu, heights_said, one_vehicle, relief_of, turned, under_said, with_holes
-from app import basemap, heights_seen, mapimage
+from app import basemap, gap_seen, heights_seen, mapimage
 from svcore import aloft
 from svcore.decimate import path_thin
 from svcore.scenesize import TINT_PX, drawn_px, is_larger, pole_of, reach_of, scene_size, stands_still, whole_tint
 
+log = logging.getLogger(__name__)
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
 FAR_MIN, FAR_MAX = 40_000.0, 200_000.0   # P5: the far ground's side (m): 8 x the near side, within these
 TEX_PX = 1024                  # the ground picture's longest side
@@ -229,6 +231,9 @@ def scene_data(store, spec: Dict) -> Dict:
     models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
     grid = nowhere(store, geo, [o for o in want if o.get("lat")])
     paper = grid and not sc.get("relief")                     # XY-1: a drawing on a plain ground - close on the tracks, from above
+    asked = [{"id": str(o.get("name")), "name": str(o.get("name")), "run": str(o.get("run") or str(o["lat"]).split("/", 1)[0]), "paper": paper, **{k: o.get(k) for k in ("lat", "lon", "alt", "altRef", "cls", "aim")}}
+             for o in want if o.get("lat") and o.get("lon") and not o.get("hidden")]
+    alone = _or({}, lambda: gap_seen.lost(store, asked))         # M4: when each solution went on with no receiver
     objs: List[Dict] = []
     for o in raw:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
@@ -245,12 +250,15 @@ def scene_data(store, spec: Dict) -> Dict:
             cols.append(np.asarray(o[r], dtype=np.float64)[ok] if o[r] is not None else np.full(int(ok.sum()), np.nan))
         cut = np.flatnonzero(np.diff(gone) > 0)
         keep = np.union1d(path_thin(cols[1:4], POINTS), np.r_[cut, cut + 1])
+        for a, b in alone.get(o["name"], []):                            # (both ends of such a stretch are drawn)
+            keep = np.union1d(keep, np.clip(np.searchsorted(cols[0], [a, b]), 0, len(cols[0]) - 1))
         d = [c[keep] for c in cols]
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
                      "whole": heights_seen.whole(t, lat, lon, alt), "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
                      "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "paper": paper, "one_of": o["name"] in measured,
+                     "lost": [[a, b] for a, b in alone.get(o["name"], [])],
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
     _setpoints(objs)
@@ -336,6 +344,14 @@ def scene_data(store, spec: Dict) -> Dict:
         o["low"] = np.any([(o["t"] >= a) & (o["t"] <= b) for a, b in u["spans"]], axis=0) if u else np.zeros(len(o["t"]), dtype=bool)
     worst = max(said["under"].values(), key=lambda u: float(u["by"]), default=None)
     deepest = None if worst is None else [*(float(v[0]) for v in enu(np.array([worst["lat"]]), np.array([worst["lon"]]), lat0, lon0)), float(worst["h"])]
+    gaps = [] if sc.get("clean") or len(asked) < 2 else _or([], lambda: gap_seen.seen(store, asked, str(seen["name"]), str(sc.get("secondary") or geo.get("secondary") or "") or None))
+    gap = None
+    if gaps:                                               # M4: the largest gap, in the app's own words, and where a press leads
+        g, who = gaps[0], next((o for o in objs if o["name"] == gaps[0]["id"]), None)
+        at = g["go"]
+        if who is not None:
+            e_, n_, u_ = (float(np.interp(at, who["t"], who[k])) for k in ("e", "n", "u"))
+            gap = {"text": gap_seen.line(gaps, str, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), "t": at, "at": [e_, n_, u_], "r": max(150.0, min(3000.0, 8 * max(g["d"], abs((g["height"] or {"max": 0})["max"]))))}
     relief = relief_of(seen) if curtain or auto or along or sc.get("relief") else None
     if relief:
         falls = curtain is True or auto or curtain is None and bool(sc.get("relief")) and seen["kind"] not in aloft.DRIVES
@@ -352,14 +368,23 @@ def scene_data(store, spec: Dict) -> Dict:
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base, "paper": paper,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "guess": any(o.get("altGuess") and o.get("altRef") == "home" and not o.get("aim") and not o.get("hidden") for o in want), "said": [] if sc.get("clean") else heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
-            "under": under_said(said["under"], [o["name"] for o in objs], str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), "deepest": deepest,
+            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "guess": any(o.get("altGuess") and o.get("altRef") == "home" and not o.get("aim") and not o.get("hidden") for o in want), "said": [] if sc.get("clean") else heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")) + gap_seen.lost_words(objs, str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "under": under_said(said["under"], [o["name"] for o in objs], str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), "deepest": deepest, "gap": gap,
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
             "above": bool(sc.get("above", paper or spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
+
+
+def _or(other: Any, ask: Any) -> Any:
+    """What `ask` says, or `other`: what stands on a picture beside its tracks is never the reason it fails."""
+    try:
+        return ask()
+    except Exception:
+        log.warning("the gap between the tracks could not be read", exc_info=True)
+        return other
 
 
 def _setpoints(objs: List[Dict]) -> None:
@@ -726,6 +751,8 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         tr = mapimage.trail_slice(o["t"], a, sd.get("tail"))    # the trail set in the app: only that part, the rest faint if asked
         if sd.get("tail") is not None and sd.get("tailGhost"):
             ax.plot(*_cut(o, slice(None), o["e"], o["n"], z), color=o["color"], lw=1.0 * scale, alpha=0.3, zorder=2)
+        for a_, b_ in o.get("lost") or []:                         # M4: where it went on with no receiver, as the app's map has it (globe/lost.ts)
+            ax.plot(*_cut(o, tr, o["e"], o["n"], np.where((o["t"] >= a_) & (o["t"] <= b_), z, np.nan)), color=o["color"], lw=1.8 * lw + 7 * scale, alpha=0.3, solid_capstyle="butt", zorder=2.2)
         # each track by its look, so that none hides another: a receiver's points under the lines, a solution dashed over the
         # solid line of its truth
         if o["track"] == "points":
@@ -766,7 +793,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.scatter([at[0]], [at[1]], [at[2] * ex], s=26 * scale * scale, c={"error": "#e5534b", "warning": "#f2a93b"}.get(ev["kind"], "#4f8cff"), edgecolors=paper, zorder=5, depthshade=False)
             marks.append((at[0], at[1], at[2] * ex, ev["text"]))
     for q in sd.get("said") or []:                      # M1: the highest point; where two cross, which is the higher - from above, where heights are not seen
-        if q["kind"] == "peak" or above:
+        if q["kind"] != "cross" or above:
             ax.scatter([q["e"]], [q["n"]], [q["u"] * ex], s=22 * scale * scale, c="white", edgecolors=q["color"], linewidths=1.6 * scale, zorder=5.2, depthshade=False)
             marks.append((q["e"], q["n"], q["u"] * ex, "\n".join(_bidi(x, sd.get("lang") == "he") for x in q["text"])))
     pole = 0.0 if site or above else pole_of(sd["size"])
@@ -831,7 +858,8 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         fig.text(0.995, 0.006, _bidi(_nowhere_words(sd, sd.get("lang") or "en")), ha="right", va="bottom", fontsize=7.5 * scale, color=ink, bbox=behind)
     W = STRINGS.get(sd.get("lang") or "en", STRINGS["en"])
     said = " · ".join(str(W[k]) for k, on in (("guess", sd.get("guess")), ("drawnGround", sd["base"].startswith("land")), ("notToScale", larger)) if on)
-    said = "\n".join(_bidi(x) for x in (said, str(sd.get("under") or "")) if x)
+    wide = max(40, int(size[0] * 13))                    # (the gap first, then the ground, as on the app's map)
+    said = "\n".join(_bidi(y) for x in (str((sd.get("gap") or {}).get("text") or ""), str(sd.get("under") or ""), said) if x for y in textwrap.wrap(x, wide))
     if said:                                             # on the picture itself: it is copied without what is written round it
         fig.text(0.5, 0.055, said, ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
@@ -1118,7 +1146,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
         "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step"), lang), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
-        "drawn": sd["base"].startswith("land"), "guess": bool(sd.get("guess")), "under": sd.get("under") or "", "deepest": _r(sd["deepest"], 1) if sd.get("deepest") else None, "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
+        "drawn": sd["base"].startswith("land"), "guess": bool(sd.get("guess")), "under": sd.get("under") or "", "deepest": _r(sd["deepest"], 1) if sd.get("deepest") else None, "gap": {**sd["gap"], "at": _r(sd["gap"]["at"], 1)} if sd.get("gap") else None, "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
@@ -1130,7 +1158,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "oneOf": bool(o.get("one_of")), "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"], lang) if (o.get("step") or 0) > basemap.COARSE_M else None,
-                     "cuts": np.asarray(o["cuts"]).tolist(), **({"low": np.flatnonzero(o["low"]).tolist()} if np.any(o.get("low", False)) else {}), "ref": o["ref"], "base": round(o["base"], 2),
+                     "cuts": np.asarray(o["cuts"]).tolist(), **({"low": np.flatnonzero(o["low"]).tolist()} if np.any(o.get("low", False)) else {}), **({"lost": o["lost"]} if o.get("lost") else {}), "ref": o["ref"], "base": round(o["base"], 2),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
         "profile": bool(sd.get("profile")), "paper": bool(sd.get("paper")), "tintPx": TINT_PX,

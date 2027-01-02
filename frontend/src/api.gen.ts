@@ -1,5 +1,13 @@
 /* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py, heights.py, sweeps_far.py). Do not edit by hand. */
 
+export interface AfterEnd {
+  /** m */
+  d: number;
+  t: number;
+  /** first | last: which end of the recording holds the number alone */
+  side: string;
+}
+
 /** A name that almost gave a role, and why it did not. */
 export interface AlmostRole {
   id: string;
@@ -20,6 +28,13 @@ export interface ClassReason {
   word?: string;
   known?: string;
   names?: boolean;
+}
+
+export interface ClockShift {
+  /** s the solution's clock would be late (below 0: early) */
+  s: number;
+  /** m: the largest gap then */
+  left: number;
 }
 
 export interface CompareAnswer {
@@ -323,6 +338,40 @@ export interface FramesRequest {
   site?: boolean[] | null;
 }
 
+/** An object of a map, as far as its place goes. */
+export interface GapObject {
+  id: string;
+  lat: string;
+  lon: string;
+  alt?: string | null;
+  altRef?: string | null;
+  kind?: string | null;
+  cls?: string | null;
+  aim?: string | null;
+  /** the recording it is from */
+  run: string;
+  name?: string | null;
+}
+
+export interface GapRequest {
+  objects: GapObject[];
+  /** the map's pair: the id of the reference */
+  reference?: string | null;
+  /** ... and of the one compared with it */
+  compared?: string | null;
+  /** a plain ground a person made: a few metres apart is two objects */
+  paper?: boolean;
+  /** the thresholds set in Settings (navErr: a person's own limit), as /api/chain is asked with them */
+  limits?: Record<string, number> | null;
+}
+
+export interface GapsAnswer {
+  /** of each solution, the farthest first */
+  gaps: TrackGap[];
+  /** by solution: from when to when it went on with no receiver, as the recording says */
+  lost: Record<string, number[][]>;
+}
+
 export interface GroundAt {
   ground: number | null;
   step: number | null;
@@ -338,6 +387,14 @@ export interface HeightAt {
   h: number;
   /** m over the ground there; null: not known */
   over: number | null;
+}
+
+export interface HeightGap {
+  /** m, the solution's height from the reference's */
+  max: number;
+  t: number;
+  /** m, where it is about the same all along */
+  all: number | null;
 }
 
 export interface HeightProfile {
@@ -787,6 +844,38 @@ export interface TimedValues {
   y: (number | null)[];
 }
 
+/** The largest gap between a solution and what it is compared with, sideways, as app/run_nav.py has it. */
+export interface TrackGap {
+  id: string;
+  /** what it is compared with; null: the other solutions together */
+  of: string | null;
+  d: number;
+  t: number;
+  lat: number;
+  lon: number;
+  /** s: its own delay, taken out */
+  lag: number;
+  /** m of it that are the receiver's own it is measured from */
+  scatter: number | null;
+  /** farther out, in a sample or two alone */
+  far: WildPlace[];
+  /** whose of those come again and again: said before the gap */
+  often: string | null;
+  /** the largest without the first or the last sample or two, where those alone hold the number */
+  then: AfterEnd | null;
+  /** the moment of what is said first */
+  go: number;
+  shift: ClockShift | null;
+  /** 0 - 1, how much of its time the two share; null: nearly all */
+  shared: number | null;
+  /** ... for the reference's samples being too far apart in the rest */
+  sparse: boolean;
+  /** the two heights are above one zero and were compared too */
+  upright: boolean;
+  /** where it is the larger gap, and the two heights are above one zero */
+  height: HeightGap | null;
+}
+
 export interface TrackVectors {
   t: number[];
   lat: number[];
@@ -827,6 +916,17 @@ export interface VectorsBody {
   n?: number;
 }
 
+/** A place off the track in a sample or two. */
+export interface WildPlace {
+  /** whose */
+  of: string;
+  /** m off its own track */
+  d: number;
+  t: number;
+  /** samples */
+  n: number;
+}
+
 /** What each route answers. */
 export interface Answers {
   "DELETE /api/mymaps/{mid}": MyMaps;
@@ -861,6 +961,7 @@ export interface Answers {
   "POST /api/tiles/keep": KeepStarted;
   "POST /api/tiles/keep/estimate": KeepEstimate;
   "POST /api/tiles/keep/stop": KeepProgress;
+  "POST /api/track_gaps": GapsAnswer;
   "POST /api/track_heights": HeightsAnswer;
   "POST /api/vectors": TrackVectors;
   "PUT /api/places": PlacesKept;

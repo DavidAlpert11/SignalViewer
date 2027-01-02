@@ -75,19 +75,41 @@ def switches(modes: Optional[Tuple[np.ndarray, Sequence[str]]], most: int = 200)
 
 def navigation(p: Dict, read: Reader, ids: Sequence[str] = ()) -> Dict[str, Any]:
     """How far each navigation solution went, from what, and the solutions against each other - of any recording that has
-    one, a whole chain or not. {ref, kind, refWhy, truth, choices, solutions (their names), jump, nav, gnss, noise, together}"""
+    one, a whole chain or not. {ref, kind, refWhy, truth, choices, solutions (their names), jump, nav, gnss, noise, together}. `p["found"]`: a dict the
+    tracks without their wild samples are left in, for who goes on with them (reference.compare)."""
     objs = [o for o in [p.get("truth")] + list(p.get("receivers") or []) + list(p.get("navigation") or []) if o]
     ref = p.get("reference") or rf.choose(objs, read, ids, p.get("wantRef"))
     navs = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in p.get("navigation") or []) if tr]
     rcv = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in p.get("receivers") or []) if tr]
     # when the vehicle had no fix, and what each solution logs of its own uncertainty: what its error is judged by (nav_judge)
-    span = [tr[0] for _o, tr in navs + rcv]
-    lost = rf.lost_fixes(ids, read, p.get("receivers") or [], p.get("labels"), min((float(t[0]) for t in span), default=-np.inf), max((float(t[-1]) for t in span), default=np.inf)) if ids else []
+    truths = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in p.get("truths") or []) if tr]
+    lost = rf.losses(navs, p.get("receivers") or [], truths, read, ids, p.get("labels")) if ids else {o["name"]: [] for o, _t in navs}
     sigma = lambda o, t: sigma_at(t, stated(o, ids, "pos") or stated(o, ids, "ground"), read)          # noqa: E731
     alone = not ref["obj"]                               # only then: what its own track says is all there is
     jumps = sorted(({"name": o["name"], **j} for o, j in ((o, rf.jump(tr)) for o, tr in navs) if j), key=lambda q: -q["m"]) if alone else []
+    got = _each_its_own(ref, navs, rcv, [x for x in truths if x[0] is not ref["obj"]], lost, sigma, p.get("own"), p.get("found"))
+    first = [x for x in navs if x[0] is not ref["obj"] and (got["of"].get(x[0]["name"]) or ref["obj"]) is ref["obj"]]      # (the solutions of one vehicle)
     return {"ref": ref["obj"]["name"] if ref["obj"] else None, "kind": ref["kind"], "refWhy": ref["why"], "truth": ref["kind"] == "truth", "choices": ref["choices"],
-            "solutions": [o["name"] for o, _t in navs], "jump": jumps[0] if jumps else None, **rf.compare(ref, navs, rcv, lost, sigma, p.get("own")), "together": rf.together([x for x in navs if x[0] is not ref["obj"]] or navs)}
+            "solutions": [o["name"] for o, _t in navs], "jump": jumps[0] if jumps else None, **got["said"], "together": rf.together(first or navs)}
+
+
+def _each_its_own(ref: Dict[str, Any], navs: List[Any], rcv: List[Any], truths: List[Any], lost: Any, sigma: Any, own: Optional[float], found: Any = None) -> Dict[str, Any]:
+    """rf.compare, each solution with the reference of its own vehicle (rf.own_reference) where the recording has more than one: {said: as compare, of: {name: its
+    reference}}. A row of another than `ref` says which, `of`, and by which receiver it was judged, `gnss`."""
+    said = lambda r, n, q: rf.compare(r, n, q, lost, sigma, own, found)                                # noqa: E731
+    if ref["obj"] is None or ref["kind"] == "chosen" or ref.get("asked"):
+        return {"said": said(ref, navs, rcv), "of": {}}
+    heads = truths if ref["kind"] == "truth" else rcv
+    of = rf.own_reference(ref["obj"], [(ref["obj"], ref["track"]), *[x for x in heads if x[0] is not ref["obj"]], *navs, *(rcv if ref["kind"] == "truth" else [])])
+    mine = lambda xs, h: [x for x in xs if of.get(x[0]["name"], x[0]) is h or x[0] is h]                # noqa: E731
+    others = [x for x in heads if x[0] is not ref["obj"] and any(of.get(o["name"]) is x[0] for o, _t in navs)]
+    if not others:
+        return {"said": said(ref, navs, rcv), "of": of}
+    out = said(ref, mine(navs, ref["obj"]), mine(rcv, ref["obj"]))
+    for h, tr in others:
+        got = said({**ref, "obj": h, "track": tr}, mine(navs, h), mine(rcv, h))
+        out["nav"] += [{"lost": got["lost"], **n, "of": h["name"], "gnss": got["gnss"], "noise": got["noise"]} for n in got["nav"]]
+    return {"said": {**out, "nav": rf.in_order(out["nav"])}, "of": of}
 
 
 def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], wp_radius: float = 50.0,

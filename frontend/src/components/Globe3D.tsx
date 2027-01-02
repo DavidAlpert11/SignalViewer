@@ -10,6 +10,7 @@ import { countRender } from "../perf";
 import { modelFields, useMeshVersion } from "../placeModel";
 import { shownPlaces } from "../places";
 import { pairOf } from "../relation";
+import { goToFinding } from "../quality";
 import { loadRunModes } from "../runModes";
 import { poleOf, sceneOf } from "../sceneSize";
 import { actions, activeTab, useApp, type MapObject, type Plot } from "../store";
@@ -22,10 +23,13 @@ import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
 import { useGround, useGroundLook } from "./globe/ground";
 import { curtainByItself, useHeights, useHeightWords } from "./globe/heights";
+import { gapLine, gapParts, gapText, useGaps } from "./globe/gap";
 import { underSaid } from "./globe/hidden";
 import { useTrackLines } from "./globe/lines";
 import { MeasureBox, RingTipBox } from "./globe/MapBoxes";
 import MapDocks from "./globe/MapDocks";
+import MapNotes from "./globe/MapNotes";
+import type { Note } from "./globe/notes";
 import { MapExtras, MapNow, type ToolsState } from "./globe/MapTools";
 import { useMeasured } from "./globe/measure";
 import { useModels } from "./globe/models";
@@ -44,7 +48,7 @@ import { referenceOf, useKinds, useTrackColors, useTracks } from "./globe/tracks
 import { useVectorArrows } from "./globe/vectors";
 import { type GlobeParts, type GlobeView, type Live, newLive, noParts } from "./globe/view";
 import { onlyLight, useGlobeWidget } from "./globe/widget";
-import type { Readout } from "./globe3dParts";
+import { heightAt, type Readout } from "./globe3dParts";
 import HeightProfile from "./HeightProfile";
 import MapBar from "./MapBar";
 import MapLayers from "./MapLayers";
@@ -110,8 +114,8 @@ function useModes({ plot, objects }: Pick<GlobeView, "plot" | "objects">, refId:
   return { logs, checkModes, events: canEvents ? eventsShown : null } as const;
 }
 
-/** What must be said on the picture itself: a drawn ground, vehicles larger than they are, the town it is near when none is in it. */
-function useNote({ objects, tracks }: GlobeView, look: ReturnType<typeof useGroundLook>, notToScale: boolean): string {
+/** What must be said on the picture itself: a drawn ground, vehicles larger than they are, the town it is near when none is in it; in the order of their worth. */
+function useNote({ objects, tracks }: GlobeView, look: ReturnType<typeof useGroundLook>, notToScale: boolean): Note[] {
   const t = useT(), lang = useApp((s) => s.lang), { plain, unnamed, mapPlaces, drawnGround } = look;
   const near = useMemo(() => {
     const tr = plain || !unnamed || !mapPlaces ? undefined : objects.map((o) => tracks[o.id]).find((x) => x?.t.length);
@@ -120,7 +124,7 @@ function useNote({ objects, tracks }: GlobeView, look: ReturnType<typeof useGrou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracks, unnamed, mapPlaces, lang, plain]);
   const guessed = objects.some((o) => o.altGuess && !o.aim);
-  return [near, guessed ? t("hGuessNote") : "", drawnGround ? t("drawnGround") : "", notToScale ? t("notToScale") : ""].filter(Boolean).join(" · ");
+  return [{ key: "drawn", text: drawnGround ? t("drawnGround") : "", brief: t("drawnShort"), keep: true }, { key: "guess", text: guessed ? t("hGuessNote") : "" }, { key: "size", text: notToScale ? t("notToScale") : "" }, { key: "near", text: near }].filter((n) => n.text);
 }
 
 /** N7: an object made the primary (or the secondary) - shared with the tab's map. */
@@ -196,7 +200,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
   const heights = useHeights(view, refId);
-  useTrackLines(view, { colors: objColors, refId, under: heights.under });
+  const gaps = useGaps(view, arrived);
+  useTrackLines(view, { colors: objColors, refId, under: heights.under, lost: gaps.lost, clean });
   useScenery(view, { on: arrived && look.drawnGround && !look.landPhoto, east: look.landEast, colors: objColors, placesKey });       // (a real photo has its own houses)
   /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
      attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
@@ -212,9 +217,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   usePlacesDrawn(view, { placesKey, meshVer, pole, near: scene.near });
   const mark = useRunMark(view), flyTo = useFlights(view);
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
-  const note = useNote(view, look, notToScale);
-  const low = underSaid(objects, heights.under, t, lang);
-  usePicture(view, [note, low?.text].filter(Boolean).join(" · "));
+  const low = underSaid(objects, heights.under, t, lang), apart = clean ? [] : gapLine(gaps.gaps, objects, t, lang);      // (a picture for others has no distances)
+  const toGap = ({ g }: (typeof apart)[number]) => {
+    const at = g.go, o = objects.find((x) => x.id === g.id), tr = tracks[g.id], i = tr ? Math.max(0, tr.t.findIndex((x) => x >= at)) : 0;
+    goToFinding(at, null);
+    flyTo({ lat: g.lat, lon: g.lon, alt: o && tr ? heightAt(o, tr, i) : undefined, range: Math.max(150, Math.min(3000, 8 * Math.max(g.d, Math.abs(g.height?.max ?? 0)))), pitch: -50 });
+  };
+  // the gap first, then where a track does not fit the ground, then what the ground itself is
+  const notes: Note[] = [...apart.flatMap((x) => x.parts.map((text, i) => ({ key: `gap ${x.g.id} ${i}`, text, more: i > 0, strong: i === 0, ...(x === apart[0] && !i ? { title: t("gapHint"), go: () => toGap(x) } : x !== apart[0] && !i ? { title: gapParts(x.g, (id) => objects.find((o) => o.id === id)?.name ?? id, t, lang)[0] } : {}) }))),
+    ...(low ? [{ key: "low", text: low.text, title: t("underHint", { k: fmtDistance(low.u.doubt, lang) }), go: () => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 }) }] : []), ...useNote(view, look, notToScale)];
+  usePicture(view, [gapText(apart), ...notes.filter((n) => !n.key.startsWith("gap ")).map((n) => n.text)].filter(Boolean).join(" · "));
   const { errPrim, errInfo } = useErrorSurface(view);
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its
   // own is drawn on it (2 m over heights finer than the ground's own triangles: pieces of it went under)
@@ -266,7 +278,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {cz && objects.length > 0 && !measuring && !detached && !clean && <CameraHint centred={!!plot.followObject} above={above} />}
       {measuring && <MeasureBox points={measurePts.length} measured={measured} measureCoarse={measureCoarse} />}
       {detached && ownExt && <OwnTimeBar plot={plot} own={own} ownExt={ownExt} />}
-      {(note || low) && <div className="ground-note" role="note">{note}{note && low ? " · " : ""}{low && <button className="ground-under" title={t("underHint", { k: fmtDistance(low.u.doubt, lang) })} onClick={() => flyTo({ lat: low.u.lat, lon: low.u.lon, alt: low.u.h, range: 1200, pitch: -35 })}>{low.text}</button>}</div>}
+      <MapNotes notes={notes} told={{ text: gapText(apart), of: `${lang} ${apart.map((x) => `${x.g.id} ${x.g.of}`).join(" ")}` }} />
       {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <RingTipBox ringTip={ringTip} />}
       {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}

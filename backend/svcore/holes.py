@@ -44,6 +44,12 @@ def longest_step(t: np.ndarray) -> float:
     return _limit(d) if len(d) else np.inf
 
 
+def beside(dt: np.ndarray) -> np.ndarray:
+    """The usual one of the three steps before each step and the three after it: where a recording goes on slower, its steps are long and no holes."""
+    near = np.lib.stride_tricks.sliding_window_view(np.pad(dt, 3, constant_values=np.nan), 7)[:, [0, 1, 2, 4, 5, 6]]
+    return np.nanmedian(near, axis=1) if len(dt) > 1 else dt
+
+
 def _on_change(y: np.ndarray, i: np.ndarray) -> np.ndarray:
     """Which of the pauses after the samples `i` are of a signal sent only when it changes (a CAN signal with a deadband): it never
     repeats a value, moves by its own small step at least, and goes on after the pause by a usual step - the value held meanwhile."""

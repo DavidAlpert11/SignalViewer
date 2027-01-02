@@ -721,7 +721,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
                 away.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
                 return {**got[0], "origin": None}
             return o
-        p = {**p, "truth": lla(p.get("truth")), **{k: [lla(o) for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")}}
+        truths_ = [lla(o) for o in p.get("truths") or []]
+        p = {**p, "truth": truths_[0] if truths_ else lla(p.get("truth")), "truths": truths_, **{k: [lla(o) for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")}}
         as_read = read
         read = lambda i: away[i](i) if i in away else as_read(i)         # noqa: E731
         q_, read_ = p, read
@@ -734,7 +735,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             if got and got[0].get("local"):
                 made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
             return got[0] if got else o
-        q_ = {**p, "truth": put(p.get("truth")), "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
+        truths_ = [put(o) for o in p.get("truths") or []]
+        q_ = {**p, "truth": truths_[0] if truths_ else put(p.get("truth")), "truths": truths_, "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
         read_ = lambda i: made[i](i) if i in made else read(i)          # noqa: E731
     try:                                                 # what the navigation is compared with: the same for the check, the map and the report
         q_["reference"] = reference.choose([o for o in [q_.get("truth"), *q_["receivers"], *q_["navigation"]] if o], read_, ids, run_nav.reference_of(store, rid))

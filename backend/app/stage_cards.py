@@ -184,7 +184,7 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
         elif stage == "navigation":
             a = r.get("answer") or {}
             if len(a.get("nav") or []) > 1 and a.get("ref"):
-                card["cols"] = [w["sol"], w["most"].format(r=iso(a["ref"])), w["at"], w["judged"]]
+                card["cols"] = [w["sol"], w["most"].format(r=" / ".join(iso(x) for x in dict.fromkeys([a["ref"], *[x["of"] for x in a["nav"] if x.get("of")]]))), w["at"], w["judged"]]
                 card["rows"] = [{"cells": [iso(x["name"]), num(x["max"]) + mm, _secs(x["t"]), judged(x.get("judge") or {})], "off": (x.get("judge") or {}).get("verdict") == "doubt", "ids": [], "t": x["t"]} for x in a["nav"]]
             said = a.get("said") or {}
             card["ok"] = said.get("head") or ""
