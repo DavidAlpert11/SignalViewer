@@ -174,6 +174,13 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_the_command_among_th
     assert top.count() == 3 and p.locator(".wh-top .wh-note").count() == 0 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
     said = [plain(x) for x in p.locator(".wh-top .wh-rel").all_inner_texts()]
     assert all(re.fullmatch(r"between \S+ s before and \S+ s after|within \S+ s of it", x) for x in said), said
+    # a name that leaves no room beside it: when it moved goes under it, and neither is cut
+    assert top.first.evaluate("""(row) => { const name = row.querySelector('.wc-name bdi'), rel = row.querySelector('.wh-rel'), was = name.textContent, box = (e) => e.getBoundingClientRect();
+      row.style.width = '420px';                                            // (as in the side panel)
+      const beside = box(rel).top < box(name).bottom;
+      name.textContent = 'estimator.accelerometer_bias_corrected.longitudinal_axis_filtered [m/s/s]';
+      const under = box(rel).top >= box(name).bottom - 1, kept = box(rel).left >= box(row).left - 1 && box(rel).right <= box(row).right + 1 && box(name).right <= box(row).right + 1;
+      name.textContent = was; row.style.width = ''; return [beside, under, kept]; }""") == [True, True, True]
     # the fold holds the others, and counts them
     n = int(re.search(r"(\d+) cannot be told", plain(p.locator(".wh-fold").inner_text())).group(1))
     p.locator(".wh-fold").click()

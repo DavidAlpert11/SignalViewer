@@ -400,7 +400,7 @@ table.vals.cp-table th, table.vals.cp-table td { width: auto; white-space: nowra
 /* (a name that leaves no room beside it: when it moved goes under it, and neither is cut) */
 .wh-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-1_5); align-items: baseline; font-size: var(--fs-s); }
 .wh-row > p, .wh-joined { flex: 0 0 100%; margin: 0; }
-.wh-row .wc-name { flex: 0 1 auto; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.wh-row .wc-name { flex: 0 1 auto; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .wh-joined .wh-list { margin-block-start: var(--sp-1); padding-inline-start: var(--sp-2); }
 .wh-top h4 { margin: 0 0 var(--sp-0_5); }
 .wh-top > .wh-list { gap: var(--sp-2); }
