@@ -1,7 +1,8 @@
 """Samples of a track that stand off it by themselves: a place or two in a row, far from where the ones around them go on as before. They are not
 the distance between two tracks; they are said beside it, by whose they are and how far off their own track (app/run_nav.py, the map, the report).
 What the rule was measured on: docs/dev/reviews/2_0/map_gap_far.md, row B."""
-from typing import Any, Dict, List, Tuple
+import math
+from typing import Any, Callable, Dict, List, Tuple, Union
 
 import numpy as np
 
@@ -25,43 +26,82 @@ def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float
     return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
 
 
-def wild(t: np.ndarray, *cols: np.ndarray, least: float = 0.0) -> np.ndarray:
-    """By sample: 0, or how far (m) it stands off its own track, where it is a wild one. Those stand off their place alone (at most FEW in a row) while those around them go on as before: by how far each is from
-    the line between its neighbours, against how far its neighbours are from theirs. `least`: nothing under it is one (m; the step the place is written with)."""
+def _off(t: np.ndarray, y: np.ndarray, a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """How far each sample i is from the line through its a and b."""
+    f = (t[i] - t[a]) / np.where(t[b] != t[a], t[b] - t[a], 1.0)
+    return np.sqrt(np.sum((y[:, i] - (y[:, a] + (y[:, b] - y[:, a]) * f)) ** 2, axis=0))
+
+
+def _from_neighbours(t: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """How far each sample is from the line between the one before it and the one after it; 0 at the two ends."""
+    whole = t[2:] - t[:-2]
+    f = (t[1:-1] - t[:-2]) / np.where(whole != 0, whole, 1.0)
+    out = np.zeros(len(t))
+    for v in y:
+        d = v[2:] - v[:-2]
+        d *= f
+        d += v[:-2]
+        d -= v[1:-1]
+        d *= d
+        out[1:-1] += d
+    return np.sqrt(out, out=out)
+
+
+def _judges(t: np.ndarray) -> int:
+    """Over how many samples of it the judgement takes its median (svcore/nav_judge.py sliding)."""
+    step = float(np.median(np.diff(t)))
+    n = int(round(WINDOW / step)) if step > 0 else 1
+    return n + 1 - n % 2 if n >= 3 else 1
+
+
+def _quiet_beside(one: np.ndarray, run: int, times: float, least: float) -> np.ndarray:
+    """Where `run` samples may be wild ones: one of them is off its neighbours by `least` and by `times` what those two and three away on either side are.
+    No more than a sieve for a track of a million samples - in the turn of a simulation every sample is off its neighbours as much as they are of theirs."""
+    top = one if run == 1 else np.r_[np.maximum(one[:-1], one[1:]), 0.0]
+    pad = np.r_[np.zeros(3), one, np.zeros(3 + run)]
+    may = top > least
+    for k in (-3, -2, run + 1, run + 2):
+        may &= top > times * pad[3 + k: 3 + k + len(one)]
+    return np.flatnonzero(may)
+
+
+def wild(t: np.ndarray, *cols: np.ndarray, least: Union[float, Callable[[], float]] = 0.0) -> np.ndarray:
+    """By sample: 0, or how far (m) it stands off its own track, where it is a wild one. Those stand off their place alone (at most FEW in a row, and fewer than the judge's median can see)
+    while those around them go on as before: by how far each is from the line between its neighbours, against how far its neighbours are from theirs. None at the first or the last sample:
+    nothing shows that the track came back. `least`: nothing under it is one (m; the step the place is written with)."""
     n = len(t)
     out = np.zeros(n)
     if n < 12:
         return out
     y = np.vstack([np.asarray(c, dtype=np.float64) for c in cols])
-
-    def off(a: np.ndarray, i: np.ndarray, b: np.ndarray) -> np.ndarray:
-        """How far the sample i is from the line through a and b."""
-        f = (t[i] - t[a]) / np.where(t[b] != t[a], t[b] - t[a], 1.0)
-        return np.sqrt(np.sum((y[:, i] - (y[:, a] + (y[:, b] - y[:, a]) * f)) ** 2, axis=0))
-    i = np.arange(n)
-    one = off(np.where(i == 0, 1, np.where(i == n - 1, n - 2, i - 1)), i, np.where(i == 0, 2, np.where(i == n - 1, n - 3, i + 1)))
-    usual = float(np.median(one))
-    for k in map(int, np.flatnonzero(one > 20 * usual)):
-        if out[k]:
+    one = _from_neighbours(t, y)
+    usual = float(np.median(one[1:-1]))
+    for run in range(1, FEW + 1):
+        k = _quiet_beside(one, run, TIMES if run == 1 else 2.0, 20 * usual / run)
+        k = k[(k >= 1) & (k + run < n)]
+        k = k[t[np.minimum(k + run, n - 1)] - t[k - 1] <= WINDOW]
+        if not len(k):
             continue
-        a = k - 1                                        # what stands on either side: none that is wild itself
-        while a >= 0 and out[a]:
-            a -= 1
-        for run in range(1, FEW + 1):
-            b = k + run
-            ends = (a, b) if a >= 0 and b < n else (b, b + 1) if a < 0 else (a - 1, a)
-            if k + run > n or ends[0] < 0 or ends[1] >= n or t[ends[1]] - t[max(0, a)] > WINDOW:
-                continue
-            mine = off(np.full(run, ends[0]), np.arange(k, k + run), np.full(run, ends[1]))
-            # the samples around it, without it
-            rest = np.r_[np.arange(max(0, k - 6), k), np.arange(b, min(n, b + 6))]
-            rest = rest[out[rest] == 0]
-            if len(rest) < 4:
-                continue
-            around = off(rest[:-2], rest[1:-1], rest[2:])
-            if mine.min() > max(TIMES * float(around.max()) + 20 * usual, least, 0.05 * float(mine.max())):      # (not a good one beside it)
-                out[k:k + run] = mine
-                break
+        if 2 * run >= _judges(t):
+            break
+        a, b = k - 1, k + run
+        mine = np.vstack([_off(t, y, a, k + j, b) for j in range(run)])
+        # the samples around them, without them: six on either side, as many as there are
+        around, seen = np.zeros(len(k)), np.zeros(len(k), dtype=np.int64)
+        for d in range(1, 5):
+            for i, there in ((a - d, a - d >= 1), (b + d, b + d <= n - 2)):
+                np.maximum(around, np.where(there, one[np.clip(i, 0, n - 1)], 0.0), out=around)
+                seen += there
+        for p, q, r, there in ((a - 1, a, b, a >= 1), (a, b, b + 1, b + 1 < n)):
+            np.maximum(around, np.where(there, _off(t, y, np.maximum(p, 0), q, np.minimum(r, n - 1)), 0.0), out=around)
+            seen += there
+        size = mine.min(axis=0)
+        ok = (seen >= 2) & (size > TIMES * around + 20 * usual) & (size > 0.05 * mine.max(axis=0))           # (not a good one beside it)
+        if ok.any():
+            ok &= size > (least() if callable(least) else least)
+        for j in range(run):
+            at = k[ok] + j
+            out[at] = np.where(out[at] == 0, mine[j][ok], out[at])
     return out
 
 
@@ -77,14 +117,33 @@ def _new(tr: Track) -> np.ndarray:
 def wild_places(tr: Track) -> np.ndarray:
     """By sample: how far a place stands off the track alone, 0 for the others."""
     new, xy = _new(tr), metres_of(tr)
-    return wild(tr[0][new], *(v[new] for v in xy), least=3 * step_of(tr[1]))[np.cumsum(new) - 1]
+    least = lambda: 3 * step_of(tr[1])                                                                   # noqa: E731
+    return wild(tr[0], *xy, least=least) if new.all() else wild(tr[0][new], *(v[new] for v in xy), least=least)[np.cumsum(new) - 1]
 
 
 def strays(tr: Track, off: np.ndarray) -> List[Dict[str, Any]]:
-    """Its wild samples, those side by side as one: {d: how far off its own track, t, n: how many}"""
-    k, new = np.flatnonzero(off), _new(tr)
-    runs = np.split(k, np.flatnonzero(np.diff(k) > 1) + 1) if len(k) else []
-    return [{"d": float(off[r].max()), "t": float(tr[0][r[np.argmax(off[r])]]), "n": int(new[r].sum())} for r in runs]
+    """Its wild samples, those side by side as one: {d: how far off its own track, t, n: how many, span: from the sample before them to the one after}"""
+    k = np.flatnonzero(off)
+    if not len(k):
+        return []
+    new, t, last = _new(tr), tr[0], len(off) - 1
+    return [{"d": float(off[r].max()), "t": float(t[r[np.argmax(off[r])]]), "n": int(new[r].sum()), "span": (float(t[max(0, r[0] - 1)]), float(t[min(last, r[-1] + 1)]))}
+            for r in np.split(k, np.flatnonzero(np.diff(k) > 1) + 1)]
+
+
+EVERY = 600.0               # s: chance leaves one lone sample in so long ...
+RARE = 0.01                 # ... and where so many or more would come by chance in fewer of such recordings than this, they are no chance
+MANY = 3                    # (and no fewer than these repeat)
+
+
+def repeats(n: int, long: float) -> bool:
+    """Do `n` lone samples in `long` seconds say that something does it again and again? More of them than chance gives (Poisson). The choice of EVERY and
+    what it was measured at: docs/dev/reviews/2_0/map_gap_far.md, J1 and J2."""
+    lam = max(long, 0.0) / EVERY
+    if n < MANY or n <= lam:
+        return False
+    below = sum(math.exp(k * math.log(lam) - lam - math.lgamma(k + 1)) for k in range(n)) if lam > 0 else 1.0
+    return 1.0 - below < RARE
 
 
 def metres_of(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
@@ -93,6 +152,6 @@ def metres_of(tr: Track) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def cleaned(tr: Track) -> Tuple[Track, List[Dict[str, Any]]]:
-    """A track without its wild samples, and those."""
+    """A track without its wild samples, and those (the same track where it has none)."""
     off = wild_places(tr)
     return without(tr, off), strays(tr, off)

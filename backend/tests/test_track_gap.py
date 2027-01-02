@@ -38,13 +38,22 @@ def test_the_number_is_the_one_the_run_line_says():
 
 
 @pytest.mark.parametrize("who", [0, 1])
-@pytest.mark.parametrize("at", [0, 700, 1999])
+@pytest.mark.parametrize("at", [2, 700, 1997])
 def test_a_wild_sample_is_said_beside_the_gap(who, at):
     two = _pair(BUMP)
     two[who][1][at] += 800 / M
     q = _gaps(*two)
     assert q["d"] == pytest.approx(20, abs=0.5)
     assert [(f["of"], f["n"], f["t"]) for f in q["far"]] == [(("ref", "nav")[who], 1, pytest.approx(T[at]))] and q["far"][0]["d"] == pytest.approx(800, rel=0.02)
+
+
+@pytest.mark.parametrize("who", [0, 1])
+@pytest.mark.parametrize("at", [0, 1999])
+def test_at_an_end_nothing_shows_that_it_came_back(who, at):
+    two = _pair(BUMP)
+    two[who][1][at] += 800 / M
+    q = _gaps(*two)
+    assert q["d"] == pytest.approx(800, rel=0.02) and q["t"] == pytest.approx(T[at]) and not q["far"]
 
 
 @pytest.mark.parametrize("late", [-6.0, 4.0])
