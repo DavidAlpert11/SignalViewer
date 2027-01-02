@@ -28,7 +28,7 @@ class _Signal:
         full = turn(u) if u else None
         self.turn: Optional[float] = None
         if not self.held and len(self.y) and not (u and full is None):
-            lo, hi = float(np.nanmin(self.y)), float(np.nanmax(self.y))
+            lo, hi = float(np.fmin.reduce(self.y)), float(np.fmax.reduce(self.y))
             if any(.8 * p < hi - lo <= 1.02 * p for p in ((full,) if full else (360.0, 2 * np.pi))):       # (else it is no angle that turns: `turn_of`, at once)
                 v = self.y[np.isfinite(self.y)]
                 self.turn = turn_of(v.astype(np.float64, copy=False), full, False)

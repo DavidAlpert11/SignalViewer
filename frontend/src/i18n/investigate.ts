@@ -708,9 +708,11 @@ export const en = {
      (jumpHere.ts movedBefore); of all else, where it was *first seen*. Said the same in backend/signalviewer/investigation.py */
   /* the same answer, drawn (components/Spread.tsx) */
   spRows: "The signals, in the order of time", spAt: "at {t} s", spHere: "The jump you asked about", spStretch: "Shaded: the stretch you asked about", spBack: "Back to the plots",
+  spMore: "More", spMoreOf: "More about {name}", spSame: "The two times are the same: give a stretch round the jump.",
+  spBehindFew: "{n} drawn of the {of} other jumps of {name}, each laid by its own time", spBehindState: "{n} drawn of the {of} other changes of {name}: those that are also from {a} to {b}, each laid by its own time", spBehindNone: "The {of} other changes of {name} are between other values: none is drawn", spBehindNoneOne: "The other change of {name} is between other values: it is not drawn",
   spBand: "It began somewhere in here", spAsked: "{name} began somewhere in here",
   spBehind: "The {n} other jumps of {name}, each laid by its own time", spBehindOne: "The other jump of {name}, laid by its own time", spBehindSome: "{n} drawn of the {of} other jumps of {name}, the nearest, each laid by its own time",
-  spAnother: "Ask about another stretch", spFrom: "From (s)", spTo: "To (s)", spAsk: "Ask",
+  spAnother: "Ask about another stretch", spFrom: "From", spTo: "To", spAsk: "Ask",
   whTitle: "Why did {name} jump here?", whAsk: "Why did {name} jump here?", whAskHint: "What it is about: this one line. The other signals that moved near its jump, each by when it was first seen.",
   whStep: "{name} jumped by {size} at {t} s", whRamp: "{name} rose by {size} in {rise} s, from {t} s", whRampDown: "{name} fell by {size} in {rise} s, from {t} s",
   whState: "{name} went from {a} to {b} at {t} s", whSpike: "A spike of {n} samples in {name}, {size} high, at {t} s", whSpikeOne: "A spike of one sample in {name}, {size} high, at {t} s",
@@ -767,6 +769,8 @@ export const en = {
   whReasonState: "A mode or a state changed.", whReasonWritten: "A value that is set: it stands still but for its steps.",
   whReasonScatter: "It moved {x} times its usual scatter.", whReasonScatterBig: "It moved more than 1000 times its usual scatter.", whReasonNoScatter: "It has no scatter to set its move against.", whReasonItself: "The same course as the signal you asked about: as it is, turned over or in another scale.",
   whJoined: "{n} more from {record}", whJoinedOne: "1 more from {record}", whJoinedName: "{said}, beside {name}", whFold: "Show the rest: {list}",
+  whFoldLooked: "Show what was looked at", whFoldBusy: "{n} change all the time", whFoldBusyOne: "1 changes all the time", whFoldMoving: "{n} did not set off here", whFoldMovingOne: "1 did not set off here", whFoldStill: "{n} did not move", whFoldStillOne: "1 did not move",
+  whFoldMade: "{n} made from it", whFoldMadeOne: "1 made from it", whFoldNoData: "{n} could not be read", whFoldNoDataOne: "1 could not be read",
   whFoldBefore: "{n} more first seen before it", whFoldBeforeAll: "{n} more moved before it", whFoldWith: "{n} more moved with it", whFoldCannotTell: "{n} cannot be told", whFoldAfter: "{n} first seen after it",
   whFoldBeforeOne: "1 more first seen before it", whFoldBeforeAllOne: "1 more moved before it", whFoldWithOne: "1 more moved with it", whFoldCannotTellOne: "1 cannot be told", whFoldAfterOne: "1 first seen after it",
   whBetween: "between {lo} and {hi} s", whGroupNoise: "Noise or a slow rise hides when these began: each is known only between the two times beside it.",

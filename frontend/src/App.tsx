@@ -37,7 +37,7 @@ import CompareBand from "./components/CompareBand";
 import PlotGrid from "./components/PlotGrid";
 import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
-import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
+import { PANEL_VIEW, Rail, usePanelPlace, useWhyFolds, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
 import { PlaceContext } from "./shell/PanelFrame";
 import DataCalls from "./shell/DataCalls";
@@ -117,7 +117,8 @@ export default function App() {
   const widths: Record<string, [number, (w: number) => void]> = { side: [sideW0, setSideW0], investigate: [invW, setInvW], messages: [msgW, setMsgW] };
   const [wKey, wDef] = panel ? panelDef(panel).width : ["side", 280] as [string, number];
   const [sideW, setSideW] = widths[wKey] ?? widths.side;
-  const side = place === "side";
+  const folds = useWhyFolds();                       // (the picture of one jump in a narrow window: the side panel folds while it stands)
+  const beside = place === "side", side = beside && !folds;
   // R48-C8: the Report is an area of its own in the top row - Recordings' tool rail (Data, Create, Compare...) does not
   // act on it, so it is not beside it (the top row's Recordings goes back to them)
   const reportShown = panel === "report" && place === "stage";
@@ -144,7 +145,7 @@ export default function App() {
             moving it does not remount it, so what it had open stays open */}
         {View ? (
           <div className={place === "stage" ? `stage stage-panel stage-${panel}` : "panel-slot"} role={place === "stage" ? "main" : undefined}
-            style={{ gridColumn: place === "stage" ? 3 : 2, gridRow: 1 }}>
+            style={{ gridColumn: place === "stage" ? 3 : 2, gridRow: 1, ...(beside && folds ? { display: "none" } : {}) }}>
             <PlaceContext.Provider value={place ?? "side"}>
               <Suspense fallback={place === "stage" ? <div className="rd" /> : <aside className="side" />}><View /></Suspense>
             </PlaceContext.Provider>

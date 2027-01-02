@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type JumpHere, type SpreadCurves } from "../api";
 import { useT } from "../i18n";
 import { nameIn } from "../i18n/drawn";
+import { Icon } from "../icons";
 import { momentText } from "../moment";
-import { levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadRow } from "../spread";
+import { behindOf, levelDigits, levelsOf, pathOf, rangeOf, spreadRows, spreadTicks, spreadWindow, type SpreadRow } from "../spread";
 import { useApp } from "../store";
 import { plainLevel, whenSaid } from "../jumpHere";
 
 /** The answer of *Why did this jump here?*, drawn: a row for each signal in the order of time - its own curve, over it the band in which it began, through them all the band of
  *  the jump asked about; the signal's other jumps behind, each laid by its own time. No line from one to another: an order is never drawn. What is said of a row
  *  (`said`): WhyHere.tsx; the rows and the window: spread.ts; the curves: svcore/spread.py. Each row is text before it is a picture, in the same order. */
-export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: SpreadRow) => ReactNode; onName: (id: string) => void }) {
+export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: SpreadRow) => { bold: string; line: string; rest: ReactNode }; onName: (id: string) => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
@@ -20,7 +21,10 @@ export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: S
   const [err, setErr] = useState("");
   const rows: SpreadRow[] = spreadRows(r), [a, b] = spreadWindow(r, rows), at = r.jump ? r.jump.t : (r.stretch[0] + r.stretch[1]) / 2;
   const ids = rows.length ? rows.map((x) => x.id) : [r.about.id];
-  const others = (r.others?.jumps ?? []).filter((x) => !x.asked).map((x) => x.t);
+  const { at: others, state } = behindOf(r);
+  const [open, setOpen] = useState<string[]>([]);              // the rows whose rest is shown
+  useEffect(() => setOpen([]), [r]);
+  const turnRow = (id: string) => setOpen((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]));
   useEffect(() => {
     const el = box.current!;
     const ob = new ResizeObserver(() => setPx((was) => { const w = Math.round(el.clientWidth * (window.devicePixelRatio || 1)); return Math.abs(w - was) < 8 ? was : w; }));
@@ -48,24 +52,36 @@ export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: S
       {d && <path className="sp-own" d={pathOf(d.own, a, b, range!, held)} />}
     </svg>;
   };
-  const levels = (row: SpreadRow) => {
+  const levels = (row: SpreadRow): [string, string] => {
     const [u, v] = levelsOf(row.change, c?.rows[row.id]), names = info(row.id)?.labels;
     const n = levelDigits(u, v), say = (q: number) => names?.[String(q)] ?? plainLevel(q, lang, n);
-    return `${say(u)} → ${say(v)}`;
+    return [say(u), say(v)];
   };
   const n = c?.drawn.length ?? 0, of = (r.others?.n ?? 1) - 1, name = nameIn(r.about.name);
+  const behind = () => {
+    if (state && !others.length) return of === 1 ? t("spBehindNoneOne", { name }) : t("spBehindNone", { of, name });
+    if (state && n < of) { const [u, v] = levels(rows.find((x) => !x.of)!); return t("spBehindState", { n, of, name, a: nameIn(u), b: nameIn(v) }); }
+    // (the answer lists some hundreds at the most: of more than that, those drawn need not be the nearest)
+    return n < of ? t(of < r.others!.jumps.length ? "spBehindSome" : "spBehindFew", { n, of, name }) : n === 1 ? t("spBehindOne", { name }) : t("spBehind", { n, name });
+  };
   return <div className="sp" data-ready={c ? "1" : ""} data-window={`${at + a} ${at + b}`}>
     {err && <p className="hint err">{err}</p>}
     <ol className="sp-rows" aria-label={t("spRows")}>
-      {rows.map((row) => <li key={row.id} className={`sp-row wh-row${row.of ? "" : " sp-mine"}`} data-name={row.name} data-group={row.of?.group ?? "asked"} data-said={row.of?.count.said}>
+      {rows.map((row) => { const { bold, line, rest } = said(row), on = open.includes(row.id); return <li key={row.id} className={`sp-row wh-row${row.of ? "" : " sp-mine"}${rest ? " sp-more-of" : ""}`} data-name={row.name} data-group={row.of?.group ?? "asked"} data-said={row.of?.count.said}
+        onClick={(e) => { if (rest && !(e.target as Element).closest("button, a, .sp-rest") && !window.getSelection()?.toString()) turnRow(row.id); }}>
         <div className="sp-name">
           {row.of ? <button className="linklike wc-name" title={t("occDifferAdd")} onClick={() => onName(row.id)}><bdi>{row.name}</bdi></button> : <strong className="wc-name"><bdi>{row.name}</bdi></strong>}
-          <bdi dir="ltr" className="num">{levels(row)}</bdi>
+          <bdi dir="ltr" className="num">{levels(row).join(" → ")}</bdi>
           <span className="num">{whenSaid(t, lang, row.change)}</span>
         </div>
         <div className="sp-draw" ref={row.of ? undefined : box}>{picture(row.id, row)}</div>
-        <div className="sp-say">{said(row)}</div>
-      </li>)}
+        <div className="sp-say">
+          <strong className="wh-rel">{bold}</strong>
+          {line && <span className="sp-line">{line}</span>}
+          {rest && <button className="linklike sp-more" aria-expanded={on} aria-label={t("spMoreOf", { name: nameIn(row.name) })} onClick={() => turnRow(row.id)}>{t("spMore")}<Icon.Chevron className={on ? "up" : ""} aria-hidden="true" /></button>}
+          {rest && on && <div className="sp-rest">{rest}</div>}
+        </div>
+      </li>; })}
       {!rows.length && <li className="sp-row sp-mine"><div className="sp-name"><strong className="wc-name"><bdi>{r.about.name}</bdi></strong></div>
         <div className="sp-draw" ref={box}>{picture(r.about.id, null)}</div><div className="sp-say"><span>{t("spStretch")}</span></div></li>}
     </ol>
@@ -74,7 +90,7 @@ export default function Spread({ r, said, onName }: { r: JumpHere; said: (row: S
     {r.jump && <p className="hint sp-key" data-drawn={n} data-of={of}>
       {rows.length > 1 && <span><i className="sp-k-band" />{t("spBand")}</span>}
       <span><i className="sp-k-asked" />{t("spAsked", { name })}</span>
-      {n > 0 && <span><i className="sp-k-behind" />{n < of ? t("spBehindSome", { n, of, name }) : n === 1 ? t("spBehindOne", { name }) : t("spBehind", { n, name })}</span>}
+      {c && of > 0 && <span>{n > 0 && <i className="sp-k-behind" />}{behind()}</span>}
     </p>}
   </div>;
 }

@@ -26,6 +26,12 @@ export function spreadWindow(r: JumpHere, rows: SpreadRow[]): [number, number] {
   return [lo - 0.5 * all, Math.max(hi + 0.8 * all, risen + 0.3 * all)];
 }
 
+/** The other jumps to lay behind, and what they are: of a state only those between the same two values - any others are other levels, and tell nothing of this one. */
+export function behindOf(r: JumpHere): { at: number[]; state: boolean } {
+  const j = r.jump, others = (r.others?.jumps ?? []).filter((x) => !x.asked), state = j?.kind === "state";
+  return { at: (state ? others.filter((x) => x.before === j!.before && x.after === j!.after) : others).map((x) => x.t), state };
+}
+
 /** Two levels with as many digits as tell them apart, by two digits of what lies between them: never "32.4 → 32.4". */
 export function levelDigits(a: number, b: number): number {
   const big = Math.max(Math.abs(a), Math.abs(b)), apart = Math.abs(a - b);

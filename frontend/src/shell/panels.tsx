@@ -1,7 +1,7 @@
 /* The Recordings area's side panels: each one's view (a Record over PanelId - a new panel does not compile without
    one), the tool rail that opens them, and the ⤢ that moves a panel to the whole stage. Their order, widths and
    places are the table in components/rail.ts. */
-import { useEffect, type ComponentType } from "react";
+import { useEffect, useSyncExternalStore, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
 import { RAIL, canFill, isFull, pageOnScreen, setFull, shownPanel, showPlotsBeside } from "../components/rail";
@@ -27,6 +27,15 @@ export function usePanelPlace(hasFiles: boolean): { panel: PanelId | null; place
   const shown = useApp((s) => shownPanel(s, hasFiles));
   const full = useApp((s) => !!shown && isFull(shown, s));
   return { panel: shown, place: shown ? (full ? "stage" : "side") : null };
+}
+
+const NARROW = "(max-width: 1199px)";
+const onWidth = (f: () => void) => { const m = window.matchMedia?.(NARROW); m?.addEventListener("change", f); return () => m?.removeEventListener("change", f); };
+/** The picture of *Why did this jump here?* stands and the window is narrow: the side panel is folded under it, as it is, and comes back with the plots. */
+export function useWhyFolds(): boolean {
+  const why = useApp((s) => !!s.why);
+  const narrow = useSyncExternalStore(onWidth, () => !!window.matchMedia?.(NARROW).matches);
+  return why && narrow;
 }
 
 /** A panel on the whole stage gives way to the plots when something it did needs them: the active tab or its plots
@@ -74,6 +83,7 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
   // OR-N1: what Checks would say about the active file (failed + to look at, as the overview strip counts them; a
   // log's errors are in it) - a count on the Checks button, red with a failure, amber with points to look at only;
   // it used to mark a log's errors only
+  const folds = useWhyFolds();                         // a press then brings the panel, and leaves the picture that folded it
   const messages = useApp(wantsMessages);              // H: with a file that has messages, or a link
   const found = useApp((s) => s.checksMark);
   const nMark = found ? found.bad + found.warn : logErrors ?? 0;
@@ -85,10 +95,10 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
       {RAIL.filter((r) => !r.hidden && (r.id === "data" || panel === r.id || (r.id === "messages" ? messages : hasFiles))).map((r) => {
         const I = Icon[r.icon];
         return (
-          <button key={r.id} className={`${panel === r.id ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
+          <button key={r.id} className={`${panel === r.id && !folds ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
             data-tour={r.id === "compare" ? "compare" : undefined}
-            aria-label={t(r.key)} aria-pressed={panel === r.id}
-            onClick={() => useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
+            aria-label={t(r.key)} aria-pressed={panel === r.id && !folds}
+            onClick={() => useApp.setState({ panel: panel === r.id && !folds ? null : r.id, panelChosen: true, ...(folds ? { why: null } : {}) })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
             {r.id === "log" && (nMark > 0 || waits) && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
               title={waits ? t("chkNotYet") : undefined}
               aria-label={waits ? t("chkNotYet") : logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{waits ? "?" : nMark > 99 ? "99+" : nMark}</span>}

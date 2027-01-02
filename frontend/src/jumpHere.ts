@@ -4,7 +4,7 @@
 import type { JumpCandidate, JumpChange, JumpHere } from "./api";
 import { fmtNum, type Lang, type useT } from "./i18n";
 import { changed, joined, ltrIn, nameIn } from "./i18n/drawn";
-import { momentText } from "./moment";
+import { clockOf, isClockTime, momentText } from "./moment";
 
 type T = ReturnType<typeof useT>;
 export const GROUPS = ["before", "with", "cannotTell", "after"] as const;
@@ -17,32 +17,52 @@ export const movedBefore = (x: JumpCandidate): boolean => x.group === "before" &
 export const groupKey = (group: (typeof GROUPS)[number], rows: JumpCandidate[]) => (group === "before" && rows.every(movedBefore) ? "whBeforeAll" : GROUP_KEY[group]);
 
 const n3 = (v: number, lang: Lang) => ltrIn(fmtNum(v, lang, 3));
-/** A moment, with as many digits as its band leaves it. */
 const at = (v: number, lang: Lang) => momentText(v, lang);
+/** How many decimals a time known only to `width` seconds has: the first that tells the two ends apart (none: it is known to its own sample). */
+const decimals = (width: number): number | null => (width > 0 ? Math.min(12, Math.max(0, Math.ceil(-Math.log10(width) - 1e-6))) : null);
+/** A moment with as many digits as its band leaves it. */
+function within(v: number, width: number, lang: Lang): string {
+  const d = decimals(width);
+  if (d === null) return at(v, lang);
+  return isClockTime(v) ? clockOf(v, Math.min(3, d)) : (Number(v.toFixed(d)) || 0).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: d, useGrouping: Math.abs(v) < 1e5 });
+}
+/** The two times a beginning lies between, and the one that is told of it. */
+const band = (x: JumpChange, lang: Lang) => ({ lo: within(x.lo, x.hi - x.lo, lang), hi: within(x.hi, x.hi - x.lo, lang), t: within(x.t, x.hi - x.lo, lang) });
+/** So long from the jump, with a digit more than the band between the two leaves. */
+function apartSaid(v: number, x: JumpCandidate, lang: Lang): string {
+  const d = decimals(x.relHi - x.relLo), short = d === null ? 0 : Number(v.toFixed(d + 1));
+  return short ? n3(short, lang) : n3(v, lang);
+}
 const roughly = (x: JumpChange) => x.why !== "sample";
 
 /** A level, with so many digits. */
 export const plainLevel = (v: number, lang: Lang, digits: number) => { const a = Math.abs(v); return a >= 1e6 || a && a < 1e-3 ? String(Number(v.toPrecision(digits))) : fmtNum(v, lang, digits); };
 /** When a change began: its moment where that is known to its own sample, else the two times it lies between. */
-export const whenSaid = (t: T, lang: Lang, x: JumpChange): string => (x.lo === x.hi || x.why === "sample" && x.hi - x.lo < 0.05 ? t("spAt", { t: at(x.t, lang) }) : t("whBetween", { lo: at(x.lo, lang), hi: at(x.hi, lang) }));
+export const whenSaid = (t: T, lang: Lang, x: JumpChange): string => (x.lo === x.hi || x.why === "sample" && x.hi - x.lo < 0.05 ? t("spAt", { t: band(x, lang).t }) : t("whBetween", band(x, lang)));
 
 /** What the signal did: the headline. */
 export function jumpSaid(t: T, lang: Lang, name: string, x: JumpChange, labels?: Record<string, string>): string {
-  const p = { name: nameIn(name), t: at(x.t, lang) };
+  const p = { name: nameIn(name), t: band(x, lang).t };
   if (x.kind === "spike") return x.samples === 1 ? t("whSpikeOne", { ...p, size: n3(x.size, lang) }) : t("whSpike", { ...p, n: x.samples, size: n3(x.size, lang) });
   if (x.kind === "state") return t("whState", { ...p, a: nameIn(labels?.[String(x.before)] ?? n3(x.before, lang)), b: nameIn(labels?.[String(x.after)] ?? n3(x.after, lang)) });
   if (x.kind === "ramp") return t(x.size > 0 ? "whRamp" : "whRampDown", { ...p, size: n3(Math.abs(x.size), lang), rise: n3(x.rise, lang) });
   return t("whStep", { ...p, size: n3(x.size, lang) });
 }
 
-/** Everything else there is to say of the jump itself. */
+/** What goes with it: where it was pointed at, and within what it is known. */
 export function jumpNotes(t: T, lang: Lang, r: JumpHere): string[] {
   const j = r.jump;
   if (!j) return [];
   const ago = r.looked?.ago;
   return [
     ago ? r.looked?.goesOn ? t(j.size < 0 ? "whGoesOnDown" : "whGoesOn") : t("whOnItsWay", { s: n3(ago, lang) }) : "",
-    roughly(j) ? t("whBand", { lo: at(j.lo, lang), hi: at(j.hi, lang) }) : "",
+    roughly(j) ? t("whBand", band(j, lang)) : "",
+  ].filter(Boolean);
+}
+/** What was of it before: a drift, an earlier jump that it undid. */
+export function jumpBefore(t: T, lang: Lang, r: JumpHere): string[] {
+  const j = r.jump;
+  return !j ? [] : [
     j.drift ? t("whDrift", { t: at(j.drift.from, lang), by: n3(j.drift.by, lang) }) : "",
     j.cameBack ? t("whCameBack", { t: at(j.cameBack.t, lang) }) : "",
   ].filter(Boolean);
@@ -54,14 +74,14 @@ export const noneSaid = (t: T, lang: Lang, r: JumpHere): string =>
 
 /** When it moved, beside the jump. */
 export function relSaid(t: T, lang: Lang, x: JumpCandidate): string {
-  const s = n3(Math.abs(x.rel), lang);
+  const s = apartSaid(Math.abs(x.rel), x, lang);
   if (x.group === "before" || x.group === "after") return t(x.group === "after" ? "whRelAfter" : movedBefore(x) ? "whRelMoved" : "whRelBefore", { s });
   if (x.why === "clock") return "";
   // the two at one time, as far as it is known: never "0 s away", which would say that it is known
   const apart = Math.max(Math.abs(x.relLo), Math.abs(x.relHi));
   // (one sample earlier, and no order: said, for over many jumps it is counted)
   if (x.earlier) return t("whRelEarlier");
-  return x.group === "with" || x.rel === 0 ? (apart ? t("whRelWith", { s: n3(apart, lang) }) : t("whRelSame")) : t("whRelNear", { s });
+  return x.group === "with" || x.rel === 0 ? (apart ? t("whRelWith", { s: apartSaid(apart, x, lang) }) : t("whRelSame")) : t("whRelNear", { s });
 }
 
 /** Of one that is shown because nothing can be ordered: the band between the two times, and never a side it may not be on. */
@@ -69,7 +89,7 @@ export function bandSaid(t: T, lang: Lang, x: JumpCandidate): string {
   const before = -x.relLo, after = x.relHi, most = Math.max(Math.abs(before), Math.abs(after));
   // (all of it on one side, and yet no order: no more than two samples lie between the two - to say the side would be to say the order; and as much on both is *within*)
   if (!(Math.min(before, after) > 0.01 * most) || Math.abs(before - after) < 0.1 * most) return relSaid(t, lang, { ...x, group: "with", earlier: false });
-  return t("whRelBetween", { b: n3(before, lang), a: n3(after, lang) });
+  return t("whRelBetween", { b: apartSaid(before, x, lang), a: apartSaid(after, x, lang) });
 }
 
 /** Of the two times the candidate's is known the worst: that its place cannot be told is its own doing, not the jump's. */
@@ -83,7 +103,7 @@ export function whySaid(t: T, lang: Lang, r: JumpHere, x: JumpCandidate): string
   if (x.why === "near") return t("whWhy_near");
   const own = ownBand(r, x);
   const c = own ? x.change : r.jump;
-  return t(`whWhy_${x.why}`, { name: nameIn(own ? x.name : r.about.name), s: n3(c.hi - c.lo, lang), lo: at(c.lo, lang), hi: at(c.hi, lang) });
+  return t(`whWhy_${x.why}`, { name: nameIn(own ? x.name : r.about.name), s: n3(c.hi - c.lo, lang), ...band(c, lang) });
 }
 
 /** Before how many of the jumps, and how often without one; with one jump there is nothing to say of it. `none`: also that it was before none of them
@@ -118,11 +138,14 @@ export function togetherSaid(t: T, x: JumpCandidate, first: string[] = []): stri
 
 /* ---- what to look at first: the lines the backend marked (svcore/jump_short.py), the rest folded with its counts, a repeated reason once ---- */
 
-/** The jump's old headline, what else is known of it and what was looked at: one quiet line. */
+/** How much, when and within what: one quiet line. */
 export function factSaid(t: T, lang: Lang, r: JumpHere, name: string, labels?: Record<string, string>): string {
+  return joined([changed(jumpSaid(t, lang, name, r.jump!, labels), (s) => `${s}.`), ...jumpNotes(t, lang, r)], " ");
+}
+/** From where to where was looked. */
+export function lookedSaid(t: T, lang: Lang, r: JumpHere, name: string): string {
   const j = r.jump!, k = r.looked!;
-  return joined([changed(jumpSaid(t, lang, name, j, labels), (s) => `${s}.`), ...jumpNotes(t, lang, r),
-    ...(k.cut ? [t("whLookedCut", { name: nameIn(name), s: n3(j.t - k.begins, lang) })] : []),
+  return joined([...(k.cut ? [t("whLookedCut", { name: nameIn(name), s: n3(j.t - k.begins, lang) })] : []),
     t("whLooked", { from: at(k.from, lang), s: n3(k.seconds, lang), to: at(k.to, lang) })], " ");
 }
 
@@ -162,11 +185,30 @@ export const topKey = (r: JumpHere) => (nearOnly(r) ? "whTopNear" : r.short?.sai
 /** Everything that is on no line, by group: what the fold opens. */
 export const folded = (r: JumpHere) => GROUPS.map((group) => ({ group, rows: r[group].filter((x) => !x.line) })).filter((g) => g.rows.length);
 
+/** The one line under a row's bold one: its count, where it was ever seen first or with a jump; else what it is. The reason of its rule is then in the rest of it. */
+export function lineSaid(t: T, lang: Lang, x: JumpCandidate, none: boolean): { line: string; rest: string[] } {
+  const why = reasonSaid(t, lang, x), count = x.tier === 1 ? "" : countSaid(t, x, none);
+  const first = count && (x.count.k > 0 || (x.count.same ?? 0) > 0);
+  return first ? { line: count, rest: [why] } : { line: why, rest: count ? [count] : [] };
+}
+
+/** Of one that cannot be told apart from others though their bands do not touch: why. */
+export function nearBeside(t: T, r: JumpHere, x: JumpCandidate): string {
+  const c = x.change;
+  return (x.group === "before" || x.group === "after") && r[x.group].some((y) => x.together.includes(y.name) && (y.change.lo > c.hi || y.change.hi < c.lo)) ? t("whWhy_near") : "";
+}
+
 const FOLD_KEY = { before: "whFoldBefore", beforeAll: "whFoldBeforeAll", with: "whFoldWith", cannotTell: "whFoldCannotTell", after: "whFoldAfter" } as const;
-export const foldSaid = (t: T, groups: ReturnType<typeof folded>): string => t("whFold", { list: joined(groups.map(({ group, rows }) => {
-  const key = FOLD_KEY[groupKey(group, rows) === "whBeforeAll" ? "beforeAll" : group];
-  return rows.length === 1 ? t(`${key}One`) : t(key, { n: rows.length });
-}), ", ") });
+/** What the fold holds, each with its count: the others by group, and those that say nothing - all the time on the move, on their way, still, made from it, unreadable. */
+export function foldSaid(t: T, groups: ReturnType<typeof folded>, r?: JumpHere): string {
+  const more = !r ? [] : ([["Busy", r.busy.length], ["Moving", r.moving?.length ?? 0], ["Still", r.still], ["Made", r.madeFrom.length], ["NoData", r.noData.length]] as const)
+    .filter(([, n]) => n > 0).map(([k, n]) => t(n === 1 ? `whFold${k}One` : `whFold${k}`, { n }));
+  const list = [...groups.map(({ group, rows }) => {
+    const key = FOLD_KEY[groupKey(group, rows) === "whBeforeAll" ? "beforeAll" : group];
+    return rows.length === 1 ? t(`${key}One`) : t(key, { n: rows.length });
+  }), ...more];
+  return list.length ? t("whFold", { list: joined(list, ", ") }) : t("whFoldLooked");
+}
 
 const NAMED = 8;
 /** Those that moved in this time and did not set off in it: the first of them by name, the others counted. */
@@ -207,7 +249,7 @@ export function groupSaid(t: T, lang: Lang, r: JumpHere, rows: JumpCandidate[]):
     else if (k.endsWith("/S")) notes.push(whySaid(t, lang, r, xs[0]));       // (of the signal asked about, or of no time: the same words for each)
     else {
       notes.push(t(({ noise: "whGroupNoise", gap: "whGroupGap", sample: "whGroupSample" } as const)[xs[0].why as "noise"]));
-      for (const x of xs) why[x.id] = t("whBetween", { lo: at(x.change.lo, lang), hi: at(x.change.hi, lang) });
+      for (const x of xs) why[x.id] = t("whBetween", band(x.change, lang));
     }
   }
   // those whose bands overlap, as one list each: A with B and B with C are one
