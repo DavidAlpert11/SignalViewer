@@ -754,7 +754,7 @@ export const en = {
   whFirst_alone: "Nothing else to set beside it.",
   whTop: "Worth a look", whTopSize: "The largest moves before and with it, each beside its own scatter", whTopBeside: "Before it and with it", whTopNear: "Moved about the same time; which came first cannot be told",
   whReasonState: "A mode or a state changed.", whReasonWritten: "A value that is set: it stands still but for its steps.",
-  whReasonScatter: "It moved {x} times its usual scatter.", whReasonScatterBig: "It moved more than 1000 times its usual scatter.", whReasonNoScatter: "It has no scatter to set its move against.",
+  whReasonScatter: "It moved {x} times its usual scatter.", whReasonScatterBig: "It moved more than 1000 times its usual scatter.", whReasonNoScatter: "It has no scatter to set its move against.", whReasonItself: "The same course as the signal you asked about: as it is, turned over or in another scale.",
   whJoined: "{n} more from {record}", whJoinedOne: "1 more from {record}", whJoinedName: "{said}, beside {name}", whFold: "Show the rest: {list}",
   whFoldBefore: "{n} more moved before it", whFoldWith: "{n} more moved with it", whFoldCannotTell: "{n} cannot be told", whFoldAfter: "{n} moved after it",
   whFoldBeforeOne: "1 more moved before it", whFoldWithOne: "1 more moved with it", whFoldCannotTellOne: "1 cannot be told", whFoldAfterOne: "1 moved after it",

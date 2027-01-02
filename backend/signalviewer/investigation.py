@@ -528,6 +528,8 @@ FIRST = {"more": "Most likely worth a look: {name} moved before it, more often t
 
 def _near(name: str, x: Dict[str, Any]) -> str:
     """One of those that could not be ordered: the band between the two times - and never a side alone, which would be an order (bandSaid in frontend/src/jumpHere.ts)."""
+    if x["itself"]:
+        return f"  {x['name']}: at the same moment; the same course as {name}: as it is, turned over or in another scale"
     before, after = -x["relLo"], x["relHi"]
     most = max(abs(before), abs(after))
     band = f"within {_num(most)} s of it" if not min(before, after) > .01 * most or abs(before - after) < .1 * most else f"between {_num(before)} s before and {_num(after)} s after"
@@ -552,8 +554,8 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         return out
     first = inv["short"]
     out.append(FIRST[first["said"]].format(name=first["name"], s=_num(first["s"] or 0), **{x: first[x] for x in ("k", "n", "same", "extra", "none")}))
-    near = sorted((x for x in inv["cannotTell"] if x["lead"] and x["tier"] != 1), key=lambda x: x["line"])
-    if near:
+    near = sorted((x for g in GROUPS for x in inv[g] if x["lead"]), key=lambda x: x["line"])
+    if any(x["group"] == "cannotTell" for x in near) and all((x["group"] == "cannotTell" or x["itself"]) and x["tier"] != 1 for x in near):
         out += ["", "Moved about the same time; which came first cannot be told:", *(_near(name, x) for x in near), ""]
     out.append(_jumped(name, jump) + ".")
     if jump["drift"]:
@@ -569,7 +571,7 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
         # said of whichever of the two times is known the worst
         whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
         beside = lambda y: {"before": f"{abs(y['rel']):.3g} s before", "after": f"{abs(y['rel']):.3g} s after", "cannotTell": f"about {abs(y['rel']):.3g} s away"}.get(y["group"] if y["rel"] else "with", "with it")  # noqa: E731
-        early = "first seen one sample earlier" if x.get("earlier") else ""
+        early = "first seen one sample earlier" if x.get("earlier") else "the same course: as it is, turned over or in another scale" if x["itself"] else ""
         also = ", ".join(f"by {_num(y['size'])} {beside(y)}" for y in x["also"]) if x["why"] != "clock" else ""
         return "; ".join(filter(None, [early, whose + WHY_NOT.get(x["why"], ""), f"moved also {also}" if also else "", f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]

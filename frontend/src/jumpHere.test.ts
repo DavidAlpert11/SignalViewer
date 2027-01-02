@@ -98,6 +98,10 @@ describe("why did this jump here, in words", () => {
     const why = nearWhy(t, "en", r(near(-1, 1), near(-1, 1, { id: "r/R", line: 3 }), own));
     expect(why.notes).toEqual(["Its noise and its slow rise hide when S began: between 29 and 31 s."]);
     expect([why.on(near(-1, 1)), why.on(own)]).toEqual(["", "Its noise and its slow rise hide when Q began: between 22 and 30 s."]);
+    // the signal itself, turned over, is at the same moment and takes nothing away from that
+    const twin = near(0, 0, { id: "r/T", group: "with", why: "", itself: true });
+    expect([bandSaid(t, "en", twin), reasonSaid(t, "en", twin), topKey({ ...r(near(-1, 1)), with: [twin] })]).toEqual(["at the same moment", "The same course as the signal you asked about: as it is, turned over or in another scale.", "whTopNear"]);
+    expect(topKey({ ...r(), with: [twin], short: { ...r().short!, said: "chance" } })).toBe("whTopSize");
     // one that is more than chance keeps its own heading
     expect(topKey({ ...r(near(-1, 1, { tier: 1 })), short: { said: "moreUntold", name: "P", s: 0, k: 3, n: 3, same: 0, extra: 3, none: 0 } })).toBe("whTop");
   });

@@ -226,6 +226,7 @@
       "type": "array",
       "items": {"type": "object", "required": ["name", "group", "why", "change", "rel", "count", "together"],
                 "properties": {"name": {"type": "string"}, "why": {"enum": ["", "sample", "gap", "noise", "clock", "smoothed"]}, "rel": {"type": "number", "description": "s from the jump"},
+                               "earlier": {"type": "boolean", "description": "with it, and first seen in the sample before"}, "itself": {"type": "boolean", "description": "the signal asked about, written twice: as it is, turned over or in another scale"},
                                "change": {"type": "object"}, "together": {"type": "array", "items": {"type": "string"}, "description": "cannot be told apart from these"},
                                "also": {"type": "array", "description": "its other large changes near the jump, the nearest first: t, rel, size, and group as above"},
                                "count": {"type": "object", "description": "before k of the n jumps; without: times it moved with no jump after; more: more often than chance (n of 3 or more, all candidates counted); every: and before each. Of a state or a value that is set also same (optional): with how many of the n jumps it changed, by the rule of the group `with`, and either: before or with"}}}

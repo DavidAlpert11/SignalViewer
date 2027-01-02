@@ -209,7 +209,7 @@ export interface JumpChange { t: number; lo: number; hi: number; kind: "step" | 
 export type JumpGroup = "before" | "with" | "after" | "cannotTell";
 /** One other signal: its change beside the jump, before how many of the signal's n jumps it moved, how often with none after. */
 export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
-  rel: number; relLo: number; relHi: number; times: number; together: string[]; /** with it, and first seen in the sample before */ earlier?: boolean;
+  rel: number; relLo: number; relHi: number; times: number; together: string[]; /** with it, and first seen in the sample before */ earlier?: boolean; /** the signal asked about, written twice: as it is, turned over or in another scale */ itself?: boolean;
   /** its change beside its own noise (null: it has none); written only when it changes */ scatter: number | null; written: boolean;
   /** what to look at first (svcore/jump_short.py): the line it stands on (0: folded), whether that line is named by it, and by which rule (1: before and more than chance, 2: an event or a command, 3: by size). Where the first sentence is `untold` the lines are the nearest of cannotTell, in no order of time */
   line: number; lead: boolean; tier: 0 | 1 | 2 | 3;

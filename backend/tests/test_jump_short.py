@@ -92,6 +92,17 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_an_event_or_a_comman
     assert brief(a)["said"] == "chance" and names(a) == ["P"]
 
 
+def test_the_signal_itself_written_twice_hides_nothing_that_could_not_be_ordered():
+    twin = {**cand("turned over", "with", scatter=5), "itself": True}
+    a = answer(twin, cand("big", "cannotTell", scatter=900, why="noise"), cand("MODE", "cannotTell", kind="state", scatter=None, why="noise"), cand("small", "cannotTell", scatter=4, why="noise"))
+    assert brief(a)["said"] == "untold" and names(a) == ["MODE", "turned over", "big"]
+    # alone it is what moved with it, and another that did is told as ever
+    a = answer(dict(twin))
+    assert brief(a)["said"] == "chance" and names(a) == ["turned over"]
+    a = answer(dict(twin), cand("P", "with", scatter=9), cand("big", "cannotTell", scatter=900, why="noise"))
+    assert brief(a)["said"] == "chance" and names(a) == ["P", "turned over"]
+
+
 def test_only_entries_written_in_the_very_same_moment_are_one_line():
     mode = [entry(f"MODE.{n}") for n in ("Mode", "ModeNum", "Rsn")]
     # sampled signals stand alone, one record and one moment or not: roll and pitch, demand and actual, +200 and -200 are different things

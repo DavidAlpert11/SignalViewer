@@ -753,7 +753,7 @@ export const he: typeof en = {
   whFirst_alone: "אין סיגנל אחר להציב ליד הקפיצה.",
   whTop: "כדאי להסתכל", whTopSize: "התזוזות הגדולות לפני הקפיצה ואיתה, כל אחת ביחס לרעש שלה", whTopBeside: "לפני הקפיצה ואיתה", whTopNear: "זזו בערך באותו הזמן; אי אפשר לדעת מה זז קודם",
   whReasonState: "מצב השתנה.", whReasonWritten: "ערך שנקבע: עומד במקום ומשתנה רק בקפיצות.",
-  whReasonScatter: "זז פי {x} מהרעש הרגיל שלו.", whReasonScatterBig: "זז יותר מפי 1000 מהרעש הרגיל שלו.", whReasonNoScatter: "אין לו רעש להשוות אליו את התזוזה.",
+  whReasonScatter: "זז פי {x} מהרעש הרגיל שלו.", whReasonScatterBig: "זז יותר מפי 1000 מהרעש הרגיל שלו.", whReasonNoScatter: "אין לו רעש להשוות אליו את התזוזה.", whReasonItself: "אותו מהלך כמו של הסיגנל ששאלתם עליו: כמו שהוא, הפוך או בסולם אחר.",
   whJoined: "ועוד {n} מאותה רשומה", whJoinedOne: "ועוד אחד מאותה רשומה", whJoinedName: "{said}: לצד {name}", whFold: "להציג את השאר: {list}",
   whFoldBefore: "עוד {n} זזו לפני הקפיצה", whFoldWith: "עוד {n} זזו עם הקפיצה", whFoldCannotTell: "לגבי {n} אי אפשר לדעת", whFoldAfter: "{n} זזו אחרי הקפיצה",
   whFoldBeforeOne: "עוד אחד זז לפני הקפיצה", whFoldWithOne: "עוד אחד זז עם הקפיצה", whFoldCannotTellOne: "לגבי אחד אי אפשר לדעת", whFoldAfterOne: "אחד זז אחרי הקפיצה",

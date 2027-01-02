@@ -357,3 +357,50 @@ def test_a_step_back_that_goes_clearly_farther_is_no_way_back_of_the_step_before
         assert g == want, small
         if want == "with":
             assert [a["group"] for a in x["also"]] == ["before"]
+
+
+@pytest.mark.parametrize("factor", (-1, 180 / np.pi, -.1))
+def test_one_signal_written_twice_is_with_itself_however_little_is_known_of_when_it_began(factor):
+    """(a climb rate and the same turned over: both 64.4 .. 67.6, and *which came first cannot be told*)"""
+    noise = np.random.default_rng(8).normal(0, .3, (2, len(T)))
+    s = np.round(moves(rise=3) + noise[0], 4)
+    ans = ask({"S": s, "P": np.round(factor * s, 6), "Like": moves(rise=3) + noise[1], "Cmd": 5.0 * (np.arange(len(T)) >= K)}, 59, 62, at=61)
+    got = stands(ans)
+    g, x = got["P"]
+    assert ans["jump"]["hi"] - ans["jump"]["lo"] > 3 * DT                  # (it is not by the narrow band)
+    assert g == "with" and x["itself"] and x["rel"] == x["relLo"] == x["relHi"] == 0 and x["line"]
+    # one that is measured with a noise of its own is another signal, and what cannot be ordered is shown all the same
+    assert got["Like"][0] == "cannotTell" and not got["Like"][1]["itself"]
+    assert ans["short"]["said"] == "untold" and got["Cmd"][1]["line"] == 1
+
+
+def test_the_same_band_of_another_course_is_chance_and_stays_untold():
+    f = J.find(T, np.round(moves(rise=3), 4))
+    line = J.find(T, np.round(10 * W.soft(T, 60, 1, 3), 4))
+    a = b = J.Jump(60.2, 59.8, 60.6, "ramp", 10, 0, 10, 3, "noise")
+    assert H.twins(f, a, f, b) and not H.twins(line, a, f, b)
+    # a climb of 40 s three samples later is nowhere 1 % of it off, and is no copy; half a sample later nobody can tell
+    a = b = J.Jump(60.2, 59.0, 62.0, "ramp", 10, 0, 10, 40, "noise")
+    first, late, hardly = (J.find(T, 10 * W.soft(T, 60 + d * DT, 0, 40)) for d in (0, 3, .5))
+    assert not H.twins(late, a, first, b) and not H.twins(first, a, late, b) and H.twins(hardly, a, first, b)
+    assert H.place(f, a, f, b) == ("with", "") and H.place(line, a, f, b)[0] == "cannotTell"
+
+
+def test_one_signal_written_twice_is_counted_with_each_of_its_jumps():
+    """(the count beside it says what its place says: with it, and before none)"""
+    at = (150, 600, 1000)
+    s = np.round(sum(10 * W.soft(T, T[k], 0, 3) - 10 * (np.arange(len(T)) >= k + 90) for k in at), 4)
+    g, f = J.find(T, s), J.find(T, -s)
+    f.noise = 0.0                                                          # (only of a state or of what has no noise is it tallied with how many it changed)
+    mine = [q for q in range(len(g)) if g.fit(q) and g.fit(q).size > 5]
+    wide = [J.Jump(x.t, x.lo - .3, x.hi + .3, x.kind, x.size, x.before, x.after, x.rise, "noise", i=x.i, j=x.j) for x in map(g.fit, mine)]
+    f.fit = dict(zip(mine, wide)).get
+    got = H.count(f, mine[1], wide, 1.0, (0, 120), 1, False, True, asked_of=g)
+    assert len(mine) == 3 and (got["k"], got["n"], got["same"]) == (0, 3, 3)
+    assert H.count(f, mine[1], wide, 1.0, (0, 120), 1, False, True)["same"] == 0              # (by their bands alone: it could not be told at any)
+
+
+def test_the_command_line_says_that_it_is_the_same_turned_over(tmp_path, capsys):
+    s = np.round(moves(rise=3) + np.random.default_rng(8).normal(0, .3, len(T)), 4)
+    _code, out = told_by_the_command_line(tmp_path, capsys, {"S": s, "P": -s, "Cmd": 5.0 * (np.arange(len(T)) >= K)}, 59, 62)
+    assert "  P: at the same moment; the same course as S: as it is, turned over or in another scale" in out and "  Cmd: " in out

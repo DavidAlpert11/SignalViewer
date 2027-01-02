@@ -13,7 +13,7 @@ told as a fact with its counts - with how many of them it changed, before how ma
 whether it says anything.
 
 Where whether anything moved before the jump cannot be told (`untold`), the lines are the nearest of those that could not be ordered: the events and commands
-first, then the same order as above; one that may be the asked signal itself, smoothed, after all the others. None of them is said to be before another or before
+first, then the same order as above (the signal itself, written twice, before what is not known to be in its moment: it says nothing of what moved before); one that may be the asked signal itself, smoothed, after all the others. None of them is said to be before another or before
 the jump. One in another file is not among them: how far off it was is not known.
 
 Only entries written only when they change, of one record (the same file, the same name up to its last dot), one unit and one kind, in the very same
@@ -54,7 +54,7 @@ def _strength(x: Dict[str, Any]) -> tuple:
 
 
 def _untold(x: Dict[str, Any]) -> tuple:
-    return (x["why"] == "smoothed", *_strength(x))
+    return x["why"] == "smoothed", _tier(x), not x.get("itself"), *_strength(x)
 
 
 def _counts(c: Dict[str, Any]) -> Dict[str, int]:
@@ -100,9 +100,10 @@ def brief(answer: Dict[str, Any]) -> Dict[str, Any]:
     def own(x: Dict[str, Any]) -> bool:
         return mine is not None and _record(x["id"]) == mine and jump["lo"] == jump["hi"] == x["change"]["lo"] == x["change"]["hi"]
     ranked = sorted((x for x in everyone if not own(x) and (x["count"]["more"] or x["group"] in ("before", "with"))), key=_strength)
-    near = not ranked                                                      # nothing surely before it or with it: the nearest of what cannot be ordered
+    untold = [x for x in answer["cannotTell"] if not own(x) and x["why"] != "clock"]
+    near = bool(untold) and all(x.get("itself") and not x["count"]["more"] for x in ranked)      # nothing else surely before it or with it: the nearest of what cannot be ordered
     if near:
-        ranked = sorted((x for x in answer["cannotTell"] if not own(x) and x["why"] != "clock"), key=_untold)
+        ranked = sorted([*ranked, *untold], key=_untold)
     lines: Dict[tuple, int] = {}
     heads: List[Dict[str, Any]] = []
     for x in ranked:

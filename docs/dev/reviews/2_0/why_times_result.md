@@ -170,7 +170,7 @@ Rules, worlds and limits were written and committed before the engine was change
 1. Under that sentence, and only there, up to three of *cannot be told* are shown: an event or a command first (a state, then a value that is set), then the larger beside its own scatter, then the nearer: the rule `jump_short.py` already has.
    Those that may be the asked signal itself, smoothed, come last. Those in another file are never shown there: how far off they are is not known, so *about the same time* would be a claim. Each with the band it is known in. Ties stand as in the file.
 2. *Clearly larger*: **1.5 times** the largest change that was surely before (a spike counts half, as before). Then the one that may be in the jump's moment leads, and the earlier one is said beside it. The headline does not say then that nothing before can be told.
-3. *One signal written twice*: both bands the same (to a tenth of a sample), **and** the samples of the rise and 8 on each side lie on one straight line against each other to 1 % of the jump (rms) and the last digits. The same band alone may be chance, and stays *cannot be told*.
+3. *One signal written twice*: both bands the same (to a tenth of a sample), **and** the samples of the rise and 8 on each side lie on one straight line against each other to 1 % of the jump (rms) and the last digits, and what is left is not the same a whole sample later (added while tuning, before any score: 0.3 s late on a climb of 40 s is less than 1 %). The same band alone may be chance, and stays *cannot be told*.
 
 **The new worlds and their limits** (`tools/accuracy_why_times.py`)
 

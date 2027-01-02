@@ -123,7 +123,7 @@ export function topLines(r: JumpHere): TopLine[] {
 }
 
 /** The lines are the nearest of what cannot be ordered: nothing was surely before the jump or with it. */
-export const nearOnly = (r: JumpHere): boolean => { const top = topLines(r); return top.length > 0 && top.every(({ head }) => head.group === "cannotTell" && head.tier !== 1); };
+export const nearOnly = (r: JumpHere): boolean => { const top = topLines(r); return top.length > 0 && top.some(({ head }) => head.group === "cannotTell") && top.every(({ head }) => (head.group === "cannotTell" || head.itself) && head.tier !== 1); };
 
 /** Why none of these could be ordered, where it is the jump's own time that is not known: once for all of them; the others say it on their own line. */
 export function nearWhy(t: T, lang: Lang, r: JumpHere): { notes: string[]; on: (x: JumpCandidate) => string } {
@@ -150,6 +150,7 @@ export function joinedSaid(t: T, n: number, name: string): string {
 /** The one reason a line is there, by the rule that put it there. */
 export function reasonSaid(t: T, lang: Lang, x: JumpCandidate): string {
   if (x.tier === 1) return countSaid(t, x);
+  if (x.itself) return t("whReasonItself");
   if (x.tier === 2) return t(x.change.kind === "state" ? "whReasonState" : "whReasonWritten");
   if (x.scatter === null) return t("whReasonNoScatter");
   return x.scatter > 1000 ? t("whReasonScatterBig") : t("whReasonScatter", { x: ltrIn(fmtNum(Math.round(x.scatter), lang, 4)) });

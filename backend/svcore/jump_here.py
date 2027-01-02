@@ -175,6 +175,38 @@ def order(p: Jump, s: Jump, dt_p: float, dt_s: float) -> Tuple[str, str]:
     return "cannotTell", p.why if p.hi - p.lo >= s.hi - s.lo else s.why
 
 
+ONE_THING = .01         # of the jump: two whose samples lie so near one straight line against each other are one thing written twice
+
+
+def twins(f: Jumps, p: Jump, g: Jumps, s: Jump) -> bool:
+    """The candidate is the signal itself, turned over or in another unit: the very same band, and the same samples but for a factor and a level. However little is known of when the
+    jump began, the two began together. (The same band alone may be chance; two that are measured each with its own noise stay unknown.)"""
+    near = TIE * min(f.dt, g.dt)
+    if f.state or g.state or abs(p.lo - s.lo) > near or abs(p.hi - s.hi) > near:
+        return False
+    (a, b), (c, d) = ((max(0, int(np.searchsorted(h.t, s.lo - near)) - J.FEW), int(np.searchsorted(h.t, max(s.hi, s.t + s.rise) + near)) + J.FEW) for h in (f, g))
+    x, y = g.y[c:d], f.y[a:b]
+    if len(x) != len(y) or len(x) < J.FEW or np.abs(f.t[a:b] - g.t[c:d]).max() > near:
+        return False
+    x, y = x - x.mean(), y - y.mean()
+    k = float(x @ y) / float(x @ x) if x.any() else 0.0
+    if not k:
+        return False
+    # (on a long climb a few samples late are less than that off: fitted with a shift as well, it must not be a whole sample)
+    slope = np.gradient(x)
+    (factor, shift), *_ = np.linalg.lstsq(np.column_stack([x, slope - slope.mean()]), y, rcond=None)
+    if abs(shift) >= abs(factor):
+        return False
+    # (each is written to its own last digit: as much as that alone leaves, a third of it in the mean)
+    return float(np.sqrt(np.mean((y - k * x) ** 2))) <= ONE_THING * abs(p.size) + .3 * (J.digit_of(f.y[a:b]) + abs(k) * J.digit_of(g.y[c:d]))
+
+
+def place(f: Jumps, p: Jump, g: Jumps, s: Jump) -> Tuple[str, str]:
+    """`order`, and one signal written twice is with itself."""
+    told = order(p, s, f.step, g.step)
+    return ("with", "") if told[0] == "cannotTell" and twins(f, p, g, s) else told
+
+
 def sooner(p: Jump, s: Jump, group: str) -> bool:
     """Told as one moment, and yet first seen in the sample before: no order, but over many jumps it is one thing that always comes first, and is counted."""
     return group == "with" and p.hi <= s.lo and (p.lo < p.hi or s.kind == "ramp")
@@ -353,10 +385,13 @@ def _within(times: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
 
 
 def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, float], candidates: int, s_steady: bool, exact: bool, busy: float = 1.0, least: float = 0.0,
-          step: float = 0.0) -> Count:
+          asked_of: Optional[Jumps] = None) -> Count:
     """Before how many of these jumps the candidate moved as it did now (the same way; a state: any change; one sample earlier counts: `sooner`), and whether that is
     more than chance.
-    busy, least: what the other signals say of these seconds (`busier`, `most_before`); step: the sample time of the signal asked about."""
+    busy, least: what the other signals say of these seconds (`busier`, `most_before`); asked_of: the signal asked about, whose jumps these are."""
+    step = asked_of.step if asked_of else 0.0
+    def beside_it(e: Jump, s: Jump) -> str:
+        return (place(f, e, asked_of, s) if asked_of else order(e, s, f.step, step))[0]
     any_way = f.state and len(np.unique(f.y[f.first])) > 2                     # (a mode: into another one; on and off: the way it went now)
     like = np.ones(len(f), bool) if any_way else f.up == f.up[mine]
     times = f.at[like]
@@ -372,15 +407,15 @@ def count(f: Jumps, mine: int, jumps: List[Jump], w: float, span: Tuple[float, f
         found = beside = False
         for q in range(i1 - 1, i0 - 1, -1):
             e = f.fit(int(which[q])) if tally else None
-            beside = beside or bool(e and order(e, s, f.step, step)[0] == "with")
+            beside = beside or bool(e and beside_it(e, s) == "with")
             x = f.fit(int(which[q])) if exact else None
             if exact and x is None:
                 continue
             t = x.t if x else float(times[q])
             if t >= s.t - w and t <= s.hi + max(f.step, TIE * step):
                 used[q] = True
-            place = order(x, s, f.step, step)[0] if x else ""
-            found = found or bool(t >= s.t - w and (place == "before" or sooner(x, s, place) if x else t < s.lo))
+            group = beside_it(x, s) if x else ""
+            found = found or bool(t >= s.t - w and (group == "before" or sooner(x, s, group) if x else t < s.lo))
         k += found
         same += beside
         either += found or beside
@@ -519,9 +554,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
         if c >= BUSY and len(f) >= 8:
             busy.append({"id": i, "name": names[i], "n": len(f), "seconds": known[1] - known[0]})
             continue
-        told = {q: order(x, s, f.step, g.step) for q, x in near.items()}
+        told = {q: place(f, x, g, s) for q, x in near.items()}
         def tally(q: int) -> Count:
-            return count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g.step)
+            return count(f, q, jumps if not other_clock else [s], w, known, len(asked_of), s_steady, exact, how_busy.get(i, 1.0), least.get(i, 0.0), g)
         q, large = speaks(f, near, told)
         p = near[q]
         # only what began before it can be a smoothed copy: an answer never begins before what it answers
@@ -538,7 +573,8 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             continue
         group, why = ("cannotTell", "clock") if other_clock else ("cannotTell", "smoothed") if copy else told[q]
         n = tally(q)
-        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": sooner(p, s, group), "change": as_change(p), "rel": p.t - s.t, "relLo": p.lo - s.hi, "relHi": p.hi - s.lo,
+        itself = group == "with" and order(p, s, f.step, g.step)[0] == "cannotTell"        # (`twins`)
+        out[group].append({"id": i, "name": names[i], "group": group, "why": why, "earlier": sooner(p, s, group), "change": as_change(p), "rel": 0.0 if itself else p.t - s.t, "relLo": 0.0 if itself else p.lo - s.hi, "relHi": 0.0 if itself else p.hi - s.lo, "itself": itself,
                            "times": len(near), "count": n, "together": [],
                            # of the candidate as found: how large beside its own noise (None: it has none), and whether it is written only when it changes
                            "scatter": abs(p.size) / f.noise if f.noise else None, "written": bool(f.on_change),
