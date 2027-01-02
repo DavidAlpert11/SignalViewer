@@ -177,27 +177,39 @@ describe("why did this jump here, in words", () => {
     const ORDER = { en: /moved (\S+ s )?before/i, he: /(?<![א-ת])זזו? (\S+ ש׳ )?לפני/ };
     // (the words this test is about are caught where they are allowed)
     for (const lang of ["en", "he"] as const) expect(relSaid(tr(lang), lang, cand()).replace(/[\u2066-\u2069\u200e\u200f]/g, "")).toMatch(ORDER[lang]);
-    const said: string[] = [];
-    const SAID = Object.keys(en).filter((k) => k.startsWith("whFirst_")).map((k) => k.slice(8)) as NonNullable<JumpHere["short"]>["said"][];
+    const SAID = Object.keys(en).filter((k) => k.startsWith("whFirst_")).map((k) => k.slice(8)).filter((k) => !/^more|Few|Many|Same|Steady/.test(k)) as NonNullable<JumpHere["short"]>["said"][];
+    const HOW: Partial<JumpCandidate>[] = [{}, { earlier: true }, { itself: true }, { scatter: null }, { together: ["Z"] }, { rel: 0 }];
+    const counts: Record<string, number> = {};
     for (const lang of ["en", "he"] as const) {
-      const T = tr(lang), before = said.length;
-      for (const group of ["before", "with", "cannotTell", "after"] as const) for (const why of ["", "sample", "gap", "noise", "clock", "smoothed", "near"] as const) for (const kind of ["step", "ramp", "spike", "state"] as const)
-        for (const tier of [0, 2, 3] as const) for (const o of [{}, { earlier: true }, { itself: true }, { scatter: null }, { together: ["Z"] }, { rel: 0 }] as Partial<JumpCandidate>[]) for (const same of [undefined, 0, 1]) {
-          const x = cand({ group, why, tier, line: 1, lead: true, change: change({ kind, t: 29.7 }), also: [{ t: 29, rel: -1, size: 2, group: "before" }, { t: 31, rel: 1, size: 2, group: "after" }], ...o },
-            { k: group === "after" ? 0 : 1, n: 1, every: false, more: false, said: "one", ...(same === undefined ? {} : { same, either: 1 }) });
-          const y = { ...x, id: "r/Y", name: "Y", line: 0, lead: false };
-          for (const key of tier && same === undefined && (kind === "step" || kind === "state") ? SAID.filter((k) => !/^more|Few|Many|Same|Steady/.test(k)) : []) {
-            const r = answer({ [group]: [x, y], still: 1, moving: [{ id: "r/m", name: "m" }], others: { n: 1, against: 0, steady: false, byChance: 0.2, jumps: [] },
-              short: { said: key, name: /^(with|before)$/.test(key) ? "P" : null, s: 0.3, k: 1, n: 1, same: 0, extra: 1, none: 0 } });
-            const near = nearWhy(T, lang, r), g = groupSaid(T, lang, r, [x, y]);
-            said.push(firstSaid(T, lang, r), T(topKey(r)), T(groupKey(group, [x, y])), foldSaid(T, folded(r)), factSaid(T, lang, r, "S"), ...near.notes, near.on(x), ...g.notes, ...Object.values(g.why), movingSaid(T, r), stillSaid(T, r));
-          }
-          if (why === "" || group === "cannotTell") said.push(relSaid(T, lang, x), bandSaid(T, lang, x), whySaid(T, lang, answer(), x), countSaid(T, x), countSaid(T, x, true), alsoSaid(T, lang, x), togetherSaid(T, x), reasonSaid(T, lang, x));
+      const T = tr(lang), said = new Set<string>(), say = (...xs: string[]) => { for (const x of xs) said.add(x); };
+      const one = (group: JumpCandidate["group"], why: JumpCandidate["why"], o: Partial<JumpCandidate> = {}, same?: number) => cand({ group, why, tier: 3, line: 1, lead: true,
+        also: [{ t: 29, rel: -1, size: 2, group: "before" }, { t: 31, rel: 1, size: 2, group: "after" }], ...o }, { k: group === "after" ? 0 : 1, n: 1, every: false, more: false, said: "one", ...(same === undefined ? {} : { same, either: 1 }) });
+      for (const group of ["before", "with", "cannotTell", "after"] as const) for (const why of (group === "cannotTell" ? ["", "sample", "gap", "noise", "clock", "smoothed", "near"] : [""]) as JumpCandidate["why"][]) {
+        // what is said of a row: of its group, why it cannot be told, what is particular to it, its tally
+        for (const o of HOW) for (const same of [undefined, 0, 1]) {
+          const x = one(group, why, o, same);
+          say(relSaid(T, lang, x), bandSaid(T, lang, x), whySaid(T, lang, answer(), x), countSaid(T, x), countSaid(T, x, true), alsoSaid(T, lang, x), togetherSaid(T, x), nearBeside(T, answer({ [group]: [x] }), x));
         }
+        // ... and of the whole: the first sentence by its key, the headings by the group and the key
+        for (const o of [{}, { itself: true }, { together: ["Z"] }]) for (const key of SAID) {
+          const x = one(group, why, o), y = { ...x, id: "r/Y", name: "Y", line: 0, lead: false };
+          const r = answer({ [group]: [x, y], still: 1, moving: [{ id: "r/m", name: "m" }], short: { said: key, name: /^(with|before)$/.test(key) ? "P" : null, s: 0.3, k: 1, n: 1, same: 0, extra: 1, none: 0 } });
+          const near = nearWhy(T, lang, r), g = groupSaid(T, lang, r, [x, y]);
+          say(firstSaid(T, lang, r), T(topKey(r)), T(groupKey(group, [x, y])), foldSaid(T, folded(r)), ...near.notes, near.on(x), ...g.notes, ...Object.values(g.why), factSaid(T, lang, r, "S"), lookedSaid(T, lang, r, "S"), movingSaid(T, r), stillSaid(T, r));
+        }
+      }
+      // what a row is there by, and its one line: of its kind and its rule
+      for (const kind of ["step", "ramp", "spike", "state"] as const) for (const tier of [2, 3] as const) for (const scatter of [10, 2000, null]) {
+        const x = one("before", "", { tier, scatter, change: change({ kind, t: 29.7 }) }), l = lineSaid(T, lang, x, true);
+        say(reasonSaid(T, lang, x), l.line, ...l.rest, whenSaid(T, lang, x.change), factSaid(T, lang, answer({ jump: { ...answer().jump!, kind, drift: { from: 20, by: 3 }, cameBack: { t: 28, lo: 28, hi: 28, level: 0 } } }), "S"));
+      }
+      say(reasonSaid(T, lang, one("with", "", { itself: true })), ...jumpBefore(T, lang, answer({ jump: { ...answer().jump!, drift: { from: 20, by: 3 }, cameBack: { t: 28, lo: 28, hi: 28, level: 0 } } })));
       // ... and what the page says of one jump with no function of its own
-      for (const k of ["whAskHint", "whOnly", "whByChance", "whUnseen", "whOthersOne", "whTitle"] as const) said.push(T(k, { p: 1, s: 1, name: "S" }));
-      for (const s of new Set(said.slice(before))) expect(s.replace(/[\u2066-\u2069\u200e\u200f]/g, "")).not.toMatch(ORDER[lang]);
+      for (const k of ["whAskHint", "whOnly", "whByChance", "whUnseen", "whOthersOne", "whTitle"] as const) say(T(k, { p: 1, s: 1, name: "S" }));
+      for (const s of said) expect(s.replace(/[\u2066-\u2069\u200e\u200f]/g, "")).not.toMatch(ORDER[lang]);
+      counts[lang] = said.size;
     }
+    expect(Math.min(counts.en, counts.he)).toBeGreaterThan(50);                 // (60 and more: were it a few, this would be a test of nothing)
     // the words stand nowhere but where every one of 3 jumps or more is spoken of
     const where = (words: Record<string, unknown>, re: RegExp) => Object.entries(words).filter(([k, v]) => /^wh[A-Z]/.test(k) && typeof v === "string" && re.test(v)).map(([k]) => k).sort();
     const ALLOWED = ["whBeforeAll", "whFirst_more", "whFoldBeforeAll", "whFoldBeforeAllOne", "whRelMoved"];
