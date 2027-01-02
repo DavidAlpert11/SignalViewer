@@ -462,8 +462,8 @@ what each did: *rose*, *climbs faster*, *shakes more*, *froze*, *left its regula
 too few samples before `--from` it is *cannot tell*; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
 
-`--about NAME` asks about one signal: why did it jump here. It says the jump (how much, when, within what), and the other signals as *moved before it*, *with it*,
-*after it* or *which came first cannot be told*, by how well each time is known. Each has before how many of the signal's jumps it moved and how often without
+`--about NAME` asks about one signal: why did it jump here. It says the jump (how much, when, within what), and the other signals as *first seen before it*, *moved with it*,
+*first seen after it* or *which came first cannot be told*, by how well each time is known (*moved before it* only of what came before each of 3 jumps or more, beyond chance). Each has at how many of the signal's jumps it was seen first and how often without
 one; *more often than chance* is said from three jumps on, and only when it is so. For a made signal: how much of the jump each of its inputs makes. Exit 0: it
 jumps there; 3: it does not. `--signals` still says which signals are looked at.
 
