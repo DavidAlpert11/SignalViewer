@@ -131,6 +131,23 @@ def test_after_the_first_picture_only_fit_moves_the_map(pg):
     assert pg.evaluate(CAMERA) != was
 
 
+def test_fit_leaves_an_open_card_where_it_is(pg):
+    pg.set_viewport_size({"width": 900, "height": 600})
+    _first_look(pg, "bridge_inspection/field_test.csv")
+    pg.locator(".ground-note .strong").wait_for(timeout=60000)                # (the words below are all there)
+    _settled(pg)
+    pg.evaluate("window.__sv.state().commit((ws) => { for (const p of ws.tabs.find((t) => t.id === ws.activeTab).plots) p.relHidden = false; return ws; })")
+    for lang in ("en", "he"):
+        _look(pg, lang, (900, 600))
+    chip = pg.locator(".map-dock-away .dock-chip[data-card=rel]")             # (the fit moved it out of the track's way)
+    chip.click()
+    card = pg.locator(".map-dock-away .dock-open .rel-panel")
+    card.wait_for()
+    was = [chip.bounding_box(), card.bounding_box()]
+    _fit(pg)
+    assert [chip.bounding_box(), card.bounding_box()] == was
+
+
 def test_a_view_that_was_touched_stays_until_fit(pg):
     _first_look(pg, "ardupilot_lanes.csv")
     camera_rests(pg)

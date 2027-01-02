@@ -99,7 +99,7 @@ export function useFit(v: GlobeView, placesKey: string) {
       const heading = above ? 0 : side ?? 0, pitch = cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24);
       const range = above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side));
       const room = roomFor(cz, w, pts, worth, bs.center, heading, pitch, range);
-      live.onChip(room.chip);
+      if (room.chip !== undefined) live.onChip(room.chip);
       const offset = new cz.HeadingPitchRange(heading, pitch, room.range);
       const at = new cz.BoundingSphere(room.center, bs.radius);
       fly(live, w.camera, duration, (f) => w.camera.flyToBoundingSphere(at, { ...f, offset, complete: () => { fitView.current = cz.Matrix4.clone(w.camera.viewMatrix); f.complete?.(); } }));
@@ -161,8 +161,8 @@ const boxesKey = (w: import("cesium").CesiumWidget) => [w.canvas.clientWidth, w.
 const timeKey = () => { const c = useApp.getState().cursor; return `${c.on} ${c.t1}`; };
 
 /** Where the fit's camera looks and from how far, so that as little of the tracks as can be is under a panel (room.ts): the sphere's middle and
- *  `range` where none is anyway; `chip`: where the folded relation chip is to stand (null: its own corner). */
-function roomFor(cz: C, w: import("cesium").CesiumWidget, pts: Cart[], worth: number[], middle: Cart, heading: number, pitch: number, range: number): { center: Cart; range: number; chip: ChipAt | null } {
+ *  `range` where none is anyway; `chip`: where the folded relation chip is to stand (null: its own corner; not said: opened, it stays). */
+function roomFor(cz: C, w: import("cesium").CesiumWidget, pts: Cart[], worth: number[], middle: Cart, heading: number, pitch: number, range: number): { center: Cart; range: number; chip?: ChipAt | null } {
   const enu = cz.Transforms.eastNorthUpToFixedFrame(middle), inv = cz.Matrix4.inverseTransformation(enu, new cz.Matrix4()), q = new cz.Cartesian3();
   const sh = Math.sin(heading), ch = Math.cos(heading), sp = Math.sin(pitch), cp = Math.cos(pitch);
   const right = [ch, -sh, 0], up = [-sh * sp, -ch * sp, cp], on = [sh * cp, ch * cp, sp];
@@ -173,12 +173,13 @@ function roomFor(cz: C, w: import("cesium").CesiumWidget, pts: Cart[], worth: nu
   const chip = root?.querySelector(".dock-chip[data-card=rel]:not(.on)"), panels = panelBoxes(w.canvas, chip);
   const box = chip?.getBoundingClientRect(), chips = box ? chipPlaces(W, H, { w: box.width, h: box.height }, panels, getComputedStyle(root!).direction === "rtl") : [];
   // (Cesium's angle of 60° is the wider side's)
+  const open = !!root?.querySelector(".dock-chip[data-card=rel].on");
   const got = roomFit(seen, { w: W, h: H, f: Math.max(W, H) / 2 / Math.tan(cz.Math.toRadians(30)), range }, panels, chips);
-  if (!got) return { center: middle, range, chip: null };
+  if (!got) return { center: middle, range, chip: open ? undefined : null };
   const move = new cz.Cartesian3(got.a * right[0] + got.b * up[0], got.a * right[1] + got.b * up[1], got.a * right[2] + got.b * up[2]);
   const at = got.chip ? chips[got.chip] : null;
   return { center: cz.Matrix4.multiplyByPoint(enu, move, new cz.Cartesian3()), range: got.range,
-    chip: at && { ...(at.x < W / 2 ? { left: at.x } : { right: W - at.x - at.w }), ...(at.y < H / 2 ? { top: at.y } : { bottom: H - at.y - at.h }) } };
+    chip: open ? undefined : at && { ...(at.x < W / 2 ? { left: at.x } : { right: W - at.x - at.w }), ...(at.y < H / 2 ? { top: at.y } : { bottom: H - at.y - at.h }) } };
 }
 
 /** an end of a track, and what was found on it, count for so many places of its middle where not all can be clear */
