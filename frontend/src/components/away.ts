@@ -6,13 +6,16 @@ import { useEffect, useRef } from "react";
 // signal opens the change dialog over the map-object dialog) used to close both at once
 const escStack: { current: () => void; first: boolean }[] = [];
 let escListening = false;
+// the one this press is for, known before anyone has had it: a dialog that closed by its own field's Escape is gone by the time the window hears of it, and what stood under it is not this press's
+let due: (typeof escStack)[number] | undefined;
 function onEscape(e: KeyboardEvent) {
-  if (e.key !== "Escape" || !escStack.length) return;
+  if (e.key !== "Escape" || !escStack.length || escStack[escStack.length - 1] !== due) return;
   e.stopPropagation();
   escStack[escStack.length - 1].current();
 }
 /** An open menu or list has Escape before anything the page does with it (a field in a dialog keeps its own first). */
 function onEscapeFirst(e: KeyboardEvent) {
+  if (e.key === "Escape") due = escStack[escStack.length - 1];
   if (escStack[escStack.length - 1]?.first) onEscape(e);
 }
 
