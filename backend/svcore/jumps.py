@@ -77,7 +77,7 @@ class Jumps:
     def fit(self, k: int) -> Optional[Jump]:
         """The k-th jump with its time and size; None: looked at closely it is none."""
         if k not in self._fits:
-            self._fits[k] = _state(self, k) if self.state else _fit(self, k)
+            self._fits[k] = _state(self, k) if self.state else _over_pauses(self, _fit(self, k))
         return self._fits[k]
 
 
@@ -350,6 +350,33 @@ def _state(f: Jumps, k: int) -> Jump:
     short = 0 < back <= SPIKE
     return Jump(hi, lo, hi, "spike" if short else "state", float(y[i] - y[i - 1]), float(y[i - 1]), float(y[i]), 0.0,
                 "gap" if f.dt and hi - lo > 5 * f.dt else "sample", samples=back if short else 0, i=i, j=i + back if short else i)
+
+
+PARTS = 24              # pauses that are looked back over
+
+
+def _over_pauses(f: Jumps, x: Optional[Jump]) -> Optional[Jump]:
+    """Written in bursts, a climb looks like a step over each pause: where the samples before this one's were off those before them already, the same way, it may have begun in an earlier pause."""
+    if not x or x.why != "gap" or x.kind == "spike":
+        return x
+    t, y, wide = f.t, f.y, 5 * f.dt
+
+    def burst_to(i: int) -> int:
+        """The first sample of the burst that ends before sample i."""
+        j = i - 1
+        while j > 0 and i - j < 64 and t[j] - t[j - 1] <= wide:
+            j -= 1
+        return j
+    i = int(np.searchsorted(t, x.lo, "right"))
+    b = burst_to(i) if i else 0
+    for _ in range(PARTS):
+        if b <= 0 or t[b] - t[b - 1] <= wide:                             # (it was recorded as ever before the pause: one hole, and no bursts)
+            break
+        a = burst_to(b)
+        if (y[b:i].mean() - y[a:b].mean()) * np.sign(x.size) <= max(.05 * abs(x.size), 3.3 * f.noise * np.sqrt(1 / (i - b) + 1 / (b - a))):
+            break
+        x.lo, i, b = float(t[b - 1]), b, a
+    return x
 
 
 def _returns(y: np.ndarray, i: int, j: int) -> Optional[Tuple[float, float]]:

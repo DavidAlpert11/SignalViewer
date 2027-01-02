@@ -46,22 +46,24 @@ def test_one_sample_apart_is_with_and_that_it_was_seen_earlier_is_said():
     assert g == "with" and not x["earlier"]
 
 
-@pytest.mark.parametrize("between, want", ((0, "cannotTell"), (.5, "cannotTell"), (1, "before"), (3, "before")))
-def test_less_than_a_sample_between_two_bands_is_no_order(between, want):
-    """(half of the false orders that were left lay there; an entry of an event log has its own time: a sample before it, it is before)"""
+@pytest.mark.parametrize("between, want", ((0, "cannotTell"), (.5, "cannotTell"), (1, "cannotTell"), (2, "cannotTell"), (2.1, "before"), (3, "before")))
+def test_two_samples_between_two_bands_are_no_order(between, want):
+    """(every false order of the second trial lay there; an entry of an event log has its own time, and the other has not: it is asked for the same)"""
     lo = 60 + between * DT
     a, b = (J.Jump(t, lo_, hi, "ramp", 1, 0, 1, .3, "noise") for t, lo_, hi in ((59.9, 59.6, 60.0), (lo + .1, lo, lo + .4)))
     assert H.order(a, b, DT, DT)[0] == want and H.order(b, a, DT, DT)[0] == {"before": "after"}.get(want, want)
-    entry = J.Jump(59.85, 59.85, 59.85, "state", 1, 0, 1, 0, "sample")
-    assert H.order(entry, b, 0, DT)[0] == "before"
+    for away, told in ((1, "cannotTell"), (2.1, "before")):
+        at = lo - away * DT
+        assert H.order(J.Jump(at, at, at, "state", 1, 0, 1, 0, "sample"), b, 0, DT)[0] == told
 
 
-def test_two_that_stood_exactly_still_and_stepped_are_in_order_as_their_samples_are():
-    """(recorded at different moments: each band is the time between two samples, and what one of them shows before the other began is an order)"""
+@pytest.mark.parametrize("at, want", ((59.95, "cannotTell"), (59.85, "cannotTell"), (59.65, "before")))
+def test_two_that_stood_exactly_still_and_stepped_need_one_sample_of_the_slower(at, want):
+    """(recorded at different moments: each band is the time between two samples)"""
     other = np.arange(0, 120, .25)                                         # (its samples are at 59.75, 60.00, 60.25)
-    f = {n: J.find(t, 5.0 * (t >= at)) for n, t, at in (("P", T, 59.95), ("S", other, 60.1))}
+    f = {n: J.find(t, 5.0 * (t >= x)) for n, t, x in (("P", T, at), ("S", other, 60.1))}
     r = H.answer(H.Asked("S", 59, 61, 60), "S", f["S"], {"P": f["P"]}, {"P": "P"}, {"S": 0, "P": 0}, [])
-    assert stands(r)["P"][0] == "before" and stands(r)["P"][1]["change"]["hi"] == pytest.approx(r["jump"]["lo"])
+    assert r["jump"]["lo"] == pytest.approx(60) and stands(r)["P"][0] == want and stands(r)["P"][1]["why"] == ("near" if want == "cannotTell" else "")
 
 
 def test_one_sample_before_each_of_three_is_counted_and_is_more_than_chance():
@@ -279,7 +281,7 @@ def test_a_rise_that_follows_upon_a_fall_began_where_the_fall_ended():
 
 
 @pytest.mark.parametrize("power", (1, 2))
-def test_an_entry_beside_a_ramp_that_sets_off_in_its_sample_is_with_it_and_beside_a_step_its_own_time_stands(power):
+def test_an_entry_beside_a_ramp_that_sets_off_in_its_sample_is_with_it_and_beside_a_step_two_samples_are_an_order(power):
     """(a phase is written at 60.00 and the ramp that it starts has a height of 0 there: it was told as before the ramp)"""
     log = (np.array([10.0, 40, 60, 90]), np.array([1.0, 2, 3, 4]))
     def told(y, asked_of="S"):
@@ -291,10 +293,12 @@ def test_an_entry_beside_a_ramp_that_sets_off_in_its_sample_is_with_it_and_besid
     g, x = told(ramp)
     assert g == "with" and x["earlier"] and x["count"]["k"] == 1
     assert told(ramp, "Phase")[0] == "with" and not told(ramp, "Phase")[1]["earlier"]
-    # written a whole sample before it set off, it was before it; and so it is before a step of the next sample
-    assert told(np.round(100 * np.clip((T - 60.2) / 2, 0, 1) ** power, 3))[0] == "before"
-    g, x = told(7.0 * (np.arange(len(T)) >= K + 1))
-    assert g == "before" and not x["earlier"]
+    # a ramp may have set off unseen: two samples before it is no order, and five are; of a step one sample is *with*, two are an order
+    for late, want in ((.2, "cannotTell"), (.5, "before")):
+        assert told(np.round(100 * np.clip((T - 60 - late) / 2, 0, 1) ** power, 3))[0] == want
+    for late, want in ((1, "with"), (2, "before")):
+        g, x = told(7.0 * (np.arange(len(T)) >= K + late))
+        assert g == want and x["earlier"] == (want == "with") and x["count"]["k"] == 1
 
 
 def test_the_command_line_says_one_sample_earlier(tmp_path, capsys):

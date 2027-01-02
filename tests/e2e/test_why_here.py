@@ -107,7 +107,8 @@ def test_a_mode_change_one_line_for_one_record_the_rest_by_keyboard(pg):  # noqa
     assert plain(p.locator(".wh-first").inner_text()) == "MODE.Mode changed in the same moment; in 8 of 10 jumps like this it was not seen to change before or with it."
     assert "worth a look" not in plain(p.locator(".wh-top h4").inner_text()).lower()
     top = p.locator(".wh-top > ul > .wh-row")
-    assert "With 1 of its 10 jumps, before 1 more" in plain(top.first.inner_text())
+    # (the other one is an entry written within two samples of a soft start: first seen, and no order)
+    assert "With 1 of its 10 jumps, seen first at 1 more" in plain(top.first.inner_text())
     assert top.count() == 3 and top.first.get_attribute("data-name") == "MODE.Mode"
     more = top.first.locator(".wh-more")
     assert plain(more.inner_text()) == "2 more from MODE" and "MODE.Mode" in plain(more.get_attribute("aria-label")) and top.first.locator(".wh-row").count() == 0
@@ -173,6 +174,13 @@ def test_where_nothing_can_be_ordered_the_nearest_are_shown_the_command_among_th
     assert top.count() == 3 and p.locator(".wh-top .wh-note").count() == 0 and "ctrl.pitch_cmd [deg]" in top.evaluate_all("(xs) => xs.map((x) => x.dataset.name)")
     said = [plain(x) for x in p.locator(".wh-top .wh-rel").all_inner_texts()]
     assert all(re.fullmatch(r"between \S+ s before and \S+ s after|within \S+ s of it", x) for x in said), said
+    # a name that leaves no room beside it: when it moved goes under it, and neither is cut
+    assert top.first.evaluate("""(row) => { const name = row.querySelector('.wc-name bdi'), rel = row.querySelector('.wh-rel'), was = name.textContent, box = (e) => e.getBoundingClientRect();
+      row.style.width = '420px';                                            // (as in the side panel)
+      const beside = box(rel).top < box(name).bottom;
+      name.textContent = 'estimator.accelerometer_bias_corrected.longitudinal_axis_filtered [m/s/s]';
+      const under = box(rel).top >= box(name).bottom - 1, kept = box(rel).left >= box(row).left - 1 && box(rel).right <= box(row).right + 1 && box(name).right <= box(row).right + 1;
+      name.textContent = was; row.style.width = ''; return [beside, under, kept]; }""") == [True, True, True]
     # the fold holds the others, and counts them
     n = int(re.search(r"(\d+) cannot be told", plain(p.locator(".wh-fold").inner_text())).group(1))
     p.locator(".wh-fold").click()
