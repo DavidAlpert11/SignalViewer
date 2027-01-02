@@ -308,7 +308,7 @@ Written and committed before the engine was changed. *Two samples of the slower*
 
 *The true predecessor* was not asked again: no answer of its kinds differed.
 
-**What is left is not the sample time.** In nearly all of the 36 false answers of the two new worlds that were read (1,800 of tuning seeds) the later one had risen by 3 % or less before its band begins, and in more than half of them it is the evenly recorded one: a soft start that lasts up to 8 s, told half a second and more late.
+**What is left is not the sample time.** In nearly all of the 30 false answers of the two new worlds that were read (of 1,800 on tuning seeds) the later one had risen by 3 % or less before its band begins, and in 20 of them it is the evenly recorded one: a soft start that lasts up to 8 s, told half a second and more late.
 With BOTH recorded evenly the same starts are put in a false order in **76 of 900 (8.4 %)** at 100 Hz: two samples are then 0.02 s. No world of the list has that (*two smooth starts* rise within 1 s, or 20 samples). This is the finder's band, not this rule, and it is the largest false order that is known.
 
 **Lost:** in *an uneven clock, holes* *before* is said of 29 and not 84 of 318 that truly came before (150 tuning seeds): with its clock uneven by a third and one sample in ten missing, the largest step there is two to three usual ones.
